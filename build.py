@@ -155,16 +155,17 @@ def head(meta, out, depth, body):
     og_type = "article" if out.startswith("blog/") else "website"
     robots = meta.get("robots", "index, follow, max-image-preview:large")
     return f"""<!doctype html>
-<html lang="en-IN" class="no-js">
+<html lang="en-IN" class="no-js" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}}catch(e){{}}</script>
 <title>{title}</title>
 <meta name="description" content="{description}">
 <meta name="robots" content="{robots}">
 <meta name="author" content="Jitendra Khimlani">
 <link rel="canonical" href="{url}">
-<meta name="theme-color" content="#0b0a08">
+<meta name="theme-color" content="#fbf8f2">
 <meta property="og:site_name" content="Jitendra Khimlani">
 <meta property="og:locale" content="en_IN">
 <meta property="og:type" content="{og_type}">
@@ -217,6 +218,7 @@ def header(active, depth):
 {links}
       <a class="btn" href="{base}contact.html">Connect <span class="arrow">→</span></a>
     </nav>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Light / dark theme"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
     <button class="menu-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
   </div>
 </header>

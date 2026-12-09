@@ -18,6 +18,25 @@
     });
   }
 
+  // Light / dark theme toggle (choice remembered on this device)
+  var root = document.documentElement;
+  var themeBtn = document.querySelector(".theme-toggle");
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  function syncTheme() {
+    var dark = root.getAttribute("data-theme") === "dark";
+    if (themeBtn) themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+    if (themeMeta) themeMeta.setAttribute("content", dark ? "#0b0a08" : "#fbf8f2");
+  }
+  if (themeBtn) {
+    themeBtn.addEventListener("click", function () {
+      var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("theme", next); } catch (e) {}
+      syncTheme();
+    });
+  }
+  syncTheme();
+
   // Header state on scroll
   var header = document.querySelector(".site-header");
   function onScroll() {
