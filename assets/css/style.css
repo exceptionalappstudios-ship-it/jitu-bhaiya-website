@@ -1711,3 +1711,12 @@ h1 .h1-kicker { display: flex; width: fit-content; margin-bottom: 1.6rem; line-h
   .rating-band strong { margin-right: 0; font-size: 2.2rem; line-height: 1.1; }
   .rating-band span:first-child strong { font-size: 1.7rem; letter-spacing: 0.12em; }
 }
+
+/* Client logo wall: full-colour logos on white tiles in both themes */
+.logo-row.clients { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.logo-row.clients .logo-tile { background: #fff; border-color: rgba(27, 23, 18, 0.08); aspect-ratio: 3 / 2; padding: 14px 18px; }
+@media (max-width: 900px) { .logo-row.clients { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .logo-row.clients { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .logo-row.clients .logo-tile { padding: 10px 12px; } }
+.logo-row.clients .logo-tile { position: relative; }
+.logo-row.clients .logo-tile img { position: absolute; top: 14px; left: 18px; width: calc(100% - 36px); height: calc(100% - 28px); object-fit: contain; }
+@media (max-width: 640px) { .logo-row.clients .logo-tile img { top: 10px; left: 12px; width: calc(100% - 24px); height: calc(100% - 20px); } }
