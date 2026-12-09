@@ -1703,3 +1703,11 @@ h1 .h1-kicker { display: flex; width: fit-content; margin-bottom: 1.6rem; line-h
   [data-theme="light"] .hero-nav button::before { background: var(--line-soft); }
   [data-theme="light"] .page-hero .hero-media img { filter: none; }
 }
+
+/* Reviews rating band on phones: each figure stacked and centred over its label */
+@media (max-width: 640px) {
+  .rating-band { flex-direction: column; gap: 28px; margin: -10px 0 50px; text-align: center; }
+  .rating-band span { display: flex; flex-direction: column; align-items: center; gap: 6px; line-height: 1.5; }
+  .rating-band strong { margin-right: 0; font-size: 2.2rem; line-height: 1.1; }
+  .rating-band span:first-child strong { font-size: 1.7rem; letter-spacing: 0.12em; }
+}
