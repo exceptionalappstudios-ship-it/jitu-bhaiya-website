@@ -1613,8 +1613,7 @@ h1 .h1-kicker { display: flex; width: fit-content; margin-bottom: 1.6rem; line-h
   --line-soft: rgba(27, 23, 18, 0.11);
   color-scheme: light;
 }
-[data-theme="light"] :is(.hero, .page-hero, .cta-band, .quote-block, .bg-ivory, .lightbox, .logo-tile, .press-row, .impact-card),
-[data-theme="light"] body:has(main > :is(.hero, .page-hero):first-child) .site-header:not(.scrolled) {
+[data-theme="light"] :is(.hero, .page-hero, .cta-band, .quote-block, .bg-ivory, .lightbox, .logo-tile, .press-row, .impact-card) {
   --ink: #0b0a08;
   --ink-2: #14120e;
   --ink-3: #1d1a15;
@@ -1629,6 +1628,25 @@ h1 .h1-kicker { display: flex; width: fit-content; margin-bottom: 1.6rem; line-h
   --gold-grad: linear-gradient(135deg, #f1dca4 0%, #c9a45c 45%, #8f6c2f 100%);
   --line: rgba(201, 164, 92, 0.25);
   --line-soft: rgba(246, 240, 230, 0.1);
+}
+/* Header sits over a dark photo hero on larger screens */
+@media (min-width: 641px) {
+  [data-theme="light"] body:has(main > :is(.hero, .page-hero):first-child) .site-header:not(.scrolled) {
+    --ink: #0b0a08;
+    --ink-2: #14120e;
+    --ink-3: #1d1a15;
+    --ivory: #f6f0e6;
+    --ivory-2: #ece3d3;
+    --sand: #d8cbb4;
+    --muted: #9a9080;
+    --muted-dark: #6b6356;
+    --gold: #c9a45c;
+    --gold-light: #e6cc8f;
+    --gold-deep: #9c7a3a;
+    --gold-grad: linear-gradient(135deg, #f1dca4 0%, #c9a45c 45%, #8f6c2f 100%);
+    --line: rgba(201, 164, 92, 0.25);
+    --line-soft: rgba(246, 240, 230, 0.1);
+  }
 }
 [data-theme="light"] :is(.hero, .page-hero, .cta-band, .quote-block, .impact-card, .site-header) { color: var(--ivory); }
 [data-theme="light"] .site-header.scrolled { background: rgba(251, 248, 242, 0.92); box-shadow: 0 1px 0 rgba(27, 23, 18, 0.06); }
@@ -1645,11 +1663,43 @@ h1 .h1-kicker { display: flex; width: fit-content; margin-bottom: 1.6rem; line-h
   color: var(--gold); cursor: pointer;
   transition: background 0.3s, color 0.3s, border-color 0.3s;
 }
-.theme-toggle:hover { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+@media (hover: hover) {
+  .theme-toggle:hover { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+}
 .theme-toggle svg { width: 18px; height: 18px; }
 .theme-toggle .i-sun { display: none; }
 [data-theme="dark"] .theme-toggle .i-sun { display: block; }
 [data-theme="dark"] .theme-toggle .i-moon { display: none; }
 @media (max-width: 900px) {
   .theme-toggle { margin-left: auto; margin-right: -8px; position: relative; z-index: 120; }
+}
+
+/* Phones, light theme: photos sit in a frame with the text below them,
+   so the home slider and page banners turn light too */
+@media (max-width: 640px) {
+  [data-theme="light"] .site-header { background: rgba(251, 248, 242, 0.96); border-color: var(--line-soft); }
+  [data-theme="light"] .hero, [data-theme="light"] .page-hero {
+    --ink: #fbf8f2;
+    --ink-2: #f3ece0;
+    --ink-3: #e8dfcf;
+    --ivory: #1b1712;
+    --ivory-2: #3d3529;
+    --sand: #5f5545;
+    --muted: #867a68;
+    --muted-dark: #6b6356;
+    --gold: #a8823c;
+    --gold-light: #8a6628;
+    --gold-deep: #7a5a22;
+    --gold-grad: linear-gradient(135deg, #d6b671 0%, #b38c45 45%, #86632a 100%);
+    --line: rgba(156, 122, 58, 0.34);
+    --line-soft: rgba(27, 23, 18, 0.11);
+    color: var(--ivory);
+  }
+  [data-theme="light"] .hero-slide .slide-media { top: 68px; bottom: auto; width: 100%; height: 82vw; max-height: 56svh; -webkit-mask-image: none; mask-image: none; }
+  [data-theme="light"] .hero-slide .slide-media::after,
+  [data-theme="light"] .split-slide .slide-media::after { background: linear-gradient(180deg, rgba(11,10,8,0.25) 0%, rgba(11,10,8,0) 18%, rgba(251,248,242,0) 70%, var(--ink) 100%); }
+  [data-theme="light"] .hero-slide .slide-copy { justify-content: flex-start; padding-top: calc(68px + min(82vw, 56svh) + 22px); padding-bottom: 100px; }
+  [data-theme="light"] .split-slide { background: var(--ink); }
+  [data-theme="light"] .hero-nav button::before { background: var(--line-soft); }
+  [data-theme="light"] .page-hero .hero-media img { filter: none; }
 }
