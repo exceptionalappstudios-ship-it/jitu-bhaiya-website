@@ -19,6 +19,13 @@ npm run build   # type-check + production build to dist/
 - `public/editions/`: web-optimised session creatives.
 - `source/reference/`: original creatives (poster and the 2024 to 2026 cards). Not deployed.
 
+## Publishing
+
+The live copy is served by GitHub Pages from the `claude/mentor-website-redesign-9v64tk` branch, in its
+`newyearsession/` folder: https://exceptionalappstudios-ship-it.github.io/jitu-bhaiya-website/newyearsession/
+
+To update it, run `npm run build` here and replace that folder's contents with `dist/`.
+
 ## Content rules
 
 - No AI-generated imagery, except the 2027 series card (typography and brand graphics only).
@@ -29,4 +36,4 @@ npm run build   # type-check + production build to dist/
 
 All sections of docs/PLAN.md are built (S0 to S15). Waiting on the owner for: the Google Form link
 (the Register button opens WhatsApp until `registerFormUrl` is set in `src/config/event.ts`), the session
-schedule, participant story videos, the refund policy, and the final 2027 card image.
+schedule, participant story videos and the refund policy. The 2027 card is the owner's final version.

@@ -7,7 +7,7 @@ Status: all sections built and in review (15 Dec 2026). Decisions logged from th
 | Topic | Decision |
 |---|---|
 | Photos | 20 session photos cleared for public use (2024, 2025, 2026). Five have no year yet. |
-| 2027 card | Generated with Higgsfield (4 variants in `source/cards/`). Default: B1 (with tagline). |
+| 2027 card | Final card supplied by the owner on 15 Dec 2026 (`source/cards/2027-card.png`). The four earlier Higgsfield variants (A1, A2, B1, B2) stay in `source/cards/` for reference. |
 | Poster | Reference only. Not shown anywhere on the site. |
 | Hero | 21st "Perspective Tunnel Hero" mechanic, re-themed: past-session photos fly toward the viewer, the 2027 card arrives last. |
 | Early Bird | ₹999 for the first 50 seats, then ₹1,499 (owner wrote "after 51 seats/150"; capacity 200 vs 150 still to confirm). |

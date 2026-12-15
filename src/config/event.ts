@@ -63,6 +63,6 @@ export const EVENT = {
   card: {
     src: 'editions/2027.webp',
     srcLarge: 'editions/2027-1080.webp',
-    alt: 'Beyond the Impossible 2027. Let\'s Create Magic. The 2027 session card, in emerald green and gold, with a bullseye in the O of Impossible.',
+    alt: "Beyond the Impossible. Let's Create Magic. 2027. The 2027 session card: bold white type on emerald green with gold sparkles and a gold target in the O of Impossible.",
   },
 } as const
