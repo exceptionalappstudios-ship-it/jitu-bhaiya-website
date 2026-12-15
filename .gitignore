@@ -8,8 +8,6 @@ dist/
 .env.*
 !.env.example
 
-# Repo is public. Participant photos stay out until each is cleared for public use
-# (photo-manifest.json approvedForPublic: true). Internal docs stay out.
-source/photos/
+# Repo is public. Only photos marked approvedForPublic in photo-manifest.json are committed.
 docs/private/
 *.pdf
