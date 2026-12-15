@@ -13,7 +13,9 @@ npm run build   # type-check + production build to dist/
 ## Where things live
 
 - `src/config/event.ts`: the single source of truth for every event value (dates, venue, prices, capacity, Early Bird deadline, register URL). Components never hard-code these.
-- `src/data/editions.ts`: past editions (2016 to 2026) shown in the hero ring.
+- `src/data/editions.ts`: past editions shown in the hero and the Journey section.
+- `src/sections/`: one file per page section below the hero.
+- `photo-manifest.json` + `scripts/photos.py`: session photos and the script that makes their web sizes.
 - `public/editions/`: web-optimised session creatives.
 - `source/reference/`: original creatives (poster and the 2024 to 2026 cards). Not deployed.
 
@@ -25,4 +27,6 @@ npm run build   # type-check + production build to dist/
 
 ## Status
 
-Phase 0 (inputs). The hero is a working prototype; the other sections are still to be built.
+All sections of docs/PLAN.md are built (S0 to S15). Waiting on the owner for: the Google Form link
+(the Register button opens WhatsApp until `registerFormUrl` is set in `src/config/event.ts`), the session
+schedule, participant story videos, the refund policy, and the final 2027 card image.

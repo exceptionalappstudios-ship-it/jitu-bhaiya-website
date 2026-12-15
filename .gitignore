@@ -11,3 +11,4 @@ dist/
 # Repo is public. Only photos marked approvedForPublic in photo-manifest.json are committed.
 docs/private/
 *.pdf
+preview/

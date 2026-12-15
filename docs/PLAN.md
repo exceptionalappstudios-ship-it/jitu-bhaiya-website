@@ -1,6 +1,6 @@
 # Beyond the Impossible 2027: site plan and copy
 
-Status: Phase 3 (hero) in progress. Decisions logged from the owner on 15 Dec 2026.
+Status: all sections built and in review (15 Dec 2026). Decisions logged from the owner on 15 Dec 2026.
 
 ## Decisions
 
@@ -72,3 +72,12 @@ Mobile: fewer cards, smaller sizes, touch-driven by normal page scroll (no wheel
 5. Bio for Jitu bhaiya; session agenda; what to bring.
 6. Refund policy; FAQ answers.
 7. Approval to generate the site logo and MAGIC 365 logo with Higgsfield (small credit cost; will quote first).
+
+## Build notes (15 Dec 2026)
+
+- Section order on the page: hero, facts, take-homes, session, Jitu bhaiya, journey, MAGIC 365, roadmap, photo strip, voices, pricing, FAQ, final call, footer.
+- The owner sent 8 more photos (now 28 in `photo-manifest.json`). The file names of the upload batches gave the years for photos #4 (2025), #9 (2024) and #12, #13, #15 (2026).
+- Bio, figures, quote and contact details are taken from jitendrakhimlani.com.
+- Register opens WhatsApp (+91 97246 23424) until the Google Form link arrives.
+- Left out until the owner confirms them: session schedule, what to bring, refund policy, session language, waitlist, Privacy and Terms pages.
+- MAGIC 365 feature lines are draft copy written from the feature names. Owner to check.

@@ -2,8 +2,19 @@ import AnnouncementBar from './components/AnnouncementBar'
 import Nav from './components/Nav'
 import Hero from './components/Hero'
 import FactsStrip from './components/FactsStrip'
-import Stub from './components/Stub'
 import StickyCta from './components/StickyCta'
+import TakeHome from './sections/TakeHome'
+import Session from './sections/Session'
+import Mentor from './sections/Mentor'
+import Journey from './sections/Journey'
+import Moments from './sections/Moments'
+import AppReveal from './sections/AppReveal'
+import Roadmap from './sections/Roadmap'
+import Pricing from './sections/Pricing'
+import Voices from './sections/Voices'
+import Faq from './sections/Faq'
+import FinalCta from './sections/FinalCta'
+import Footer from './sections/Footer'
 
 export default function App() {
   return (
@@ -14,13 +25,19 @@ export default function App() {
       <main id="main">
         <Hero />
         <FactsStrip />
-        {/* Sections S4 to S15 follow in the next phases (see docs/PLAN.md). */}
-        <Stub id="session" title="The Session" note="Phase 4: what you take home, the evening, and Jitu bhaiya." />
-        <Stub id="journey" title="The Journey" note="Phase 4: every year, we go beyond." />
-        <Stub id="app" title="The Big Reveal + MAGIC 365" note="Phase 5: this year's companion app and its benefits." />
-        <Stub id="register" title="Register: Early Bird" note="Phase 6: pricing card and registration." />
-        <Stub id="faq" title="FAQ" note="Phase 4: answers from the owner." />
+        <TakeHome />
+        <Session />
+        <Mentor />
+        <Journey />
+        <AppReveal />
+        <Roadmap />
+        <Moments />
+        <Voices />
+        <Pricing />
+        <Faq />
+        <FinalCta />
       </main>
+      <Footer />
       <StickyCta />
     </>
   )

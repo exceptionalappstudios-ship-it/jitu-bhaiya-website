@@ -227,7 +227,7 @@
   },
   {
     "file": "unknown-bw-view-from-stage-09.webp",
-    "year": null,
+    "year": 2024,
     "caption": "The view from the stage",
     "alt": "Black and white view from behind the facilitator's chair over a hall full of seated participants",
     "focalPoint": [
@@ -242,7 +242,7 @@
   },
   {
     "file": "unknown-group-meditation-13.jpg",
-    "year": null,
+    "year": 2026,
     "caption": "A moment of stillness",
     "alt": "Participants seated cross-legged with eyes closed in meditation",
     "focalPoint": [
@@ -257,7 +257,7 @@
   },
   {
     "file": "unknown-hand-raised-question-12.jpg",
-    "year": null,
+    "year": 2026,
     "caption": "A question from the floor",
     "alt": "A participant raising her hand among the seated audience",
     "focalPoint": [
@@ -272,7 +272,7 @@
   },
   {
     "file": "unknown-meditation-closeup-04.jpg",
-    "year": null,
+    "year": 2025,
     "caption": "In meditation",
     "alt": "Two participants seated with eyes closed, hands resting, in meditation",
     "focalPoint": [
@@ -287,12 +287,132 @@
   },
   {
     "file": "unknown-registration-desk-15.jpg",
-    "year": null,
+    "year": 2026,
     "caption": "Check-in at the desk",
     "alt": "Volunteers at the registration desk handing a participant their session kit",
     "focalPoint": [
       0.5,
       0.5
+    ],
+    "orientation": "landscape",
+    "approvedForPublic": true,
+    "card": false,
+    "width": 1080,
+    "height": 720
+  },
+  {
+    "file": "2024-phone-lights-21.webp",
+    "year": 2024,
+    "caption": "Phone lights in the hall, 2024",
+    "alt": "Jitu bhaiya smiling in the foreground while participants hold up their phone torches in the darkened hall",
+    "focalPoint": [
+      0.6,
+      0.5
+    ],
+    "orientation": "landscape",
+    "approvedForPublic": true,
+    "card": false,
+    "width": 1170,
+    "height": 780
+  },
+  {
+    "file": "2024-hands-raised-22.webp",
+    "year": 2024,
+    "caption": "Around the hall, 2024",
+    "alt": "Participants seated around the edge of the hall, each holding something up in one hand",
+    "focalPoint": [
+      0.5,
+      0.55
+    ],
+    "orientation": "landscape",
+    "approvedForPublic": true,
+    "card": false,
+    "width": 1170,
+    "height": 780
+  },
+  {
+    "file": "2026-speaker-on-stage-23.jpg",
+    "year": 2026,
+    "caption": "On stage at The Turning Point, 2026",
+    "alt": "A speaker seated on stage with a microphone under The Turning Point banner, participants listening",
+    "focalPoint": [
+      0.55,
+      0.45
+    ],
+    "orientation": "landscape",
+    "approvedForPublic": true,
+    "card": false,
+    "width": 1080,
+    "height": 720
+  },
+  {
+    "file": "2026-meditation-24.jpg",
+    "year": 2026,
+    "caption": "Eyes closed, 2026",
+    "alt": "Participants seated cross-legged on mats with eyes closed and hands folded in their laps",
+    "focalPoint": [
+      0.6,
+      0.5
+    ],
+    "orientation": "landscape",
+    "approvedForPublic": true,
+    "card": false,
+    "width": 1080,
+    "height": 720
+  },
+  {
+    "file": "2026-writing-by-the-wall-25.jpg",
+    "year": 2026,
+    "caption": "Heads down, pens moving, 2026",
+    "alt": "Participants seated along a wall, writing their plans on sheets of paper",
+    "focalPoint": [
+      0.35,
+      0.55
+    ],
+    "orientation": "landscape",
+    "approvedForPublic": true,
+    "card": false,
+    "width": 1080,
+    "height": 720
+  },
+  {
+    "file": "2026-blessing-26.jpg",
+    "year": 2026,
+    "caption": "A blessing for the year, 2026",
+    "alt": "Participants standing in pairs, each resting a hand on the other person's head, session kits in hand",
+    "focalPoint": [
+      0.45,
+      0.4
+    ],
+    "orientation": "landscape",
+    "approvedForPublic": true,
+    "card": false,
+    "width": 1080,
+    "height": 720
+  },
+  {
+    "file": "2026-wristband-writing-27.jpg",
+    "year": 2026,
+    "caption": "A plan in your own handwriting",
+    "alt": "Close-up of a hand with a red Turning Point wristband writing a plan with a red pen",
+    "focalPoint": [
+      0.5,
+      0.55
+    ],
+    "orientation": "landscape",
+    "approvedForPublic": true,
+    "card": false,
+    "width": 1080,
+    "height": 720
+  },
+  {
+    "file": "2026-hands-up-hall-28.jpg",
+    "year": 2026,
+    "caption": "Every hand up, 2026",
+    "alt": "A full hall of seated participants raising their hands towards Jitu bhaiya on stage under The Turning Point banner",
+    "focalPoint": [
+      0.5,
+      0.4
     ],
     "orientation": "landscape",
     "approvedForPublic": true,

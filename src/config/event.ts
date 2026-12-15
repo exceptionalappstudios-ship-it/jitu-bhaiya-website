@@ -34,8 +34,30 @@ export const EVENT = {
   earlyBirdEndsAt: null as string | null,
   /** Live seats remaining. null = unknown, so no seat counter is shown (we never invent scarcity). */
   seatsLeft: null as number | null,
-  /** Where the Register buttons go. Google Form link from the owner replaces the anchor. */
+  /** Where the Register buttons in the nav and hero go: the pricing section on this page. */
   registerUrl: '#register',
+  /**
+   * Google Form link from the owner. null = not supplied yet, so the Register button in the
+   * pricing section opens WhatsApp with a ready message (the way jitendrakhimlani.com registers people).
+   */
+  registerFormUrl: null as string | null,
+  registerMessage: 'Hi, I would like to register for Beyond the Impossible 2027 on 3rd January.',
+  /** Contact details, the same as on jitendrakhimlani.com. */
+  contact: {
+    whatsapp: '919724623424',
+    whatsappLabel: '+91 97246 23424',
+    phone: '+919998569377',
+    phoneLabel: '+91 99985 69377',
+    website: 'https://jitendrakhimlani.com/',
+    websiteLabel: 'jitendrakhimlani.com',
+    about: 'https://jitendrakhimlani.com/about.html',
+    socials: [
+      { label: 'Instagram', href: 'https://www.instagram.com/jitubhaiyajgd/' },
+      { label: 'Facebook', href: 'https://www.facebook.com/jitubhaiyajgd' },
+      { label: 'X', href: 'https://x.com/jitubhaiyajgd' },
+      { label: 'LinkedIn', href: 'https://www.linkedin.com/in/jitendra-khimlani-8682a3185/' },
+    ],
+  },
   appUrl: '#app',
   /** The 2027 square series card (front of the reveal) and its sizes in /public/editions. */
   card: {

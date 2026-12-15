@@ -15,3 +15,10 @@ export function daysToGo(now = Date.now()): number {
 
 /** Resolve a file in /public relative to wherever the site is hosted (works at a sub-path too). */
 export const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
+
+/** WhatsApp chat link with a message ready to send. */
+export const whatsappHref = (text: string) => `https://wa.me/${EVENT.contact.whatsapp}?text=${encodeURIComponent(text)}`
+
+/** Where the final Register button goes: the owner's form once we have it, WhatsApp until then. */
+export const registerHref = () => EVENT.registerFormUrl ?? whatsappHref(EVENT.registerMessage)
+export const registersOnWhatsApp = () => EVENT.registerFormUrl === null

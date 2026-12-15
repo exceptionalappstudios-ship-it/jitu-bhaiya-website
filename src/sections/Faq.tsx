@@ -1,0 +1,79 @@
+import type { ReactNode } from 'react'
+import { Plus } from 'lucide-react'
+import { EVENT } from '../config/event'
+import { money, whatsappHref } from '../lib'
+import Rise from '../components/Rise'
+import SectionHead from '../components/SectionHead'
+
+/** Only questions we can answer from confirmed facts. Refunds, language and waitlist join once the owner confirms them. */
+const QA: { q: string; a: ReactNode }[] = [
+  {
+    q: 'Who can join?',
+    a: `Anyone aged ${EVENT.minAge} or above. The session is open for all.`,
+  },
+  {
+    q: 'When and where is it?',
+    a: (
+      <>
+        {EVENT.dateLabel}, {EVENT.timeLabel}, at the {EVENT.venue}, {EVENT.venueAddress}.{' '}
+        <a href={EVENT.mapUrl} target="_blank" rel="noopener noreferrer">
+          Open in Google Maps
+        </a>
+        .
+      </>
+    ),
+  },
+  {
+    q: 'What does it cost?',
+    a: `Early Bird is ${money(EVENT.earlyBirdPrice)}${EVENT.earlyBirdSeats !== null ? ` for the first ${EVENT.earlyBirdSeats} seats` : ''}. After that, a seat is ${money(EVENT.regularPrice)}.`,
+  },
+  {
+    q: 'How many seats are there?',
+    a: `Seats are limited to a maximum of ${EVENT.capacity}.`,
+  },
+  {
+    q: `What is ${EVENT.appName}, and when do I get it?`,
+    a: `${EVENT.appName} is a companion app for your year: your plan, your daily habits and your reviews in one place. It is in development, and every confirmed participant gets it free for all of ${EVENT.year}. Registered participants will be told how to get started.`,
+  },
+  {
+    q: `Is what I write in ${EVENT.appName} private?`,
+    a: `Yes. ${EVENT.appName} is private by default.`,
+  },
+  {
+    q: 'How do I reach you?',
+    a: (
+      <>
+        Message us on{' '}
+        <a href={whatsappHref('Hi, I have a question about Beyond the Impossible 2027.')} target="_blank" rel="noopener noreferrer">
+          WhatsApp at {EVENT.contact.whatsappLabel}
+        </a>{' '}
+        or call <a href={`tel:${EVENT.contact.phone}`}>{EVENT.contact.phoneLabel}</a>.
+      </>
+    ),
+  },
+]
+
+export default function Faq() {
+  return (
+    <section id="faq" className="section" aria-labelledby="faq-title">
+      <div className="wrap wrap--narrow">
+        <SectionHead kicker="FAQ" title="Good questions." id="faq-title" center />
+        <div className="faq">
+          {QA.map(({ q, a }, i) => (
+            <Rise key={q} delay={Math.min(i, 4) * 0.04}>
+              <details className="faq__item">
+                <summary>
+                  <span>{q}</span>
+                  <span className="faq__plus">
+                    <Plus size={20} strokeWidth={3} aria-hidden="true" />
+                  </span>
+                </summary>
+                <p>{a}</p>
+              </details>
+            </Rise>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
