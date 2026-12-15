@@ -251,7 +251,13 @@ a { color: inherit; }
 /* ------------------------------------------------------------------ */
 picture { display: block; }
 [id] { scroll-margin-top: calc(var(--nav-h) + 6px); }
-.section { position: relative; padding: clamp(64px, 9vw, 116px) var(--pad-x); }
+/* Menu links land with the section's heading just under the sticky header, not at the top of its padding. */
+.section {
+  --section-pad: clamp(64px, 9vw, 116px);
+  position: relative; padding: var(--section-pad) var(--pad-x);
+  scroll-margin-top: calc(var(--nav-h) + 24px - var(--section-pad));
+}
+.section:focus { outline: none; }
 .section--tint { background: var(--green-tint); }
 .section--emerald { background: var(--emerald); color: #fff; }
 .section--deep { background: var(--emerald-900); color: #fff; }

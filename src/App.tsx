@@ -15,8 +15,10 @@ import Voices from './sections/Voices'
 import Faq from './sections/Faq'
 import FinalCta from './sections/FinalCta'
 import Footer from './sections/Footer'
+import { useSectionLinks } from './useSectionLinks'
 
 export default function App() {
+  useSectionLinks()
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
