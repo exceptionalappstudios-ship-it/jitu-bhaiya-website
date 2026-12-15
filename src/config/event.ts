@@ -35,6 +35,8 @@ export const EVENT = {
   /** Live seats remaining. null = unknown, so no seat counter is shown (we never invent scarcity). */
   seatsLeft: null as number | null,
   /** Where the Register buttons in the nav and hero go: the pricing section on this page. */
+  /** Buttons on the hero's first screen. Off for now (owner, 15 Dec 2026) so visitors scroll through the hero. */
+  heroButtons: false as boolean,
   registerUrl: '#register',
   /**
    * Google Form link from the owner. null = not supplied yet, so the Register button in the

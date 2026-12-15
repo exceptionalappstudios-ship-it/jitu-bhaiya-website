@@ -215,15 +215,17 @@ function Copy({ hidden }: { hidden?: boolean }) {
         Design your plan for the year, build daily momentum, and take home <strong>{EVENT.appName}</strong>, a free
         companion app for all of {EVENT.year}.
       </p>
-      <div className="hero__cta" id="hero-cta">
-        <a className="btn btn--gold" href={EVENT.registerUrl} tabIndex={hidden ? -1 : 0}>
-          <span>Claim my Early Bird seat · {money(EVENT.earlyBirdPrice)}</span>
-          <small>Later {money(EVENT.regularPrice)}</small>
-        </a>
-        <a className="btn btn--ghost" href={EVENT.appUrl} tabIndex={hidden ? -1 : 0}>
-          See what's new
-        </a>
-      </div>
+      {EVENT.heroButtons && (
+        <div className="hero__cta" id="hero-cta">
+          <a className="btn btn--gold" href={EVENT.registerUrl} tabIndex={hidden ? -1 : 0}>
+            <span>Claim my Early Bird seat · {money(EVENT.earlyBirdPrice)}</span>
+            <small>Later {money(EVENT.regularPrice)}</small>
+          </a>
+          <a className="btn btn--ghost" href={EVENT.appUrl} tabIndex={hidden ? -1 : 0}>
+            See what's new
+          </a>
+        </div>
+      )}
     </>
   )
 }
