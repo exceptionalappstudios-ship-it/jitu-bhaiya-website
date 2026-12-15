@@ -1,0 +1,17 @@
+import { EVENT } from './config/event'
+
+export const money = (n: number) => `${EVENT.currency}${n.toLocaleString('en-IN')}`
+
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+export const clamp01 = (t: number) => Math.min(1, Math.max(0, t))
+export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3)
+
+/** Whole days until the session starts (0 once it has begun). */
+export function daysToGo(now = Date.now()): number {
+  const ms = new Date(EVENT.startsAt).getTime() - now
+  return Math.max(0, Math.ceil(ms / 86_400_000))
+}
+
+/** Resolve a file in /public relative to wherever the site is hosted (works at a sub-path too). */
+export const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
