@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 /** Seconds the whole hero takes to play from the first screen to the 2027 card. */
-const PLAY_SECONDS = 9
+const PLAY_SECONDS = 10.5
 /** Pause on the finished card before moving on to the next section. */
-const HOLD_MS = 1800
+const HOLD_MS = 2200
 const EXIT_MS = 900
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)

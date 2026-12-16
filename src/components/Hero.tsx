@@ -27,8 +27,13 @@ import Star from './Star'
 /* ------------------------------------------------------------------ */
 const FLIGHT_START = 0.16
 const FLIGHT_END = 0.8
-const REVEAL_START = 0.6
-const REVEAL_END = 0.92
+const REVEAL_START = 0.56
+const REVEAL_END = 0.97
+/** Within the reveal (0 to 1): the card has landed on its back by FLIP_START and faces front by FLIP_END. */
+const FLIP_START = 0.42
+const FLIP_END = 0.9
+const BURST_START = 0.72
+const BURST_COUNT = 44
 
 interface Stage {
   W: number
@@ -143,9 +148,13 @@ function RevealCard({
   size: number
   lift: number
 }) {
-  const z = useTransform(reveal, (r) => lerp(stage.mobile ? -1700 : -2600, 0, easeOutCubic(r)))
+  const z = useTransform(reveal, (r) => lerp(stage.mobile ? -1700 : -2600, 0, easeOutCubic(clamp01(r / FLIP_START))))
   // Arrives showing its back, then flips over as it settles.
-  const ry = useTransform(reveal, (r) => lerp(180, 0, easeInOutCubic(clamp01((r - 0.3) / 0.62))))
+  // It flies in and settles on its back first, then turns over slowly.
+  const ry = useTransform(reveal, (r) => lerp(180, 0, easeInOutCubic(clamp01((r - FLIP_START) / (FLIP_END - FLIP_START)))))
+  // Only the side facing the viewer is drawn, so the front can never show through mirrored.
+  const frontOpacity = useTransform(ry, (a) => (a < 90 ? 1 : 0))
+  const backOpacity = useTransform(ry, (a) => (a < 90 ? 0 : 1))
   const opacity = useTransform(reveal, [0, 0.14], [0, 1])
   const pan = stage.mobile ? 0 : 10
   const transform = useTransform([z, ry, pointer.x, pointer.y, reveal], ([cz, cry, px, py, r]: number[]) => {
@@ -154,11 +163,10 @@ function RevealCard({
   })
   return (
     <motion.div className="reveal" style={{ width: size, height: size, transform, opacity }}>
-      <div className="reveal__face reveal__face--back">
-        <Star className="reveal__back-star" />
+      <motion.div className="reveal__face reveal__face--back" style={{ opacity: backOpacity }}>
         <span>{EVENT.year}</span>
-      </div>
-      <div className="reveal__face reveal__face--front">
+      </motion.div>
+      <motion.div className="reveal__face reveal__face--front" style={{ opacity: frontOpacity }}>
         <img
           src={asset(EVENT.card.src)}
           srcSet={`${asset(EVENT.card.src)} 709w, ${asset(EVENT.card.srcLarge)} 1080w`}
@@ -170,24 +178,28 @@ function RevealCard({
           draggable={false}
         />
         <span className="reveal__sheen" />
-      </div>
+      </motion.div>
     </motion.div>
   )
 }
 
-/** Sparks that burst out as the card lands (scroll-linked, so scrolling back reverses them). */
+/** Sparks and confetti that burst out as the card turns over (scroll-linked, so scrolling back reverses them). */
 function BurstStar({ reveal, k, total, reach }: { reveal: MotionValue<number>; k: number; total: number; reach: number }) {
-  const a = (k / total) * Math.PI * 2 + 0.4
-  const spread = (0.62 + (k % 3) * 0.17) * reach
-  const t = useTransform(reveal, (r) => clamp01((r - 0.68) / 0.32))
+  const a = (k / total) * Math.PI * 2 + 0.4 + (k % 4) * 0.11
+  const spread = (0.6 + ((k * 7) % 10) * 0.11) * reach
+  const delay = ((k * 3) % 7) * 0.02
+  const t = useTransform(reveal, (r) => clamp01((r - BURST_START - delay) / (1 - BURST_START - delay)))
   const x = useTransform(t, (p) => Math.cos(a) * easeOutCubic(p) * spread)
-  const y = useTransform(t, (p) => Math.sin(a) * easeOutCubic(p) * spread * 0.85)
-  const opacity = useTransform(t, (p) => (p <= 0 || p >= 1 ? 0 : Math.sin(p * Math.PI)))
-  const scale = useTransform(t, (p) => 0.3 + Math.sin(clamp01(p) * Math.PI) * (0.8 + (k % 2) * 0.5))
-  const rotate = useTransform(t, (p) => p * 90)
+  // Pieces fly out, then sag a little as if falling.
+  const y = useTransform(t, (p) => Math.sin(a) * easeOutCubic(p) * spread * 0.85 + p * p * reach * 0.22)
+  const opacity = useTransform(t, (p) => (p <= 0 ? 0 : p < 0.15 ? p / 0.15 : p > 0.82 ? Math.max(0, (1 - p) / 0.18) * 0.9 + 0.1 : 1))
+  const scale = useTransform(t, (p) => 0.4 + Math.sin(clamp01(p) * Math.PI * 0.75) * (0.8 + (k % 3) * 0.35))
+  const rotate = useTransform(t, (p) => p * (k % 2 ? 260 : -200))
+  const kind = k % 3 === 0 ? 'star' : 'bit'
+  const tone = ['gold', 'green', 'white', 'emerald'][k % 4]
   return (
-    <motion.span className={`burst burst--${k % 3 === 0 ? 'green' : 'gold'}`} style={{ x, y, opacity, scale, rotate }}>
-      <Star />
+    <motion.span className={`burst burst--${kind} burst--${tone}`} style={{ x, y, opacity, scale, rotate }}>
+      {kind === 'star' ? <Star /> : null}
     </motion.span>
   )
 }
@@ -305,10 +317,10 @@ function TunnelHero() {
   const hintOpacity = useTransform(progress, [0, 0.08], [1, 0])
   const glowOpacity = useTransform(progress, [0, 0.2, REVEAL_START + 0.15, 1], [0.4, 0.15, 0.15, 1])
   const glowScale = useTransform(progress, [0, REVEAL_START + 0.15, 1], [0.85, 0.6, 1])
-  const finalOpacity = useTransform(progress, [0.9, 0.98], [0, 1])
-  const finalY = useTransform(progress, [0.9, 0.98], [16, 0])
+  const finalOpacity = useTransform(progress, [0.955, 0.995], [0, 1])
+  const finalY = useTransform(progress, [0.955, 0.995], [16, 0])
   const [finalOn, setFinalOn] = useState(false)
-  useMotionValueEvent(progress, 'change', (v) => setFinalOn(v > 0.93))
+  useMotionValueEvent(progress, 'change', (v) => setFinalOn(v > 0.96))
 
   const revealSize = Math.min(stage.H * 0.56, stage.W * 0.84, 470)
   const lift = stage.mobile ? 54 : 62
@@ -342,8 +354,8 @@ function TunnelHero() {
         </div>
 
         <div className="hero__burst" style={{ transform: `translateY(-${lift}px)` }} aria-hidden="true">
-          {Array.from({ length: 12 }, (_, k) => (
-            <BurstStar key={k} k={k} total={12} reveal={reveal} reach={revealSize * 0.95} />
+          {Array.from({ length: BURST_COUNT }, (_, k) => (
+            <BurstStar key={k} k={k} total={BURST_COUNT} reveal={reveal} reach={Math.min(stage.W * 0.5, revealSize * 1.25)} />
           ))}
         </div>
 

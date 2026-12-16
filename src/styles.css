@@ -194,20 +194,20 @@ a { color: inherit; }
   font-size: 15px; letter-spacing: .06em; transform: skewX(-8deg); box-shadow: 0 2px 0 var(--emerald);
 }
 
-.reveal { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; will-change: transform, opacity; }
+/* Both faces lie flat in the card; the script shows whichever one faces the viewer (no backface tricks, which Safari gets wrong). */
+.reveal { position: absolute; left: 50%; top: 50%; will-change: transform; }
 .reveal__face {
-  position: absolute; inset: 0; border-radius: 18px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  position: absolute; inset: 0; border-radius: 18px; overflow: hidden;
   /* A thin brushed-metal edge instead of the old yellow ring. */
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .55), 0 0 0 3px #c9ced1, 0 0 0 4px rgba(6, 51, 26, .35), 0 34px 80px rgba(11, 74, 36, .4);
 }
 .reveal__face--front { background: var(--emerald); }
 .reveal__face--front img { display: block; width: 100%; height: 100%; }
 .reveal__face--back {
-  transform: rotateY(180deg); display: grid; place-content: center; justify-items: center; gap: 6px;
+  transform: scaleX(-1); display: grid; place-content: center; justify-items: center; gap: 6px;
   background: linear-gradient(135deg, #0a3d1f 0%, #1c7a3e 28%, #0b4a24 46%, #2a9550 62%, #06331a 100%);
-  color: var(--gold); font-family: var(--font-display); font-weight: 900; font-size: clamp(54px, 9vw, 110px); line-height: 1;
+  color: var(--gold); font-family: var(--font-display); font-weight: 900; font-size: clamp(96px, 22vw, 160px); line-height: 1; letter-spacing: .02em;
 }
-.reveal__back-star { width: 22%; color: var(--gold); }
 /* Static metallic gloss, plus a band of light that sweeps across every few seconds. */
 .reveal__sheen {
   position: absolute; inset: 0; pointer-events: none;
@@ -230,6 +230,10 @@ a { color: inherit; }
 .burst { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; }
 .burst--gold { color: var(--gold); }
 .burst--green { color: var(--green); }
+.burst--white { color: #fff; }
+.burst--emerald { color: var(--emerald-700); }
+.burst--bit { left: -6px; top: -9px; width: 12px; height: 18px; border-radius: 3px; background: currentColor; box-shadow: 0 1px 4px rgba(6, 51, 26, .25); }
+.burst--bit.burst--white { background: #fff; box-shadow: 0 0 0 1px rgba(11, 74, 36, .25); }
 .burst svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 6px rgba(255, 196, 26, .7)); }
 
 .hero__final {
