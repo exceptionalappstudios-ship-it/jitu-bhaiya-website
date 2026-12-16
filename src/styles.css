@@ -332,13 +332,19 @@ picture { display: block; }
 /* S4 Take home                                                         */
 /* ------------------------------------------------------------------ */
 .pillars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.pillar { background: #fff; border: 2px solid var(--emerald); border-radius: 16px; padding: 28px 26px 30px; box-shadow: 6px 6px 0 var(--gold); }
+.pillar {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 28px;
+  min-height: 400px; background: var(--emerald); color: #fff; border: 2px solid var(--emerald); border-radius: 16px; padding: 24px 24px 26px; box-shadow: 6px 6px 0 var(--gold);
+}
+.pillar__bg, .pillar__bg img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+.pillar__bg img { object-fit: cover; }
+.pillar::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(6, 51, 26, .2) 0%, rgba(6, 51, 26, .5) 38%, rgba(6, 51, 26, .94) 78%); }
 .pillar__icon {
   display: grid; place-items: center; width: 58px; height: 58px; border-radius: 14px;
   background: var(--gold); color: var(--emerald); transform: skewX(-6deg);
 }
-.pillar__title { margin: 18px 0 8px; font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: 29px; line-height: 1; color: var(--emerald); }
-.pillar p { margin: 0; color: var(--ink-soft); }
+.pillar__title { margin: 0 0 8px; font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: 29px; line-height: 1; color: #fff; }
+.pillar p { margin: 0; color: rgba(255, 255, 255, .9); }
 .plus {
   margin-top: 30px; background: var(--emerald); color: #fff; border-radius: 16px; padding: 20px 26px;
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px;
@@ -632,6 +638,7 @@ picture { display: block; }
   .mentor__body .head { margin-inline: auto; }
   .logos__tile { width: 136px; height: 76px; padding: 12px 14px; }
   .pillars { grid-template-columns: minmax(0, 1fr); }
+  .pillar { min-height: 320px; }
   .moments { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .jrow { grid-template-columns: minmax(0, 1fr); }
   .jrow__year { font-size: 76px; }
