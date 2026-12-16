@@ -41,7 +41,7 @@ export default function Mentor() {
             src={asset('mentor/jitu-720.webp')}
             srcSet={`${asset('mentor/jitu-400.webp')} 400w, ${asset('mentor/jitu-720.webp')} 800w`}
             sizes="(max-width: 900px) 70vw, 380px"
-            alt="Jitu bhaiya in a navy kurta, speaking into a microphone with one hand reaching out, marigold garlands behind him"
+            alt="Jitu bhaiya laughing as he speaks into a microphone, seated on stage in a grey jacket over a coral kurta"
             width={800}
             height={1000}
             loading="lazy"
