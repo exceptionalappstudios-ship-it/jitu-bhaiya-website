@@ -39,10 +39,10 @@ export const EVENT = {
   heroButtons: false as boolean,
   registerUrl: '#register',
   /**
-   * Google Form link from the owner. null = not supplied yet, so the Register button in the
-   * pricing section opens WhatsApp with a ready message (the way jitendrakhimlani.com registers people).
+   * The registration flow on Railway (owner, 16 Dec 2026: "Link this to our buttons").
+   * null = the Register button in the pricing section opens WhatsApp with a ready message instead.
    */
-  registerFormUrl: null as string | null,
+  registerFormUrl: 'https://registration-production-ca5fc2d8.up.railway.app/' as string | null,
   registerMessage: 'Hi, I would like to register for Beyond the Impossible 2027 on 3rd January.',
   /** Contact details, the same as on jitendrakhimlani.com. */
   contact: {

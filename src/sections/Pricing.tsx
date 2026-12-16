@@ -102,7 +102,7 @@ export default function Pricing() {
             <p className="fine">
               {onWhatsApp
                 ? `Opens WhatsApp with your message ready to send to ${EVENT.contact.whatsappLabel}.`
-                : 'Opens the registration form in a new tab.'}
+                : 'Takes about two minutes. Opens the registration page in a new tab.'}
             </p>
             <div className="pass__barcode" aria-hidden="true" />
             <p className="pass__admit">Admit one</p>
