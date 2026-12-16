@@ -3,27 +3,48 @@ import { EVENT } from '../config/event'
 import { asset } from '../lib'
 import Rise from '../components/Rise'
 import SectionHead from '../components/SectionHead'
+import Marquee from '../components/Marquee'
 
-/** Figures and biography as published on jitendrakhimlani.com. */
+/** Figures as published on jitendrakhimlani.com. */
 const STATS = [
   { value: '12', label: 'years of workshops' },
   { value: '2,00,000+', label: 'people at his sessions' },
   { value: '200+', label: 'Team Happiness volunteers' },
 ]
 
+/** The "Trusted by" organisations from the home page of jitendrakhimlani.com. */
+const CLIENTS = [
+  ['army', 'Indian Army'],
+  ['gujarat-police', 'Gujarat Police'],
+  ['railways', 'Indian Railways'],
+  ['reliance', 'Reliance Industries'],
+  ['lt', 'Larsen & Toubro'],
+  ['bank-of-baroda', 'Bank of Baroda'],
+  ['parul', 'Parul Institute'],
+  ['navrachana', 'Navrachana University'],
+  ['charusat', 'CHARUSAT'],
+  ['mmu', 'Maharishi Markandeshwar University'],
+  ['adit', 'A. D. Patel Institute of Technology'],
+  ['inox-cva', 'INOX CVA'],
+  ['enagic', 'Enagic'],
+  ['rotary', 'Rotary International'],
+  ['pawan', 'Pawan Group'],
+  ['ankur', 'Ankur'],
+  ['cube', 'Cube Construction Engineering'],
+] as const
+
 export default function Mentor() {
-  const portrait = 'photos/cards/2025-jitu-portrait-mic-10'
   return (
-    <section id="jitu" className="section section--emerald" aria-labelledby="jitu-title">
-      <div className="wrap split split--mentor">
+    <section id="jitu" className="section section--emerald mentor" aria-labelledby="jitu-title">
+      <div className="wrap mentor__grid">
         <Rise as="figure" className="portrait">
           <img
-            src={asset(`${portrait}-720.webp`)}
-            srcSet={`${asset(`${portrait}-400.webp`)} 400w, ${asset(`${portrait}-720.webp`)} 720w`}
-            sizes="(max-width: 900px) 78vw, 420px"
-            alt="Jitu bhaiya laughing with a microphone in hand at the 2025 session"
-            width={720}
-            height={900}
+            src={asset('mentor/jitu-720.webp')}
+            srcSet={`${asset('mentor/jitu-400.webp')} 400w, ${asset('mentor/jitu-720.webp')} 640w`}
+            sizes="(max-width: 900px) 70vw, 380px"
+            alt="Jitu bhaiya smiling as he speaks, microphone in one hand and the other raised"
+            width={640}
+            height={800}
             loading="lazy"
             decoding="async"
           />
@@ -31,19 +52,10 @@ export default function Mentor() {
             <span>with</span> {EVENT.facilitator}
           </figcaption>
         </Rise>
-        <div>
+        <div className="mentor__body">
           <SectionHead kicker={`Meet ${EVENT.facilitatorNick}`} title="12 years of going beyond." id="jitu-title">
-            {EVENT.facilitator}, known to thousands as {EVENT.facilitatorNick}, is a senior Art of Living faculty, motivational
-            speaker, NLP trainer and life transformation coach based in {EVENT.city}.
+            Senior Art of Living faculty, NLP trainer and life coach from {EVENT.city}.
           </SectionHead>
-          <Rise>
-            <p className="prose">
-              He has been conducting workshops for youth, corporates, children and adults for the past 12 years. More than
-              2,00,000 people have attended his workshops, sessions and seminars at universities, institutes, companies and
-              government organisations. He also founded and mentors Team Happiness, the youth team behind the #SevaTrend
-              movement and seva drives across {EVENT.city}.
-            </p>
-          </Rise>
           <ul className="stats">
             {STATS.map((s, i) => (
               <Rise as="li" key={s.label} delay={i * 0.07}>
@@ -53,15 +65,21 @@ export default function Mentor() {
             ))}
           </ul>
           <Rise>
-            <blockquote className="quote">
-              <p>“Sometimes, what a person needs most is not advice, but a silent, compassionate listener.”</p>
-              <cite>{EVENT.facilitator}</cite>
-            </blockquote>
             <a className="textlink textlink--light" href={EVENT.contact.about} target="_blank" rel="noopener noreferrer">
               More about {EVENT.facilitatorNick} <ArrowUpRight size={18} strokeWidth={2.6} aria-hidden="true" />
             </a>
           </Rise>
         </div>
+      </div>
+      <div className="mentor__trusted">
+        <p className="mentor__trusted-label">Trusted by</p>
+        <Marquee label="Organisations Jitu bhaiya has worked with" seconds={48} className="logos">
+          {CLIENTS.map(([file, name]) => (
+            <li key={file} className="logos__tile">
+              <img src={asset(`logos/${file}.png`)} alt={name} loading="lazy" decoding="async" />
+            </li>
+          ))}
+        </Marquee>
       </div>
     </section>
   )
