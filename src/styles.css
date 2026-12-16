@@ -379,11 +379,13 @@ picture { display: block; }
 .mentor__grid { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
 .mentor__body .head { margin-bottom: 30px; }
 .mentor__body .lead { color: rgba(255, 255, 255, .86); }
+.mentor__body .head { margin-bottom: 14px; }
+.mentor__about { margin: 0 0 30px; max-width: 56ch; color: rgba(255, 255, 255, .8); }
 .portrait { margin: 0; position: relative; width: 100%; max-width: 380px; justify-self: center; }
 .portrait img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 18px; box-shadow: 0 0 0 4px var(--gold), 14px 14px 0 4px rgba(255, 196, 26, .32); }
 .portrait figcaption { left: -10px; bottom: 26px; font-size: 26px; font-weight: 900; padding: 6px 16px; box-shadow: 0 4px 0 var(--emerald-900); rotate: -3deg; }
 .portrait figcaption span { font-size: .6em; text-transform: none; font-style: italic; font-weight: 700; margin-right: 2px; }
-.stats { list-style: none; margin: 0 0 30px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .stats li { border-top: 3px solid var(--gold); padding-top: 12px; }
 .stats__value { display: block; font-family: var(--font-display); font-weight: 900; font-size: clamp(32px, 4.2vw, 54px); line-height: 1; color: var(--gold); }
 .stats__label { display: block; margin-top: 6px; font-size: 13.5px; line-height: 1.35; color: rgba(255, 255, 255, .82); }
@@ -635,7 +637,7 @@ picture { display: block; }
   .split, .mentor__grid, .voices { grid-template-columns: minmax(0, 1fr); }
   .mentor__grid .portrait { max-width: 320px; }
   .mentor__body { text-align: center; }
-  .mentor__body .head { margin-inline: auto; }
+  .mentor__body .head, .mentor__about { margin-inline: auto; }
   .logos__tile { width: 136px; height: 76px; padding: 12px 14px; }
   .pillars { grid-template-columns: minmax(0, 1fr); }
   .pillar { min-height: 320px; }

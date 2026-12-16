@@ -1,4 +1,3 @@
-import { ArrowUpRight } from 'lucide-react'
 import { EVENT } from '../config/event'
 import { asset } from '../lib'
 import Rise from '../components/Rise'
@@ -12,7 +11,7 @@ const STATS = [
   { value: '200+', label: 'Team Happiness volunteers' },
 ]
 
-/** The "Trusted by" organisations from the home page of jitendrakhimlani.com. */
+/** Organisations that have invited him to take sessions (the logo wall on the home page of jitendrakhimlani.com). */
 const CLIENTS = [
   ['army', 'Indian Army'],
   ['gujarat-police', 'Gujarat Police'],
@@ -56,6 +55,12 @@ export default function Mentor() {
           <SectionHead kicker={`Meet ${EVENT.facilitatorNick}`} title="12 years of going beyond." id="jitu-title">
             Senior Art of Living faculty, NLP trainer and life coach from {EVENT.city}.
           </SectionHead>
+          <Rise>
+            <p className="mentor__about">
+              {EVENT.facilitatorNick} has spent 12 years helping students, professionals and families find direction and
+              calm. He also mentors Team Happiness, the youth team behind seva drives across {EVENT.city}.
+            </p>
+          </Rise>
           <ul className="stats">
             {STATS.map((s, i) => (
               <Rise as="li" key={s.label} delay={i * 0.07}>
@@ -64,16 +69,11 @@ export default function Mentor() {
               </Rise>
             ))}
           </ul>
-          <Rise>
-            <a className="textlink textlink--light" href={EVENT.contact.about} target="_blank" rel="noopener noreferrer">
-              More about {EVENT.facilitatorNick} <ArrowUpRight size={18} strokeWidth={2.6} aria-hidden="true" />
-            </a>
-          </Rise>
         </div>
       </div>
       <div className="mentor__trusted">
-        <p className="mentor__trusted-label">Trusted by</p>
-        <Marquee label="Organisations Jitu bhaiya has worked with" seconds={48} className="logos">
+        <p className="mentor__trusted-label">Invited to speak at</p>
+        <Marquee label="Organisations that have invited Jitu bhaiya to take sessions" seconds={48} className="logos">
           {CLIENTS.map(([file, name]) => (
             <li key={file} className="logos__tile">
               <img src={asset(`logos/${file}.png`)} alt={name} loading="lazy" decoding="async" />
