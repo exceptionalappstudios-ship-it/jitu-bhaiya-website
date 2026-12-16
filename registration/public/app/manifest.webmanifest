@@ -1,0 +1,16 @@
+{
+  "name": "MAGIC 365",
+  "short_name": "MAGIC 365",
+  "description": "Your companion for 2027, from Resolution Session 2027 with Jitendra Khimlani.",
+  "id": "/app/",
+  "start_url": "/app/?source=homescreen",
+  "scope": "/app/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b4a24",
+  "theme_color": "#0b4a24",
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

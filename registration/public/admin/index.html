@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Registrations · Resolution Session 2027</title>
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .wrap { max-width: 1100px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 16px; }
+    .bar .stat { background: #fff; border-radius: 10px; padding: 8px 14px; font-weight: 700; border: 1px solid #e3e6da; }
+    .bar a, .bar select { margin-left: auto; font: inherit; font-weight: 700; color: var(--emerald); }
+    .bar select { margin-left: 0; padding: 8px; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; font-size: 14px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eee; vertical-align: top; }
+    th { background: var(--green-tint); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 12px; font-weight: 800; }
+    .s-submitted { background: #fff3c4; color: #7a5200; } .s-verified { background: var(--green-soft); color: var(--emerald); }
+    .s-rejected { background: #f7d6d2; color: var(--danger); } .s-started, .s-details { background: #eee; color: #555; }
+    td button { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 8px; border: 1px solid #ccd; background: #fff; cursor: pointer; margin: 2px 4px 2px 0; }
+    td img { width: 64px; border-radius: 6px; cursor: zoom-in; }
+    dialog { border: 0; border-radius: 12px; padding: 0; max-width: 92vw; } dialog img { max-height: 86vh; }
+    .notes { max-width: 220px; color: var(--ink-soft); }
+    @media (max-width: 760px) { .hide-sm { display: none; } }
+  </style>
+</head>
+<body>
+  <header class="top"><img src="/img/icon.svg" alt="" width="34" height="34" /><div><b>Registrations</b><small>Resolution Session 2027</small></div></header>
+  <main class="wrap">
+    <div class="bar">
+      <span class="stat" id="seats">…</span>
+      <span class="stat" id="pending">…</span>
+      <select id="filter" aria-label="Filter">
+        <option value="">All</option><option value="submitted">To check</option><option value="verified">Verified</option>
+        <option value="rejected">Rejected</option><option value="unpaid">Not paid yet</option>
+      </select>
+      <a href="/api/admin/registrations.csv">Download CSV</a>
+    </div>
+    <table>
+      <thead><tr><th>Name</th><th>WhatsApp</th><th class="hide-sm">Age</th><th class="hide-sm">Notes</th><th>Screenshot</th><th>Status</th><th class="hide-sm">App</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+  <dialog id="zoom"><img alt="Payment screenshot" /></dialog>
+  <script type="module">
+    const $ = (s) => document.querySelector(s);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const label = { started: 'Number only', details: 'Not paid', submitted: 'To check', verified: 'Verified', rejected: 'Rejected' };
+    let all = [];
+    async function load() {
+      const d = await fetch('/api/admin/registrations').then((r) => r.json());
+      all = d.registrations;
+      $('#seats').textContent = `${d.taken} / ${d.seats} seats`;
+      $('#pending').textContent = `${all.filter((r) => r.status === 'submitted').length} to check`;
+      draw();
+    }
+    function draw() {
+      const f = $('#filter').value;
+      const list = all.filter((r) => !f || (f === 'unpaid' ? ['started', 'details'].includes(r.status) : r.status === f));
+      $('#rows').innerHTML = list.map((r) => `
+        <tr>
+          <td><b>${esc(r.name) || '—'}</b><br><small>${new Date(r.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}</small></td>
+          <td><a href="https://wa.me/${esc(r.phone.replace('+', ''))}" target="_blank" rel="noopener">${esc(r.phone)}</a></td>
+          <td class="hide-sm">${esc(r.age)}</td>
+          <td class="hide-sm notes">${esc(r.notes)}</td>
+          <td>${r.has_screenshot ? `<img loading="lazy" src="/api/admin/registrations/${r.id}/screenshot" data-zoom alt="Screenshot from ${esc(r.name)}">` : '—'}</td>
+          <td><span class="pill s-${esc(r.status)}">${label[r.status] || esc(r.status)}</span></td>
+          <td class="hide-sm">${r.installed ? 'Installed' : ''}${r.installed && r.notifications ? ', ' : ''}${r.notifications ? 'Notifications' : ''}</td>
+          <td>${r.has_screenshot ? `
+            ${r.status !== 'verified' ? `<button data-id="${r.id}" data-s="verified">Verify</button>` : ''}
+            ${r.status !== 'rejected' ? `<button data-id="${r.id}" data-s="rejected">Reject</button>` : ''}` : ''}</td>
+        </tr>`).join('') || '<tr><td colspan="8">Nothing here yet.</td></tr>';
+    }
+    $('#filter').addEventListener('change', draw);
+    $('#rows').addEventListener('click', async (e) => {
+      const b = e.target.closest('button[data-id]');
+      if (b) {
+        b.disabled = true;
+        await fetch(`/api/admin/registrations/${b.dataset.id}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: b.dataset.s }) });
+        return load();
+      }
+      const img = e.target.closest('img[data-zoom]');
+      if (img) { $('#zoom img').src = img.src; $('#zoom').showModal(); }
+    });
+    $('#zoom').addEventListener('click', () => $('#zoom').close());
+    load();
+  </script>
+</body>
+</html>
