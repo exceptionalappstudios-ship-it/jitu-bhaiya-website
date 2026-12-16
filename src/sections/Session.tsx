@@ -9,7 +9,7 @@ import SectionHead from '../components/SectionHead'
 const MOMENTS = [
   { stem: '2026-jitu-speaking-20', word: 'Listen', text: 'Jitu bhaiya sets up the year ahead.' },
   { stem: '2026-wristband-writing-27', word: 'Write', text: 'You put your plan on paper.' },
-  { stem: '2026-meditation-24', word: 'Be still', text: 'A guided pause to settle the mind.' },
+  { stem: '2026-meditation-24', word: 'Look within', text: 'Find the answers to your goals.' },
   { stem: '2026-dancing-celebration-18', word: 'Celebrate', text: 'The hall starts the year together.' },
 ]
 
