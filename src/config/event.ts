@@ -22,8 +22,8 @@ export const EVENT = {
   city: 'Vadodara',
   facilitator: 'Jitendra Khimlani',
   facilitatorNick: 'Jitu bhaiya',
-  /** Owner wrote "after 51 seats / 150": capacity 150 or 200 is still to be confirmed. Poster says 200. */
-  capacity: 200,
+  /** Owner's decision of 16 Dec 2026: 150 seats (the poster's 200 is superseded). */
+  capacity: 150,
   minAge: 18,
   currency: '₹',
   earlyBirdPrice: 999,
