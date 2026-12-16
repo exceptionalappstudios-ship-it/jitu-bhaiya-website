@@ -8,7 +8,7 @@ import Star from '../components/Star'
 const INCLUDED = [
   `The full session on ${EVENT.dateLabel}, ${EVENT.timeLabel}`,
   `Your action plan for ${EVENT.year}, designed with ${EVENT.facilitatorNick}`,
-  `${EVENT.appName}, your companion app, free for all of ${EVENT.year}`,
+  `Exclusive access to ${EVENT.appName}, your companion app for ${EVENT.year}`,
 ]
 
 export default function Pricing() {

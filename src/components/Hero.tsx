@@ -236,8 +236,8 @@ function Copy({ hidden }: { hidden?: boolean }) {
         <span className="slab__line">your year?</span>
       </h1>
       <p className="hero__sub">
-        Design your plan for the year, build daily momentum, and take home <strong>{EVENT.appName}</strong>, a free
-        companion app for all of {EVENT.year}.
+        Design your plan for the year, build daily momentum, and get exclusive access to{' '}
+        <strong>{EVENT.appName}</strong>, your companion app for {EVENT.year}.
       </p>
       {EVENT.heroButtons && (
         <div className="hero__cta" id="hero-cta">

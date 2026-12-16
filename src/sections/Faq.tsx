@@ -33,7 +33,7 @@ const QA: { q: string; a: ReactNode }[] = [
   },
   {
     q: `What is ${EVENT.appName}, and when do I get it?`,
-    a: `${EVENT.appName} is a companion app for your year: your plan, your daily habits and your reviews in one place. It is in development, and every participant gets it free for all of ${EVENT.year}. Registered participants will be told how to get started.`,
+    a: `${EVENT.appName} is a companion app for your year: your plan, your daily habits and your reviews in one place. It is in development, and every participant gets exclusive access for all of ${EVENT.year}. Registered participants will be told how to get started.`,
   },
   {
     q: `Is what I write in ${EVENT.appName} private?`,

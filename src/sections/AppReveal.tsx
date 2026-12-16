@@ -13,7 +13,7 @@ const FEATURES = [
 ]
 
 const CHIPS = [
-  { Icon: Gift, text: `Free for all of ${EVENT.year}` },
+  { Icon: Gift, text: `Exclusive access for ${EVENT.year}` },
   { Icon: Lock, text: 'Private by default' },
   { Icon: Languages, text: 'English, Gujarati, Hindi' },
   { Icon: Smartphone, text: 'Works on your phone' },
@@ -81,8 +81,8 @@ export default function AppReveal() {
       <Star className="app__star app__star--b" />
       <div className="wrap">
         <SectionHead kicker={`The big reveal · New for ${EVENT.year}`} title="This year, you leave with more than a plan." id="app-title" center>
-          Every participant gets <strong>{EVENT.appName}</strong>, a companion app that keeps your plan alive after the
-          evening ends. It is free for all of {EVENT.year}.
+          Every participant gets exclusive access to <strong>{EVENT.appName}</strong>, a companion app that keeps your
+          plan alive after the evening ends.
         </SectionHead>
         <div className="app__grid">
           <ul className="features features--left">
@@ -100,6 +100,9 @@ export default function AppReveal() {
           </ul>
           <Rise className="app__phone">
             <Phone />
+            <p className="app__by">
+              Conceptualised by <strong>{EVENT.facilitator}</strong> himself
+            </p>
             <p className="app__note">Preview: app in development</p>
           </Rise>
           <ul className="features features--right">
