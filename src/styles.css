@@ -507,11 +507,6 @@ picture { display: block; }
 /* ------------------------------------------------------------------ */
 /* S11 Pricing                                                          */
 /* ------------------------------------------------------------------ */
-.ticket {
-  max-width: 940px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
-  background: #fff; border: 2px solid var(--emerald); border-radius: 22px; box-shadow: 10px 10px 0 var(--gold); overflow: hidden;
-}
-.ticket__main { padding: clamp(24px, 4vw, 44px); }
 .price { margin: 16px 0 0; display: flex; align-items: baseline; gap: 16px; }
 .price__now { font-family: var(--font-display); font-weight: 900; font-size: clamp(76px, 10vw, 116px); line-height: .9; color: var(--emerald); }
 .price__was { font-family: var(--font-display); font-weight: 800; font-size: 34px; color: var(--ink-soft); }
@@ -523,18 +518,58 @@ picture { display: block; }
 .btn--lg { padding: 16px 28px; font-size: 18px; min-height: 58px; }
 .btn__row { display: inline-flex; align-items: center; gap: 9px; }
 .fine { margin: 14px 0 0; font-size: 13px; color: var(--ink-soft); text-align: center; }
-.ticket__stub {
-  position: relative; display: flex; flex-direction: column; background: var(--emerald); color: #fff;
-  padding: clamp(24px, 4vw, 40px) clamp(20px, 3vw, 32px); border-left: 3px dashed rgba(255, 255, 255, .55);
+/* Boarding pass */
+.pass {
+  --notch: 15px; --stub: 318px;
+  position: relative; max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) var(--stub);
+  background: #fff; border-radius: 22px; filter: drop-shadow(0 18px 30px rgba(11, 74, 36, .2));
 }
-.ticket__star { width: 34px; color: var(--gold); }
-.ticket__edition { margin: 16px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
-.ticket__name { margin: 0; font-family: var(--font-display); font-weight: 900; text-transform: uppercase; font-size: 34px; line-height: .95; }
-.ticket__name span { display: block; font-size: 1.7em; color: var(--gold); }
-.ticket__facts { margin: 22px 0; display: grid; gap: 12px; }
-.ticket__facts dt { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
-.ticket__facts dd { margin: 0; font-weight: 700; font-size: 15px; line-height: 1.35; }
-.ticket__admit { margin: auto 0 0; align-self: flex-start; padding: 4px 14px; border: 2px solid var(--gold); border-radius: 6px; color: var(--gold); font-family: var(--font-display); font-weight: 800; font-size: 18px; letter-spacing: .2em; text-transform: uppercase; rotate: -4deg; }
+.pass__stub::before, .pass__stub::after {
+  content: ''; position: absolute; z-index: 2; width: calc(var(--notch) * 2); height: calc(var(--notch) * 2); border-radius: 50%;
+  background: var(--green-tint); left: calc(var(--notch) * -1 - 1.5px);
+}
+.pass__stub::before { top: calc(var(--notch) * -1); }
+.pass__stub::after { bottom: calc(var(--notch) * -1); }
+.pass__main { min-width: 0; border-radius: 22px 0 0 22px; overflow: hidden; display: flex; flex-direction: column; }
+.pass__head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 14px clamp(20px, 3.4vw, 36px); background: var(--emerald); color: #fff;
+}
+.pass__title { font-family: var(--font-display); font-weight: 900; font-size: 26px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); line-height: 1; }
+.pass__edition { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.pass__star { width: 16px; color: var(--gold); }
+.pass__route { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: center; gap: clamp(12px, 2.4vw, 28px); padding: clamp(20px, 3vw, 30px) clamp(20px, 3.4vw, 36px) 8px; }
+.pass__stop { display: grid; }
+.pass__stop--to { text-align: right; }
+.pass__label { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--green); }
+.pass__code { font-family: var(--font-display); font-weight: 900; font-size: clamp(60px, 9vw, 104px); line-height: .92; color: var(--emerald); }
+.pass__stop:not(.pass__stop--to) .pass__code { color: transparent; -webkit-text-stroke: 2px var(--emerald); }
+.pass__where { font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.pass__path { position: relative; display: grid; place-items: center; color: var(--emerald); }
+.pass__path::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 3px dashed rgba(11, 74, 36, .35); }
+.pass__path svg { position: relative; rotate: 45deg; background: #fff; padding: 0 8px; box-sizing: content-box; }
+.pass__fields { margin: 0; padding: 14px clamp(20px, 3.4vw, 36px) 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; }
+.pass__wide { grid-column: span 2; }
+.pass__fields dt { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--green); }
+.pass__fields dd { margin: 2px 0 0; font-weight: 800; font-size: 16px; line-height: 1.3; color: var(--emerald); text-transform: uppercase; }
+.pass__incl { list-style: none; margin: auto 0 0; padding: 16px clamp(20px, 3.4vw, 36px) 20px; display: grid; gap: 9px; background: var(--ivory); border-top: 2px solid var(--ivory-deep); font-size: 14px; font-weight: 600; }
+.pass__incl li { display: flex; gap: 10px; align-items: flex-start; }
+.pass__incl .ticks__mark { width: 20px; height: 20px; }
+.pass__stub {
+  position: relative; display: flex; flex-direction: column; padding: 22px 24px 20px; border-left: 3px dashed rgba(11, 74, 36, .35);
+  background: var(--ivory); border-radius: 0 22px 22px 0;
+}
+.pass__class { font-family: var(--font-display); font-weight: 900; font-size: 26px; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: var(--emerald); }
+.pass__stub .price { margin-top: 12px; gap: 12px; }
+.pass__stub .price__now { font-size: 88px; }
+.pass__stub .price__was { font-size: 28px; }
+.pass__stub .price__note { margin: 8px 0 16px; font-size: 14px; }
+.pass__stub .fine { margin: 10px 0 18px; font-size: 12px; }
+.pass__barcode {
+  margin-top: auto; height: 46px; flex: none;
+  background: repeating-linear-gradient(90deg, var(--emerald) 0 2px, transparent 2px 5px, var(--emerald) 5px 9px, transparent 9px 11px, var(--emerald) 11px 12px, transparent 12px 16px, var(--emerald) 16px 19px, transparent 19px 23px);
+}
+.pass__admit { margin: 6px 0 0; text-align: center; font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: .34em; text-transform: uppercase; color: var(--emerald); }
 
 /* ------------------------------------------------------------------ */
 /* S12 Voices                                                           */
@@ -652,9 +687,14 @@ picture { display: block; }
   .road { grid-template-columns: minmax(0, 1fr); gap: 30px; }
   .road::before { left: 11px; right: auto; top: 6px; bottom: 6px; width: 4px; height: auto; background: repeating-linear-gradient(180deg, rgba(11, 74, 36, .38) 0 14px, transparent 14px 24px); }
   .road__step { padding: 0 0 0 46px; }
-  .ticket { grid-template-columns: minmax(0, 1fr); }
-  .ticket__stub { border-left: 0; border-top: 3px dashed rgba(255, 255, 255, .55); }
-  .ticket__admit { margin-top: 4px; }
+  .pass { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+  .pass__stub::before, .pass__stub::after { top: calc(var(--notch) * -1 - 1.5px); bottom: auto; }
+  .pass__stub::before { left: calc(var(--notch) * -1); }
+  .pass__stub::after { left: auto; right: calc(var(--notch) * -1); }
+  .pass__main { border-radius: 22px 22px 0 0; }
+  .pass__stub { border-left: 0; border-top: 3px dashed rgba(11, 74, 36, .35); border-radius: 0 0 22px 22px; }
+  .pass__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pass__fields > div:nth-child(3) { grid-column: span 2; }
 }
 @media (max-width: 767px) {
   :root { --nav-h: 60px; }
