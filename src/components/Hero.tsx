@@ -12,7 +12,8 @@ import {
 import { ChevronsDown } from 'lucide-react'
 import { EVENT } from '../config/event'
 import { TUNNEL, TUNNEL_MOBILE, type TunnelCard } from '../data/tunnel'
-import { asset, clamp01, easeOutCubic, lerp, money } from '../lib'
+import { asset, clamp01, easeInOutCubic, easeOutCubic, lerp, money } from '../lib'
+import { useHeroAutoplay } from './useHeroAutoplay'
 import Star from './Star'
 
 /* ------------------------------------------------------------------ */
@@ -143,7 +144,8 @@ function RevealCard({
   lift: number
 }) {
   const z = useTransform(reveal, (r) => lerp(stage.mobile ? -1700 : -2600, 0, easeOutCubic(r)))
-  const ry = useTransform(reveal, (r) => lerp(-26, 0, easeOutCubic(r)))
+  // Arrives showing its back, then flips over as it settles.
+  const ry = useTransform(reveal, (r) => lerp(180, 0, easeInOutCubic(clamp01((r - 0.3) / 0.62))))
   const opacity = useTransform(reveal, [0, 0.14], [0, 1])
   const pan = stage.mobile ? 0 : 10
   const transform = useTransform([z, ry, pointer.x, pointer.y, reveal], ([cz, cry, px, py, r]: number[]) => {
@@ -152,16 +154,23 @@ function RevealCard({
   })
   return (
     <motion.div className="reveal" style={{ width: size, height: size, transform, opacity }}>
-      <img
-        src={asset(EVENT.card.src)}
-        srcSet={`${asset(EVENT.card.src)} 709w, ${asset(EVENT.card.srcLarge)} 1080w`}
-        sizes={`${Math.round(size)}px`}
-        alt={EVENT.card.alt}
-        width={709}
-        height={709}
-        fetchPriority="high"
-        draggable={false}
-      />
+      <div className="reveal__face reveal__face--back">
+        <Star className="reveal__back-star" />
+        <span>{EVENT.year}</span>
+      </div>
+      <div className="reveal__face reveal__face--front">
+        <img
+          src={asset(EVENT.card.src)}
+          srcSet={`${asset(EVENT.card.src)} 709w, ${asset(EVENT.card.srcLarge)} 1080w`}
+          sizes={`${Math.round(size)}px`}
+          alt={EVENT.card.alt}
+          width={709}
+          height={709}
+          fetchPriority="high"
+          draggable={false}
+        />
+        <span className="reveal__sheen" />
+      </div>
     </motion.div>
   )
 }
@@ -277,6 +286,7 @@ function TunnelHero() {
   const progress = useSpring(scrollYProgress, { stiffness: 90, damping: 26, restDelta: 0.0005 })
   const reveal = useTransform(progress, [REVEAL_START, REVEAL_END], [0, 1], { clamp: true })
   const pointer = usePointerParallax(true)
+  const autoplay = useHeroAutoplay(wrap)
 
   const cards = stage.mobile ? TUNNEL_MOBILE : TUNNEL
   const span = flightSpan(stage.mobile)
@@ -350,8 +360,14 @@ function TunnelHero() {
           </a>
         </motion.div>
 
+        {autoplay.playing && (
+          <button type="button" className="hero__skip" onClick={autoplay.skip}>
+            Skip
+          </button>
+        )}
+
         <motion.div className="hero__hint" style={{ opacity: hintOpacity }} aria-hidden="true">
-          <span>Scroll to travel through the years</span>
+          <span>Scroll once to travel through the years</span>
           <ChevronsDown size={18} strokeWidth={2.6} />
         </motion.div>
       </div>

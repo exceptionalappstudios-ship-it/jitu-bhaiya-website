@@ -26,7 +26,7 @@ export const EVENT = {
   capacity: 150,
   minAge: 18,
   currency: '₹',
-  earlyBirdPrice: 999,
+  earlyBirdPrice: 800,
   regularPrice: 1499,
   /** Early Bird applies to the first N confirmed seats. null = not seat-based. */
   earlyBirdSeats: 50 as number | null,

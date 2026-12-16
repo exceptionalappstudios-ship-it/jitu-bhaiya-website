@@ -10,7 +10,7 @@ Status: all sections built and in review (15 Dec 2026). Decisions logged from th
 | 2027 card | Final card supplied by the owner on 16 Dec 2026 (`source/cards/2027-card.jpg`, climber and summit). Earlier versions stay in `source/cards/` for reference. |
 | Poster | Reference only. Not shown anywhere on the site. |
 | Hero | 21st "Perspective Tunnel Hero" mechanic, re-themed: past-session photos fly toward the viewer, the 2027 card arrives last. |
-| Early Bird | ₹999 for the first 50 seats, then ₹1,499 (owner wrote "after 51 seats/150"; capacity 200 vs 150 still to confirm). |
+| Early Bird | ₹800 for the first 50 seats, then ₹1,499 (owner wrote "after 51 seats/150"; owner set ₹800 and 150 seats on 16 Dec 2026). |
 | Registration | Google Form for now (link pending). On-page form later. |
 | Testimonials | Placeholder entries for now; owner will supply story-size (9:16) videos. |
 | Contact | Same as Jitu bhaiya's existing website (URL pending). |
@@ -23,9 +23,9 @@ Voice: confident, warm, plain English. "You" throughout. No hype, no invented nu
 
 | # | Section | Headline / copy |
 |---|---|---|
-| S0 | Announcement bar | Early Bird ₹999 · first 50 seats · then ₹1,499 · Starts in N days |
-| S1 | Nav | BEYOND THE / IMPOSSIBLE lockup · The Session · Journey · MAGIC 365 · Pricing · FAQ · **Register · ₹999** |
-| S2 | Hero | Eyebrow: 12th Annual Resolution Session · 3 Jan 2027 · Vadodara. H1: **Ready to make 2027 your year?** Sub: Design your plan for the year, build daily momentum, and take home MAGIC 365, a free companion app for all of 2027. CTA: Claim my Early Bird seat · ₹999 (Later ₹1,499). Secondary: See what's new. Hint: Scroll to travel through the years. Reveal: the 2027 card, then "The 12th edition · 3 January 2027". |
+| S0 | Announcement bar | Early Bird ₹800 · first 50 seats · then ₹1,499 · Starts in N days |
+| S1 | Nav | BEYOND THE / IMPOSSIBLE lockup · The Session · Journey · MAGIC 365 · Pricing · FAQ · **Register · ₹800** |
+| S2 | Hero | Eyebrow: 12th Annual Resolution Session · 3 Jan 2027 · Vadodara. H1: **Ready to make 2027 your year?** Sub: Design your plan for the year, build daily momentum, and take home MAGIC 365, a free companion app for all of 2027. CTA: Claim my Early Bird seat · ₹800 (Later ₹1,499). Secondary: See what's new. Hint: Scroll to travel through the years. Reveal: the 2027 card, then "The 12th edition · 3 January 2027". |
 | S3 | Facts strip | Date · Time · Venue (map link) · Open for all, 18+ · Limited seats |
 | S4 | What you'll walk away with | **Three things you take home.** Design Your Action Plan: turn intentions into a clear plan for 2027. Build Daily Momentum: the habits and daily rhythm that make goals stick. Inner Stability & Clarity: the calm and focus to stay on course. Closing line: …and MAGIC 365, your companion app for the whole year. |
 | S5 | The Session | **One evening. A whole year.** Who it is for, the shape of the evening (owner to supply), what to bring (owner to supply). Photo: participants writing their plan. |
@@ -34,7 +34,7 @@ Voice: confident, warm, plain English. "You" throughout. No hype, no invented nu
 | S8 | The Big Reveal | **This year, you leave with more than a plan.** Every participant gets MAGIC 365, free for all of 2027. Labelled "Preview: app in development". |
 | S9 | MAGIC 365 features | Life Map · Habit Tracker · My Daily Space · Connect · Progress & Reviews. Trust chips: Free for all of 2027 · Private by default · English, Gujarati, Hindi · Works on your phone. |
 | S10 | Your 2027 roadmap | 3 Jan: the session → every day: MAGIC 365 → every quarter: review → December: look back. |
-| S11 | Pricing + register | **Your seat for 2027.** Early Bird ₹999 (₹1,499 struck through), what's included, Register button (Google Form). |
+| S11 | Pricing + register | **Your seat for 2027.** Early Bird ₹800 (₹1,499 struck through), what's included, Register button (Google Form). |
 | S12 | Voices | **In their words.** Placeholder cards until the owner's story videos arrive. |
 | S13 | FAQ | Who can join? Do I need a prior Art of Living course? Refunds? Language? When do I get MAGIC 365? Is my data private? Waitlist? How do I reach you? |
 | S14 | Final CTA | **Your 2027 starts on 3rd January.** Countdown + Register. |
