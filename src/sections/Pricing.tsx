@@ -57,7 +57,7 @@ export default function Pricing() {
                 <dd>{EVENT.timeLabel}</dd>
               </div>
               <div className="pass__wide">
-                <dt>Gate</dt>
+                <dt>Venue</dt>
                 <dd>
                   {EVENT.venue}, {EVENT.venueAddress}
                 </dd>
