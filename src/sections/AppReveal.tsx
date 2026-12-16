@@ -81,7 +81,7 @@ export default function AppReveal() {
       <Star className="app__star app__star--b" />
       <div className="wrap">
         <SectionHead kicker={`The big reveal · New for ${EVENT.year}`} title="This year, you leave with more than a plan." id="app-title" center>
-          Every confirmed participant gets <strong>{EVENT.appName}</strong>, a companion app that keeps your plan alive after the
+          Every participant gets <strong>{EVENT.appName}</strong>, a companion app that keeps your plan alive after the
           evening ends. It is free for all of {EVENT.year}.
         </SectionHead>
         <div className="app__grid">

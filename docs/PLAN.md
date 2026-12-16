@@ -31,7 +31,7 @@ Voice: confident, warm, plain English. "You" throughout. No hype, no invented nu
 | S5 | The Session | **One evening. A whole year.** Who it is for, the shape of the evening (owner to supply), what to bring (owner to supply). Photo: participants writing their plan. |
 | S6 | Meet Jitu bhaiya | **12 years of going beyond.** Bio from owner (80 to 120 words). Portrait: the 2025 stage portrait. |
 | S7 | The Journey | **Every year, we go beyond.** 2024 Dream the Impossible · 2025 Let's Manifest the Magic · 2026 Manifest the Impossible (The Turning Point) · 2027 Beyond the Impossible. Photos per year. |
-| S8 | The Big Reveal | **This year, you leave with more than a plan.** Every confirmed participant gets MAGIC 365, free for all of 2027. Labelled "Preview: app in development". |
+| S8 | The Big Reveal | **This year, you leave with more than a plan.** Every participant gets MAGIC 365, free for all of 2027. Labelled "Preview: app in development". |
 | S9 | MAGIC 365 features | Life Map · Habit Tracker · My Daily Space · Connect · Progress & Reviews. Trust chips: Free for all of 2027 · Private by default · English, Gujarati, Hindi · Works on your phone. |
 | S10 | Your 2027 roadmap | 3 Jan: the session → every day: MAGIC 365 → every quarter: review → December: look back. |
 | S11 | Pricing + register | **Your seat for 2027.** Early Bird ₹999 (₹1,499 struck through), what's included, Register button (Google Form). |
