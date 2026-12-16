@@ -8,8 +8,8 @@
   --green: #1f9d3e;
   --green-soft: #d5f0dc;
   --green-tint: #eef7ef;
-  --gold: #ffc41a;
-  --gold-deep: #e09a00;
+  --gold: #a6ce39;
+  --gold-deep: #7fa51f;
   --ivory: #fbf8ee;
   --ivory-deep: #f3eedb;
   --ink: #10170f; /* text only, never a background */
@@ -138,7 +138,7 @@ a { color: inherit; }
   position: absolute; left: 50%; top: 50%; width: min(96vw, 1100px); aspect-ratio: 1;
   margin: calc(min(96vw, 1100px) / -2) 0 0 calc(min(96vw, 1100px) / -2); border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(closest-side, rgba(255, 196, 26, .5), rgba(255, 196, 26, .18) 45%, rgba(31, 157, 62, .06) 68%, transparent 78%);
+  background: radial-gradient(closest-side, rgba(166, 206, 57, .5), rgba(166, 206, 57, .18) 45%, rgba(31, 157, 62, .06) 68%, transparent 78%);
 }
 .hero__year {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%;
@@ -387,7 +387,7 @@ picture { display: block; }
 .mentor__body .head { margin-bottom: 14px; }
 .mentor__about { margin: 0 0 30px; max-width: 56ch; color: rgba(255, 255, 255, .8); }
 .portrait { margin: 0; position: relative; width: 100%; max-width: 380px; justify-self: center; }
-.portrait img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 18px; box-shadow: 0 0 0 4px var(--gold), 14px 14px 0 4px rgba(255, 196, 26, .32); }
+.portrait img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 18px; box-shadow: 0 0 0 4px var(--gold), 14px 14px 0 4px rgba(166, 206, 57, .32); }
 .portrait figcaption { left: -10px; bottom: 26px; font-size: 26px; font-weight: 900; padding: 6px 16px; box-shadow: 0 4px 0 var(--emerald-900); rotate: -3deg; }
 .portrait figcaption span { font-size: .6em; text-transform: none; font-style: italic; font-weight: 700; margin-right: 2px; }
 .stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -453,7 +453,7 @@ picture { display: block; }
 /* ------------------------------------------------------------------ */
 /* S8 + S9 MAGIC 365                                                    */
 /* ------------------------------------------------------------------ */
-.app { overflow: clip; background: radial-gradient(58% 46% at 50% 58%, rgba(255, 196, 26, .26), transparent 72%), var(--emerald); }
+.app { overflow: clip; background: radial-gradient(58% 46% at 50% 58%, rgba(166, 206, 57, .26), transparent 72%), var(--emerald); }
 .app__star { position: absolute; pointer-events: none; }
 .app__star--a { top: 8%; left: 6%; width: 56px; color: var(--gold); }
 .app__star--b { bottom: 10%; right: 7%; width: 36px; color: #6fdc7f; }
@@ -464,12 +464,12 @@ picture { display: block; }
 .feature h3 { margin: 0 0 4px; font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: 25px; line-height: 1; color: #fff; }
 .feature p { margin: 0; font-size: 15px; color: rgba(255, 255, 255, .84); }
 .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.chips li { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; border: 1.5px solid rgba(255, 196, 26, .65); font-size: 13px; font-weight: 700; color: #fff; }
+.chips li { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; border: 1.5px solid rgba(166, 206, 57, .65); font-size: 13px; font-weight: 700; color: #fff; }
 .chips svg { color: var(--gold); flex: none; }
 .app__phone { display: flex; flex-direction: column; align-items: center; gap: 22px; }
 .app__by { margin: 6px 0 -8px; font-size: 15px; font-weight: 600; color: #fff; text-align: center; }
 .app__by strong { color: var(--gold); font-weight: 800; }
-.app__note { margin: 0; padding: 5px 12px; border-radius: 999px; border: 1.5px dashed rgba(255, 196, 26, .75); color: var(--gold); font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.app__note { margin: 0; padding: 5px 12px; border-radius: 999px; border: 1.5px dashed rgba(166, 206, 57, .75); color: var(--gold); font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .phone { width: min(280px, 72vw); aspect-ratio: 9 / 18.5; border-radius: 42px; padding: 10px; background: #06220f; box-shadow: 0 0 0 3px var(--gold), 0 40px 80px rgba(0, 0, 0, .4); rotate: -3deg; }
 .phone__screen { height: 100%; border-radius: 33px; background: var(--ivory); color: var(--ink); display: flex; flex-direction: column; padding: 24px 18px 14px; overflow: hidden; }
 .phone__top { display: flex; justify-content: space-between; align-items: baseline; }
