@@ -67,7 +67,7 @@ export default function Journey() {
                 decoding="async"
               />
               <div className="jrow__invite">
-                <p className="jrow__invite-big">This year's photographs have not been taken yet.</p>
+                <p className="jrow__invite-big">Now it's your turn.</p>
                 <p>
                   {EVENT.dateLabel} · {EVENT.timeLabel} · {EVENT.venue}, {EVENT.city}
                 </p>
