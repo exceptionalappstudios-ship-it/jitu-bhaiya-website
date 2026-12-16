@@ -1,6 +1,5 @@
 import { ArrowUpRight, Globe, MapPin, MessageCircle, Phone } from 'lucide-react'
 import { EVENT } from '../config/event'
-import { ordinal } from '../data/editions'
 import { whatsappHref } from '../lib'
 import Star from '../components/Star'
 
@@ -19,7 +18,7 @@ export default function Footer() {
             {EVENT.tagline} <Star className="footer__star" />
           </p>
           <p className="footer__small">
-            The {ordinal(EVENT.edition)} Annual Resolution Session with {EVENT.facilitator}.
+            Resolution Session {EVENT.year} with {EVENT.facilitator}.
           </p>
         </div>
         <div>

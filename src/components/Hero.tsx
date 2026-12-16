@@ -228,7 +228,7 @@ function Copy({ hidden }: { hidden?: boolean }) {
       <p className="eyebrow">
         <Star className="eyebrow__star" />
         <span>
-          {EVENT.edition}th Annual Resolution Session · {EVENT.dateShort} · {EVENT.city}
+          Resolution Session {EVENT.year} · {EVENT.dateShort} · {EVENT.city}
         </span>
       </p>
       <h1 id="hero-title" className="slab">

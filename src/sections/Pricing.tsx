@@ -1,6 +1,5 @@
 import { Check, MessageCircle, Plane } from 'lucide-react'
 import { EVENT } from '../config/event'
-import { ordinal } from '../data/editions'
 import { money, registerHref, registersOnWhatsApp } from '../lib'
 import Rise from '../components/Rise'
 import SectionHead from '../components/SectionHead'
@@ -23,10 +22,10 @@ export default function Pricing() {
         <Rise className="pass">
           <div className="pass__main">
             <div className="pass__head">
-              <span className="pass__title">Boarding pass</span>
+              <span className="pass__title">Your ticket to {EVENT.year}</span>
               <span className="pass__edition">
                 <Star className="pass__star" />
-                {ordinal(EVENT.edition)} Annual Resolution Session
+                Resolution Session {EVENT.year}
               </span>
             </div>
             <div className="pass__route" aria-label={`From ${EVENT.year - 1} to ${EVENT.year}`}>
