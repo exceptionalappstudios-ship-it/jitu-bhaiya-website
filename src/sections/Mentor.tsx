@@ -6,7 +6,7 @@ import Marquee from '../components/Marquee'
 
 /** Figures as published on jitendrakhimlani.com. */
 const STATS = [
-  { value: '12', label: 'years of workshops' },
+  { value: '14', label: 'years of workshops' },
   { value: '2,00,000+', label: 'people at his sessions' },
   { value: '200+', label: 'Team Happiness volunteers' },
 ]
@@ -52,12 +52,12 @@ export default function Mentor() {
           </figcaption>
         </Rise>
         <div className="mentor__body">
-          <SectionHead kicker={`Meet ${EVENT.facilitatorNick}`} title="12 years of going beyond." id="jitu-title">
+          <SectionHead kicker={`Meet ${EVENT.facilitatorNick}`} title="14 years of going beyond." id="jitu-title">
             Senior Art of Living faculty, NLP trainer and life coach from {EVENT.city}.
           </SectionHead>
           <Rise>
             <p className="mentor__about">
-              {EVENT.facilitatorNick} has spent 12 years helping students, professionals and families find direction and
+              {EVENT.facilitatorNick} has spent 14 years helping students, professionals and families find direction and
               calm. He also mentors Team Happiness, the youth team behind seva drives across {EVENT.city}.
             </p>
           </Rise>
