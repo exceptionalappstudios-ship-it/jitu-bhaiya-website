@@ -39,11 +39,11 @@ export default function Mentor() {
         <Rise as="figure" className="portrait">
           <img
             src={asset('mentor/jitu-720.webp')}
-            srcSet={`${asset('mentor/jitu-400.webp')} 400w, ${asset('mentor/jitu-720.webp')} 640w`}
+            srcSet={`${asset('mentor/jitu-400.webp')} 400w, ${asset('mentor/jitu-720.webp')} 800w`}
             sizes="(max-width: 900px) 70vw, 380px"
-            alt="Jitu bhaiya smiling as he speaks, microphone in one hand and the other raised"
-            width={640}
-            height={800}
+            alt="Jitu bhaiya in a navy kurta, speaking into a microphone with one hand reaching out, marigold garlands behind him"
+            width={800}
+            height={1000}
             loading="lazy"
             decoding="async"
           />

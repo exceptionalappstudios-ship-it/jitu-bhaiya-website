@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { animate, type MotionValue } from 'motion/react'
 
 /** Seconds the whole hero takes to play from the first screen to the 2027 card. */
 const PLAY_SECONDS = 10.5
@@ -10,13 +11,16 @@ const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) /
 const jump = (y: number) => window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior })
 
 /**
- * The hero is drawn from the page's scroll position. Left to the visitor, people scroll too fast or stop half way,
- * so the first scroll gesture hands over to this: it plays the hero through at a steady pace, pauses on the card,
- * then moves on to the next section. It runs once; after that the hero follows the scroll as usual.
+ * Left to the visitor, people scroll the hero too fast or stop half way. So the first scroll gesture hands over
+ * to this: it plays the hero through at a steady pace, pauses on the card, then moves on to the next section.
+ *
+ * While it plays, the page does not scroll at all. The hero's progress comes from `clock` (a timed value, 0 to 1)
+ * instead of the scroll position, so every frame is one cheap transform update, which stays smooth on slow phones.
+ * `clock` is -1 whenever the hero should follow the scroll as usual. It runs once per visit.
  */
-export function useHeroAutoplay(wrap: RefObject<HTMLElement | null>) {
+export function useHeroAutoplay(wrap: RefObject<HTMLElement | null>, clock: MotionValue<number>) {
   const [playing, setPlaying] = useState(false)
-  const state = useRef({ played: false, raf: 0, timer: 0, playing: false })
+  const state = useRef({ played: false, playing: false, exiting: false, lockY: 0, raf: 0, timer: 0, stopClock: () => {} })
 
   const range = useCallback(() => {
     const el = wrap.current
@@ -27,24 +31,15 @@ export function useHeroAutoplay(wrap: RefObject<HTMLElement | null>) {
 
   const stop = useCallback(() => {
     const s = state.current
+    s.stopClock()
     cancelAnimationFrame(s.raf)
     window.clearTimeout(s.timer)
     s.playing = false
+    s.exiting = false
     s.played = true
+    clock.set(-1)
     setPlaying(false)
-  }, [])
-
-  const glide = useCallback((to: number, ms: number, done: () => void) => {
-    const from = window.scrollY
-    const t0 = performance.now()
-    const step = (now: number) => {
-      const t = Math.min(1, (now - t0) / ms)
-      jump(from + (to - from) * ease(t))
-      if (t < 1) state.current.raf = requestAnimationFrame(step)
-      else done()
-    }
-    state.current.raf = requestAnimationFrame(step)
-  }, [])
+  }, [clock])
 
   const skip = useCallback(() => {
     const r = range()
@@ -54,20 +49,45 @@ export function useHeroAutoplay(wrap: RefObject<HTMLElement | null>) {
 
   useEffect(() => {
     const s = state.current
+
+    const exit = () => {
+      const r = range()
+      if (!r) return stop()
+      s.exiting = true
+      const from = window.scrollY
+      const t0 = performance.now()
+      const step = (now: number) => {
+        const t = Math.min(1, (now - t0) / EXIT_MS)
+        jump(from + (r.next - from) * ease(t))
+        if (t < 1) s.raf = requestAnimationFrame(step)
+        else stop()
+      }
+      s.raf = requestAnimationFrame(step)
+    }
+
     const start = () => {
       const r = range()
       if (!r || s.playing || s.played) return false
-      const p = (window.scrollY - r.top) / Math.max(1, r.end - r.top)
+      const p = Math.max(0, (window.scrollY - r.top) / Math.max(1, r.end - r.top))
       if (p > 0.9) return false
       s.playing = true
+      s.lockY = window.scrollY
       setPlaying(true)
-      glide(r.end, Math.max(1500, PLAY_SECONDS * 1000 * (1 - Math.max(0, p))), () => {
-        s.timer = window.setTimeout(() => {
+      clock.set(p)
+      const run = animate(clock, 1, {
+        duration: Math.max(1.5, PLAY_SECONDS * (1 - p)),
+        ease: [0.3, 0, 0.5, 1],
+        onComplete: () => {
+          // Put the page where the finished hero belongs, unseen: the picture is the same at both positions.
           const now = range()
-          if (!now) return stop()
-          glide(now.next, EXIT_MS, stop)
-        }, HOLD_MS)
+          if (now) {
+            s.lockY = now.end
+            jump(now.end)
+          }
+          s.timer = window.setTimeout(exit, HOLD_MS)
+        },
       })
+      s.stopClock = () => run.stop()
       return true
     }
 
@@ -98,10 +118,13 @@ export function useHeroAutoplay(wrap: RefObject<HTMLElement | null>) {
       }
       if (down && !typing && start()) e.preventDefault()
     }
-    // Reaching the end any other way (a menu link, the scroll bar) counts as having seen it.
     const onScroll = () => {
       const r = range()
-      if (r && !s.playing && window.scrollY >= r.end - 4) s.played = true
+      if (!r) return
+      // The page moved some other way while playing (a menu link, the scroll bar): let go.
+      if (s.playing && !s.exiting && Math.abs(window.scrollY - s.lockY) > 40) return stop()
+      // Reaching the end any other way counts as having seen it.
+      if (!s.playing && window.scrollY >= r.end - 4) s.played = true
     }
 
     window.addEventListener('wheel', onWheel, { passive: false })
@@ -115,10 +138,11 @@ export function useHeroAutoplay(wrap: RefObject<HTMLElement | null>) {
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('scroll', onScroll)
+      s.stopClock()
       cancelAnimationFrame(s.raf)
       window.clearTimeout(s.timer)
     }
-  }, [glide, range, stop])
+  }, [clock, range, stop])
 
   return { playing, skip }
 }

@@ -34,6 +34,7 @@ const FLIP_START = 0.42
 const FLIP_END = 0.9
 const BURST_START = 0.72
 const BURST_COUNT = 44
+const BURST_COUNT_MOBILE = 28
 
 interface Stage {
   W: number
@@ -93,6 +94,8 @@ function FlightCard({
   const nearZ = stage.mobile ? 520 : 760
   const z = useTransform(local, (t) => lerp(farZ, nearZ, t))
   const opacity = useTransform(local, [0, 0.1, 0.82, 0.97], [0, 1, 1, 0])
+  // Cards that are not in flight are taken out of rendering altogether, which keeps slow phones smooth.
+  const visibility = useTransform(local, (t) => (t <= 0 || t >= 1 ? 'hidden' : 'visible'))
 
   // Golden-angle placement keeps cards evenly spread around the centre without a visible pattern.
   const angle = i * 137.508 * (Math.PI / 180)
@@ -114,7 +117,7 @@ function FlightCard({
   return (
     <motion.figure
       className={`tcard ${card.square ? 'tcard--square' : ''}`}
-      style={{ width: card.square ? width * 0.92 : width, transform, opacity }}
+      style={{ width: card.square ? width * 0.92 : width, transform, opacity, visibility }}
     >
       <img
         src={asset(card.src)}
@@ -123,7 +126,7 @@ function FlightCard({
         alt={card.alt}
         width={card.square ? 709 : 400}
         height={card.square ? 709 : 500}
-        loading={i < 4 ? 'eager' : 'lazy'}
+        loading="eager"
         decoding="async"
         draggable={false}
       />
@@ -295,10 +298,13 @@ function TunnelHero() {
   }, [])
 
   const { scrollYProgress } = useScroll({ target: wrap, offset: ['start start', 'end end'] })
-  const progress = useSpring(scrollYProgress, { stiffness: 90, damping: 26, restDelta: 0.0005 })
+  const scrolled = useSpring(scrollYProgress, { stiffness: 90, damping: 26, restDelta: 0.0005 })
+  // -1: follow the scroll. 0 to 1: the autoplay's own timed progress (see useHeroAutoplay).
+  const clock = useMotionValue(-1)
+  const progress = useTransform([scrolled, clock], ([sc, c]: number[]) => (c >= 0 ? c : sc))
   const reveal = useTransform(progress, [REVEAL_START, REVEAL_END], [0, 1], { clamp: true })
   const pointer = usePointerParallax(true)
-  const autoplay = useHeroAutoplay(wrap)
+  const autoplay = useHeroAutoplay(wrap, clock)
 
   const cards = stage.mobile ? TUNNEL_MOBILE : TUNNEL
   const span = flightSpan(stage.mobile)
@@ -354,8 +360,8 @@ function TunnelHero() {
         </div>
 
         <div className="hero__burst" style={{ transform: `translateY(-${lift}px)` }} aria-hidden="true">
-          {Array.from({ length: BURST_COUNT }, (_, k) => (
-            <BurstStar key={k} k={k} total={BURST_COUNT} reveal={reveal} reach={Math.min(stage.W * 0.5, revealSize * 1.25)} />
+          {Array.from({ length: stage.mobile ? BURST_COUNT_MOBILE : BURST_COUNT }, (_, k) => (
+            <BurstStar key={k} k={k} total={stage.mobile ? BURST_COUNT_MOBILE : BURST_COUNT} reveal={reveal} reach={Math.min(stage.W * 0.5, revealSize * 1.25)} />
           ))}
         </div>
 

@@ -215,11 +215,11 @@ a { color: inherit; }
 }
 .reveal__sheen::after {
   content: ''; position: absolute; top: -30%; bottom: -30%; left: -60%; width: 46%;
-  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .5) 45%, rgba(255, 248, 214, .75) 50%, rgba(255, 255, 255, .5) 55%, rgba(255, 255, 255, 0) 100%);
-  transform: skewX(-18deg); mix-blend-mode: soft-light; filter: blur(2px);
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .16) 40%, rgba(255, 248, 214, .34) 50%, rgba(255, 255, 255, .16) 60%, rgba(255, 255, 255, 0) 100%);
+  transform: skewX(-18deg);
   animation: sheen 3.6s ease-in-out infinite;
 }
-@keyframes sheen { 0%, 35% { left: -60%; } 75%, 100% { left: 130%; } }
+@keyframes sheen { 0%, 35% { transform: translateX(0) skewX(-18deg); } 75%, 100% { transform: translateX(420%) skewX(-18deg); } }
 .hero__skip {
   position: absolute; right: 18px; bottom: 18px; z-index: 9; cursor: pointer; padding: 8px 16px; border-radius: 999px;
   border: 1.5px solid rgba(11, 74, 36, .35); background: rgba(251, 248, 238, .85); color: var(--emerald);
@@ -234,7 +234,8 @@ a { color: inherit; }
 .burst--emerald { color: var(--emerald-700); }
 .burst--bit { left: -6px; top: -9px; width: 12px; height: 18px; border-radius: 3px; background: currentColor; box-shadow: 0 1px 4px rgba(6, 51, 26, .25); }
 .burst--bit.burst--white { background: #fff; box-shadow: 0 0 0 1px rgba(11, 74, 36, .25); }
-.burst svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 6px rgba(255, 196, 26, .7)); }
+.burst { will-change: transform, opacity; }
+.burst svg { width: 100%; height: 100%; display: block; }
 
 .hero__final {
   position: absolute; left: 0; right: 0; z-index: 8; text-align: center; padding: 0 18px;
@@ -687,3 +688,9 @@ picture { display: block; }
   .footer { padding-bottom: 104px; }
 }
 @media (max-height: 620px) { .hero__sub { display: none; } }
+
+/* Phones: a blurred bar over the moving hero is costly on slow devices, so use a solid bar instead. */
+@media (max-width: 900px) {
+  .nav { background: rgba(251, 248, 238, .97); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .sticky-cta { background: rgb(251, 248, 238); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
