@@ -169,3 +169,5 @@ textarea { min-height: 84px; resize: vertical; }
   padding: 10px 16px; border: 2px solid #d9dccf; border-radius: 10px; cursor: pointer; }
 .choice label:has(input:checked) { border-color: var(--emerald); background: var(--green-tint); }
 .choice input { width: 18px; height: 18px; accent-color: var(--emerald); }
+.same-phone { margin-bottom: 4px; }
+.same-phone .hint { margin: 0 0 10px; }

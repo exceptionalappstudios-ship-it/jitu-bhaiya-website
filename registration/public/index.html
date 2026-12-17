@@ -101,13 +101,11 @@
             <span class="upi-id__text"><small>UPI ID</small><span id="upi-id"></span><small id="upi-name"></small></span>
             <span class="upi-id__btn"><span class="upi-id__icon" aria-hidden="true"></span><span class="upi-id__label">Copy</span></span>
           </button>
-          <p class="hint" style="margin:-6px 0 14px">Paying from another phone? Copy the UPI ID and pay ₹<span class="amt">800</span> to it.</p>
-          <div class="apps mobile-only" id="apps">
-            <a id="app-gpay" href="#">GPay</a>
-            <a id="app-phonepe" href="#">PhonePe</a>
-            <a id="app-paytm" href="#">Paytm</a>
+          <p class="hint" style="margin:-6px 0 14px">Or copy the UPI ID and pay ₹<span class="amt">800</span> to it from any UPI app.</p>
+          <div class="mobile-only same-phone">
+            <p class="hint"><b>Paying on this same phone?</b> Save the QR, then open GPay, PhonePe or Paytm, tap <b>Scan</b> and pick the QR from your gallery.</p>
+            <button type="button" class="btn btn--ghost" id="save-qr">Save QR to gallery</button>
           </div>
-          <p class="hint mobile-only">On this phone? Tap your app to pay directly.</p>
         </div>
         <p id="pay-wait" hidden>The payment QR is being set up. Please check back shortly, or message us on WhatsApp at <a href="https://wa.me/919724623424">+91 97246 23424</a>.</p>
         <div style="height:16px"></div>
