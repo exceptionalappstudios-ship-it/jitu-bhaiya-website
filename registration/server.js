@@ -457,5 +457,21 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 });
 
+// Only switch to WhatsApp codes if Meta accepts the keys; otherwise keep number-only login working.
+async function checkWhatsApp() {
+  if (config.authMode !== 'otp') return;
+  try {
+    const r = await fetch(`${config.waApiBase}/${config.waPhoneId}?fields=display_phone_number`, {
+      headers: { Authorization: `Bearer ${config.waToken}` },
+    });
+    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+    console.log('WhatsApp codes on for', (await r.json()).display_phone_number);
+  } catch (e) {
+    config.authMode = 'number';
+    console.error('WhatsApp keys rejected, using number-only login:', e.message);
+  }
+}
+
 await migrate();
+await checkWhatsApp();
 app.listen(config.port, () => console.log(`MAGIC 365 registration listening on ${config.port}`));

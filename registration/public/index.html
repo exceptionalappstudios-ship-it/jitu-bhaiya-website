@@ -81,7 +81,11 @@
         <div class="amount"><span id="price-label">Early Bird</span><b id="amount">₹800</b></div>
         <div id="pay-ready">
           <div class="qr" id="qr" role="img" aria-label="UPI payment QR code"></div>
-          <div class="upi-id"><span id="upi-id"></span><button type="button" id="copy-upi">Copy</button></div>
+          <button type="button" class="upi-id" id="copy-upi" aria-describedby="copy-toast">
+            <span class="upi-id__text"><small>UPI ID</small><span id="upi-id"></span><small id="upi-name"></small></span>
+            <span class="upi-id__btn"><span class="upi-id__icon" aria-hidden="true"></span><span class="upi-id__label">Copy</span></span>
+          </button>
+          <p class="hint" style="margin:-6px 0 14px">Paying from another phone? Copy the UPI ID and pay ₹<span class="amt">800</span> to it.</p>
           <div class="apps mobile-only" id="apps">
             <a id="app-gpay" href="#">GPay</a>
             <a id="app-phonepe" href="#">PhonePe</a>
@@ -131,6 +135,7 @@
     <p class="foot">Questions? <a href="https://wa.me/919724623424">WhatsApp +91 97246 23424</a></p>
   </main>
 
+  <div class="toast" id="copy-toast" role="status" aria-live="polite"></div>
   <script src="/register.js" type="module"></script>
 </body>
 </html>
