@@ -8,7 +8,7 @@ const FEATURES = [
   { Icon: Map, name: 'Life Map', text: `Your goals for ${EVENT.year}, laid out across the areas of your life that matter most.` },
   { Icon: ListChecks, name: 'Habit Tracker', text: 'The daily habits you chose at the session, ticked off one day at a time.' },
   { Icon: NotebookPen, name: 'My Daily Space', text: 'A page of your own for each day: notes, gratitude and reflections.' },
-  { Icon: Users, name: 'Connect', text: 'Stay close to the people who made their plan in the same hall as you.' },
+  { Icon: Users, name: 'Connect', text: 'Stay close to the people who made their plan at the same session as you.' },
   { Icon: ChartLine, name: 'Progress & Reviews', text: 'See how far you have come, with a review every quarter.' },
 ]
 

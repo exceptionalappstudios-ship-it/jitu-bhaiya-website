@@ -99,6 +99,7 @@ a { color: inherit; }
   background: linear-gradient(transparent 68%, var(--gold) 68%);
 }
 .nav__links { display: flex; align-items: center; gap: 22px; }
+.nav__book-short { display: none; }
 .nav__links > a:not(.btn) { font-weight: 700; text-decoration: none; color: var(--emerald); font-size: 14.5px; }
 .nav__links > a:not(.btn):hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .nav__toggle {
@@ -662,6 +663,8 @@ picture { display: block; }
 @media (max-width: 1023px) {
   .nav__links > a:not(.btn) { display: none; }
   .nav__links { gap: 10px; }
+  .nav__book-full { display: none; }
+  .nav__book-short { display: inline; }
   .nav__toggle { display: grid; }
 }
 @media (min-width: 1024px) { .nav__menu { display: none; } }

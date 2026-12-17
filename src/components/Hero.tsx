@@ -12,7 +12,7 @@ import {
 import { ChevronsDown } from 'lucide-react'
 import { EVENT } from '../config/event'
 import { TUNNEL, TUNNEL_MOBILE, type TunnelCard } from '../data/tunnel'
-import { asset, clamp01, easeInOutCubic, easeOutCubic, lerp, money } from '../lib'
+import { asset, bookLabel, clamp01, easeInOutCubic, easeOutCubic, lerp } from '../lib'
 import { useHeroAutoplay } from './useHeroAutoplay'
 import Star from './Star'
 
@@ -242,8 +242,7 @@ function Copy({ hidden }: { hidden?: boolean }) {
       {EVENT.heroButtons && (
         <div className="hero__cta" id="hero-cta">
           <a className="btn btn--gold" href={EVENT.registerUrl} tabIndex={hidden ? -1 : 0}>
-            <span>Claim my Early Bird seat · {money(EVENT.earlyBirdPrice)}</span>
-            <small>Later {money(EVENT.regularPrice)}</small>
+            <span>{bookLabel()}</span>
           </a>
           <a className="btn btn--ghost" href={EVENT.appUrl} tabIndex={hidden ? -1 : 0}>
             See what's new
@@ -372,10 +371,6 @@ function TunnelHero() {
           <p className="hero__final-kicker">
             The {EVENT.edition}th edition · {EVENT.dateLabel} · {EVENT.timeLabel}
           </p>
-          <a className="btn btn--gold" href={EVENT.registerUrl} tabIndex={finalOn ? 0 : -1}>
-            <span>Claim my Early Bird seat · {money(EVENT.earlyBirdPrice)}</span>
-            <small>Later {money(EVENT.regularPrice)}</small>
-          </a>
         </motion.div>
 
         {autoplay.playing && (

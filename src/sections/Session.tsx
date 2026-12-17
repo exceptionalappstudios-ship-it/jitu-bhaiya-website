@@ -1,6 +1,5 @@
 import { CalendarDays, MapPin, Mic, Users } from 'lucide-react'
 import { EVENT } from '../config/event'
-import { ordinal } from '../data/editions'
 import Photo from '../components/Photo'
 import Rise from '../components/Rise'
 import SectionHead from '../components/SectionHead'
@@ -10,12 +9,12 @@ const MOMENTS = [
   { stem: '2026-jitu-speaking-20', word: 'Listen', text: 'Jitu bhaiya sets up the year ahead.' },
   { stem: '2026-wristband-writing-27', word: 'Write', text: 'You put your plan on paper.' },
   { stem: '2026-meditation-24', word: 'Look within', text: 'Find the answers to your goals.' },
-  { stem: '2026-dancing-celebration-18', word: 'Celebrate', text: 'The hall starts the year together.' },
+  { stem: '2026-dancing-celebration-18', word: 'Celebrate', text: 'Everyone starts the year together.' },
 ]
 
 const POINTS = [
   { Icon: Users, text: `Open for all, ${EVENT.minAge} years and above.` },
-  { Icon: CalendarDays, text: `One evening: ${EVENT.dateLabel}, ${EVENT.timeLabel}.` },
+  { Icon: CalendarDays, text: `${EVENT.dateLabel}, ${EVENT.timeLabel}.` },
   { Icon: Mic, text: `Led in person by ${EVENT.facilitator} (${EVENT.facilitatorNick}).` },
   { Icon: MapPin, text: `${EVENT.venue}, ${EVENT.venueAddress}.` },
 ]
@@ -27,9 +26,9 @@ export default function Session() {
         <div className="split">
           <div>
             <SectionHead kicker="The session" title="One evening. A whole year." id="session-title">
-              This is the {ordinal(EVENT.edition)} year the Resolution Session opens the new year in {EVENT.city}. You come in
-              with intentions. You go home with a plan in your own handwriting, the habits to carry it, and a quieter mind to
-              begin with.
+              For {EVENT.edition} years, {EVENT.city} has started its new year at the Resolution Session. You walk in with
+              intentions. You walk out with a clear plan in your own handwriting, daily habits to follow it, and a calmer
+              mind.
             </SectionHead>
             <ul className="points">
               {POINTS.map(({ Icon, text }, i) => (

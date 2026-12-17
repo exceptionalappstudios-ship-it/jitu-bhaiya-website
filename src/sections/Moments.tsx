@@ -22,7 +22,7 @@ export default function Moments() {
   return (
     <section id="moments" className="section section--deep" aria-labelledby="moments-title">
       <div className="wrap">
-        <SectionHead kicker="From the hall" title="Moments you can't plan." id="moments-title">
+        <SectionHead kicker="From the sessions" title="Moments you can't plan." id="moments-title">
           Real photographs from the 2024, 2025 and 2026 sessions.
         </SectionHead>
       </div>

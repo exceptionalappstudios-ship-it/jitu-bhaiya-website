@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { EVENT } from '../config/event'
-import { money, whatsappHref } from '../lib'
+import { isEarlyBird, money, whatsappHref } from '../lib'
 import Rise from '../components/Rise'
 import SectionHead from '../components/SectionHead'
 
@@ -25,7 +25,9 @@ const QA: { q: string; a: ReactNode }[] = [
   },
   {
     q: 'What does it cost?',
-    a: `Early Bird is ${money(EVENT.earlyBirdPrice)}${EVENT.earlyBirdSeats !== null ? ` for the first ${EVENT.earlyBirdSeats} seats` : ''}. After that, a seat is ${money(EVENT.regularPrice)}.`,
+    a: isEarlyBird()
+      ? `Early Bird is ${money(EVENT.earlyBirdPrice)} till ${EVENT.earlyBirdLastDay}. After that, a seat is ${money(EVENT.regularPrice)}.`
+      : `A seat is ${money(EVENT.regularPrice)}.`,
   },
   {
     q: 'How many seats are there?',

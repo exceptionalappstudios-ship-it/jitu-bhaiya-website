@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { EVENT } from '../config/event'
-import { money } from '../lib'
+import { bookLabel, currentPrice, money } from '../lib'
 
 const LINKS = [
   { href: '#session', label: 'The Session' },
@@ -34,7 +34,8 @@ export default function Nav() {
           </a>
         ))}
         <a className="btn btn--gold btn--sm" href={EVENT.registerUrl}>
-          Register · {money(EVENT.earlyBirdPrice)}
+          <span className="nav__book-full">{bookLabel()}</span>
+          <span className="nav__book-short">Book · {money(currentPrice())}</span>
         </a>
         <button
           type="button"

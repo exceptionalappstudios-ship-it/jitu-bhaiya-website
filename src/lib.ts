@@ -22,3 +22,12 @@ export const whatsappHref = (text: string) => `https://wa.me/${EVENT.contact.wha
 /** Where the final Register button goes: the owner's form once we have it, WhatsApp until then. */
 export const registerHref = () => EVENT.registerFormUrl ?? whatsappHref(EVENT.registerMessage)
 export const registersOnWhatsApp = () => EVENT.registerFormUrl === null
+
+/** Early Bird is time-based: true until EVENT.earlyBirdEndsAt, then the regular price applies by itself. */
+export const isEarlyBird = (now = Date.now()) =>
+  EVENT.earlyBirdEndsAt === null || now < new Date(EVENT.earlyBirdEndsAt).getTime()
+/** The price a visitor pays right now. */
+export const currentPrice = (now = Date.now()) => (isEarlyBird(now) ? EVENT.earlyBirdPrice : EVENT.regularPrice)
+/** The one label every booking button uses. */
+export const bookLabel = (now = Date.now()) =>
+  isEarlyBird(now) ? `Book Early Bird seat · ${money(EVENT.earlyBirdPrice)}` : `Book your seat · ${money(EVENT.regularPrice)}`

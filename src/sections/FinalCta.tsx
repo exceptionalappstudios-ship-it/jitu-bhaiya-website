@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { EVENT } from '../config/event'
-import { money } from '../lib'
+import { bookLabel, isEarlyBird, money } from '../lib'
 import Photo from '../components/Photo'
 import Rise from '../components/Rise'
 
@@ -44,8 +44,12 @@ export default function FinalCta() {
             </div>
           )}
           <a className="btn btn--gold btn--lg" href={EVENT.registerUrl}>
-            <span>Claim my Early Bird seat · {money(EVENT.earlyBirdPrice)}</span>
-            <small>Later {money(EVENT.regularPrice)}</small>
+            <span>{bookLabel()}</span>
+            {isEarlyBird() && (
+              <small>
+                Till {EVENT.earlyBirdLastDay}, then {money(EVENT.regularPrice)}
+              </small>
+            )}
           </a>
           <p className="final__where">
             {EVENT.timeLabel} · {EVENT.venue}, {EVENT.city}

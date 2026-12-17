@@ -19,7 +19,7 @@ export default function Voices() {
         <div className="voices">
           <Rise as="figure" className="frame">
             <Photo stem="2026-participants-smiling-17" sizes="(max-width: 900px) 92vw, 540px" />
-            <figcaption>Laughter in the hall, 2026</figcaption>
+            <figcaption>Laughter at the session, 2026</figcaption>
           </Rise>
           <ul className="stories">
             {FRAMES.map((label, i) => (

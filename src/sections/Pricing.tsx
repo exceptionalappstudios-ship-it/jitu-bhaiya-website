@@ -1,6 +1,6 @@
 import { Check, MessageCircle, Plane } from 'lucide-react'
 import { EVENT } from '../config/event'
-import { money, registerHref, registersOnWhatsApp } from '../lib'
+import { currentPrice, isEarlyBird, money, registerHref, registersOnWhatsApp } from '../lib'
 import Rise from '../components/Rise'
 import SectionHead from '../components/SectionHead'
 import Star from '../components/Star'
@@ -13,6 +13,7 @@ const INCLUDED = [
 
 export default function Pricing() {
   const onWhatsApp = registersOnWhatsApp()
+  const early = isEarlyBird()
   return (
     <section id="register" className="section section--tint" aria-labelledby="register-title">
       <div className="wrap">
@@ -80,23 +81,26 @@ export default function Pricing() {
           </div>
           <div className="pass__stub">
             <span className="pass__label">Class</span>
-            <span className="pass__class">Early Bird</span>
+            <span className="pass__class">{early ? 'Early Bird' : 'Regular'}</span>
             <p className="price">
-              <span className="sr-only">Early Bird price </span>
-              <span className="price__now">{money(EVENT.earlyBirdPrice)}</span>
-              <span className="price__was">
-                <span className="sr-only">Regular price </span>
-                <s>{money(EVENT.regularPrice)}</s>
-              </span>
+              <span className="sr-only">{early ? 'Early Bird price ' : 'Price '}</span>
+              <span className="price__now">{money(currentPrice())}</span>
+              {early && (
+                <span className="price__was">
+                  <span className="sr-only">Regular price </span>
+                  <s>{money(EVENT.regularPrice)}</s>
+                </span>
+              )}
             </p>
             <p className="price__note">
-              {EVENT.earlyBirdSeats !== null ? `For the first ${EVENT.earlyBirdSeats} seats. ` : ''}
-              After that, {money(EVENT.regularPrice)}.
+              {early
+                ? `Valid till ${EVENT.earlyBirdLastDay}. After that, ${money(EVENT.regularPrice)}.`
+                : `Seats are limited to ${EVENT.capacity}.`}
             </p>
             <a className="btn btn--gold btn--block btn--lg" href={registerHref()} target="_blank" rel="noopener noreferrer">
               <span className="btn__row">
                 {onWhatsApp && <MessageCircle size={20} strokeWidth={2.6} aria-hidden="true" />}
-                Register now
+                {early ? 'Book Early Bird seat' : 'Book your seat'}
               </span>
             </a>
             <p className="fine">

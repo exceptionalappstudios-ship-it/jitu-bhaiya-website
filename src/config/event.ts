@@ -27,11 +27,18 @@ export const EVENT = {
   minAge: 18,
   currency: '₹',
   earlyBirdPrice: 800,
-  regularPrice: 1499,
+  /** Owner, 17 Dec 2026: the price after Early Bird is 1,111. */
+  regularPrice: 1111,
   /** Early Bird applies to the first N confirmed seats. null = not seat-based. */
-  earlyBirdSeats: 50 as number | null,
-  /** ISO date-time when Early Bird ends. null = no date deadline, so no countdown is shown. */
-  earlyBirdEndsAt: null as string | null,
+  earlyBirdSeats: null as number | null,
+  /**
+   * ISO date-time when Early Bird ends (the first moment of the regular price), IST.
+   * The site switches every price and button by itself at this moment. null = Early Bird never ends.
+   * The registration backend must use the same cutoff and amounts.
+   */
+  earlyBirdEndsAt: '2026-12-28T00:00:00+05:30' as string | null,
+  /** The last Early Bird day, as shown to visitors (owner, 17 Dec 2026: valid till 27th December). */
+  earlyBirdLastDay: '27th December',
   /** Live seats remaining. null = unknown, so no seat counter is shown (we never invent scarcity). */
   seatsLeft: null as number | null,
   /** Where the Register buttons in the nav and hero go: the pricing section on this page. */

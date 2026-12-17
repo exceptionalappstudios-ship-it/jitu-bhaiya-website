@@ -1,6 +1,6 @@
 import { EVENT } from '../config/event'
 import { EDITIONS, ordinal } from '../data/editions'
-import { asset, money } from '../lib'
+import { asset, bookLabel } from '../lib'
 import Photo, { captionOf } from '../components/Photo'
 import Rise from '../components/Rise'
 import SectionHead from '../components/SectionHead'
@@ -72,7 +72,7 @@ export default function Journey() {
                   {EVENT.dateLabel} · {EVENT.timeLabel} · {EVENT.venue}, {EVENT.city}
                 </p>
                 <a className="btn btn--gold" href={EVENT.registerUrl}>
-                  <span>Be in the {EVENT.year} photo · {money(EVENT.earlyBirdPrice)}</span>
+                  <span>{bookLabel()}</span>
                 </a>
               </div>
             </div>
