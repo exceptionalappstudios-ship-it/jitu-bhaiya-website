@@ -89,6 +89,9 @@ async function load() {
   if (!res.ok) return;
   const d = await res.json();
   all = d.registrations;
+  TABS.pending.hint = d.autoApprove
+    ? 'Screenshots that look right are approved automatically. These ones need your eyes: approve or reject.'
+    : 'Check each screenshot against your UPI app, then approve or reject. They get a notification and an update in the app either way.';
   for (const k of Object.keys(TABS)) $(`#c-${k}`).textContent = all.filter(TABS[k].match).length;
   $('#s-approved').textContent = all.filter(TABS.approved.match).length;
   $('#s-pending').textContent = all.filter(TABS.pending.match).length;
