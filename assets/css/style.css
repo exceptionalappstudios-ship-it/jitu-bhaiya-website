@@ -179,6 +179,18 @@ em, .italic { font-style: italic; }
   padding: 14px 0;
   border-color: var(--line-soft);
 }
+/* Over a photo (not yet scrolled) a soft dark band keeps the logo, name and menu readable on light pictures */
+.site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -60px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(11, 10, 8, 0.78) 0%, rgba(11, 10, 8, 0.5) 55%, rgba(11, 10, 8, 0) 100%);
+  transition: opacity 0.5s var(--ease);
+}
+.site-header.scrolled::before { opacity: 0; }
+.site-header:not(.scrolled) :is(.brand-name, .brand-sub, .nav a, .brand-mark) { text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55); }
 .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 
 .brand { display: flex; align-items: center; gap: 14px; }
@@ -1680,6 +1692,8 @@ h1 .h1-kicker { display: flex; width: fit-content; margin-bottom: 1.6rem; line-h
    so the home slider and page banners turn light too */
 @media (max-width: 640px) {
   [data-theme="light"] .site-header { background: rgba(251, 248, 242, 0.96); border-color: var(--line-soft); }
+  [data-theme="light"] .site-header::before { display: none; }
+  [data-theme="light"] .site-header:not(.scrolled) :is(.brand-name, .brand-sub, .nav a, .brand-mark) { text-shadow: none; }
   [data-theme="light"] .hero, [data-theme="light"] .page-hero {
     --ink: #fbf8f2;
     --ink-2: #f3ece0;
