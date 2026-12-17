@@ -105,6 +105,7 @@ async function migrate() {
       failed        INTEGER NOT NULL DEFAULT 0,
       created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    ALTER TABLE notifications ADD COLUMN IF NOT EXISTS registration_id INTEGER REFERENCES registrations(id) ON DELETE CASCADE;
     CREATE TABLE IF NOT EXISTS app_events (
       id            SERIAL PRIMARY KEY,
       registration_id INTEGER REFERENCES registrations(id) ON DELETE CASCADE,
@@ -419,8 +420,9 @@ app.get('/api/updates', wrap(async (req, res) => {
   const r = await byToken(req.query.t);
   const audiences = r?.status === 'verified' ? ['all', 'confirmed'] : ['all'];
   const { rows } = await pool.query(
-    `SELECT id, title, body, url, created_at FROM notifications WHERE audience = ANY($1)
-      ORDER BY created_at DESC LIMIT 50`, [audiences]);
+    `SELECT id, title, body, url, created_at FROM notifications
+      WHERE (registration_id IS NULL AND audience = ANY($1)) OR (registration_id IS NOT NULL AND registration_id = $2)
+      ORDER BY created_at DESC LIMIT 50`, [audiences, r?.id ?? -1]);
   res.set('Cache-Control', 'no-store');
   res.json({ updates: rows });
 }));
@@ -495,18 +497,33 @@ app.get('/api/admin/registrations/:id/screenshot', wrap(async (req, res) => {
 app.post('/api/admin/registrations/:id/status', wrap(async (req, res) => {
   const status = req.body?.status;
   if (!['verified', 'rejected', 'submitted'].includes(status)) return res.status(400).json({ error: 'Bad status.' });
-  await pool.query('UPDATE registrations SET status = $2, reviewed_at = now() WHERE id = $1',
-    [Number(req.params.id) || 0, status]);
-  res.json({ ok: true });
+  const id = Number(req.params.id) || 0;
+  const { rows: [before] } = await pool.query('SELECT status, first_name, name FROM registrations WHERE id = $1', [id]);
+  await pool.query('UPDATE registrations SET status = $2, reviewed_at = now() WHERE id = $1', [id, status]);
+  // Tell the person straight away: push to their phone and add it to their Updates.
+  let notified = null;
+  if (before && before.status !== status && (status === 'verified' || status === 'rejected')) {
+    const first = before.first_name || (before.name || '').split(' ')[0] || '';
+    const hi = first ? `${first}, ` : '';
+    const msg = status === 'verified'
+      ? { title: 'Seat confirmed ✓', body: `${hi}your payment is approved. Your entry pass for Resolution Session 2027 is ready in MAGIC 365.` }
+      : { title: "We couldn't match your payment", body: `${hi}please upload your payment screenshot again, or message us on WhatsApp at +91 97246 23424.` };
+    try {
+      notified = await sendNotification({ ...msg, url: '/app/', registrationId: id });
+    } catch (e) { console.error('Status notification failed', e.message); }
+  }
+  res.json({ ok: true, notified: notified ? { sent: notified.sent } : null });
 }));
 
 // ---------- notifications (admin console, or the project chat via the same login) ----------
-async function sendNotification({ title, body, url, audience }) {
+async function sendNotification({ title, body, url, audience, registrationId = null }) {
   const { rows: [n] } = await pool.query(
-    'INSERT INTO notifications (title, body, url, audience) VALUES ($1, $2, $3, $4) RETURNING *',
-    [title, body, url || null, audience]);
+    'INSERT INTO notifications (title, body, url, audience, registration_id) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+    [title, body, url || null, registrationId ? 'person' : audience, registrationId]);
   if (!config.vapidPublic || !config.vapidPrivate) return { ...n, note: 'Push keys missing; saved to the app only.' };
-  const { rows: subs } = await pool.query(
+  const { rows: subs } = registrationId
+    ? await pool.query('SELECT id, subscription FROM push_subscriptions WHERE registration_id = $1', [registrationId])
+    : await pool.query(
     audience === 'confirmed'
       ? `SELECT p.id, p.subscription FROM push_subscriptions p JOIN registrations r ON r.id = p.registration_id WHERE r.status = 'verified'`
       : 'SELECT id, subscription FROM push_subscriptions');
@@ -542,7 +559,7 @@ app.post('/api/admin/notifications', wrap(async (req, res) => {
 }));
 
 app.get('/api/admin/notifications', wrap(async (_req, res) => {
-  const { rows } = await pool.query('SELECT * FROM notifications ORDER BY created_at DESC LIMIT 100');
+  const { rows } = await pool.query('SELECT * FROM notifications WHERE registration_id IS NULL ORDER BY created_at DESC LIMIT 100');
   const { rows: [c] } = await pool.query(`SELECT count(*)::int AS all,
       count(*) FILTER (WHERE r.status = 'verified')::int AS confirmed
     FROM push_subscriptions p LEFT JOIN registrations r ON r.id = p.registration_id`);

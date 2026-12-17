@@ -5,7 +5,7 @@ const rupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
 
 const LABEL = { started: 'Incomplete · number only', details: 'Incomplete · not paid', submitted: 'To approve', verified: 'Approved', rejected: 'Rejected' };
 const TABS = {
-  pending: { match: (r) => r.status === 'submitted', hint: 'Check each screenshot against your UPI app, then approve or reject.' },
+  pending: { match: (r) => r.status === 'submitted', hint: 'Check each screenshot against your UPI app, then approve or reject. They get a notification and an update in the app either way.' },
   approved: { match: (r) => r.status === 'verified', hint: 'Payment checked. Use WhatsApp to send the confirmation.' },
   incomplete: { match: (r) => r.status === 'started' || r.status === 'details', hint: "Started registering but didn't upload a payment screenshot." },
   rejected: { match: (r) => r.status === 'rejected', hint: 'Screenshot did not match a payment. They can upload again from the same link.' },
