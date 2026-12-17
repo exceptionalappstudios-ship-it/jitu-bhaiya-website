@@ -28,8 +28,8 @@ export default function App() {
         <Hero />
         <FactsStrip />
         <TakeHome />
-        <Session />
         <Mentor />
+        <Session />
         <Journey />
         <AppReveal />
         <Roadmap />
