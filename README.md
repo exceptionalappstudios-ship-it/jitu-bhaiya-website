@@ -22,7 +22,7 @@ npm run build   # type-check + production build to dist/
 ## Publishing
 
 The live copy is served by GitHub Pages from the `claude/mentor-website-redesign-9v64tk` branch, in its
-`newyearsession/` folder: https://jitendrakhimlani.com/newyearsession/
+`magic365/` folder: https://jitendrakhimlani.com/magic365/ (the old /newyearsession/ address forwards there)
 
 To update it, run `npm run build` here and replace that folder's contents with `dist/`.
 
