@@ -32,7 +32,7 @@ const config = {
   autoApprove: env.AUTO_APPROVE === 'true',
   vapidPublic: env.VAPID_PUBLIC_KEY || '',
   vapidPrivate: env.VAPID_PRIVATE_KEY || '',
-  vapidSubject: env.VAPID_SUBJECT || 'https://jitendrakhimlani.com/newyearsession/',
+  vapidSubject: env.VAPID_SUBJECT || 'https://jitendrakhimlani.com/magic365/',
 };
 
 // WhatsApp OTP turns on by itself once both WhatsApp keys are set (AUTH_MODE=number forces it off).
