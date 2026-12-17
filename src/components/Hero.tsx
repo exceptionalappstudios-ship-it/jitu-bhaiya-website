@@ -235,6 +235,11 @@ function Copy({ hidden }: { hidden?: boolean }) {
         <span className="slab__line">Ready to make <em>{EVENT.year}</em></span>
         <span className="slab__line">your year?</span>
       </h1>
+      <p className="hero__tagline">
+        <Star className="hero__tagline-star" />
+        <span>{EVENT.tagline}</span>
+        <Star className="hero__tagline-star" />
+      </p>
       <p className="hero__sub">
         Design your plan for the year, build daily momentum, and get exclusive access to{' '}
         <strong>{EVENT.appName}</strong>, your companion app for {EVENT.year}.
