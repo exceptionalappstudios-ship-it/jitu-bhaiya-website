@@ -7,6 +7,7 @@ import QRCode from 'qrcode';
 import * as webpush from 'web-push';
 import crypto from 'node:crypto';
 import path from 'node:path';
+import { readText, assess } from './verify.js';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -28,6 +29,7 @@ const config = {
   waApiBase: env.WHATSAPP_API_BASE || 'https://graph.facebook.com/v23.0',
   adminUser: env.ADMIN_USER || 'jbadmin',
   adminPassword: env.ADMIN_PASSWORD || '',
+  autoApprove: env.AUTO_APPROVE === 'true',
   vapidPublic: env.VAPID_PUBLIC_KEY || '',
   vapidPrivate: env.VAPID_PRIVATE_KEY || '',
   vapidSubject: env.VAPID_SUBJECT || 'https://exceptionalappstudios-ship-it.github.io/jitu-bhaiya-website/newyearsession/',
@@ -76,6 +78,9 @@ async function migrate() {
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS last_name TEXT;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS aol_done BOOLEAN;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS reference TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS utr TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS auto_check JSONB;
+    CREATE INDEX IF NOT EXISTS registrations_utr ON registrations (utr);
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checkin_code TEXT UNIQUE;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verified_phone BOOLEAN NOT NULL DEFAULT false;
@@ -370,10 +375,13 @@ app.post('/api/registration/:token/screenshot', upload.single('screenshot'), wra
   }
   const status = r.status === 'verified' ? 'verified' : 'submitted';
   const { rows } = await pool.query(
-    `UPDATE registrations SET screenshot = $2, screenshot_type = $3, status = $4, paid_at = now()
+    `UPDATE registrations SET screenshot = $2, screenshot_type = $3, status = $4, paid_at = now(),
+       auto_check = NULL, utr = NULL
       WHERE id = $1 RETURNING *`,
     [r.id, req.file.buffer, req.file.mimetype, status]);
   res.json(publicView(rows[0]));
+  // Read the screenshot in the background; the person doesn't wait for it.
+  checkScreenshot(r.id).catch((e) => console.error('Screenshot check failed', e.message));
 }));
 
 // Check-in ticket: a QR for approved seats, scanned at the door from the admin console.
@@ -437,6 +445,32 @@ app.post('/api/app/event', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- automatic screenshot check ----------
+async function checkScreenshot(id) {
+  const { rows: [r] } = await pool.query(
+    'SELECT id, amount, status, screenshot, screenshot_type FROM registrations WHERE id = $1', [id]);
+  if (!r?.screenshot) return null;
+  let result;
+  if (/heic|heif/.test(r.screenshot_type || '')) {
+    result = { ok: false, reasons: ["iPhone HEIC photo, couldn't read it"], utr: null };
+  } else {
+    const text = await readText(r.screenshot);
+    result = assess(text, { amount: r.amount, upiId: config.upiId, upiName: config.upiName });
+  }
+  if (result.utr) {
+    const { rows: dup } = await pool.query(
+      'SELECT id, name FROM registrations WHERE utr = $1 AND id <> $2 LIMIT 1', [result.utr, id]);
+    if (dup[0]) {
+      result.ok = false;
+      result.reasons.push(`UPI reference already used by ${dup[0].name || `registration ${dup[0].id}`}`);
+      result.duplicateOf = dup[0].id;
+    }
+  }
+  await pool.query('UPDATE registrations SET auto_check = $2, utr = $3 WHERE id = $1', [id, result, result.utr]);
+  if (config.autoApprove && result.ok && r.status === 'submitted') await setStatus(id, 'verified');
+  return result;
+}
+
 // ---------- admin ----------
 function requireAdmin(req, res, next) {
   if (!config.adminPassword) return res.status(503).send('Set ADMIN_PASSWORD to use the admin page.');
@@ -456,12 +490,12 @@ app.use('/api/admin', requireAdmin, (req, res, next) => { res.set('Cache-Control
 
 app.get('/api/admin/registrations', wrap(async (_req, res) => {
   const { rows } = await pool.query(`
-    SELECT r.id, r.phone, r.name, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at,
+    SELECT r.id, r.phone, r.name, r.utr, r.auto_check, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at,
            (r.screenshot IS NOT NULL) AS has_screenshot,
            EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.registration_id = r.id) AS notifications,
            EXISTS (SELECT 1 FROM app_events e WHERE e.registration_id = r.id AND e.kind IN ('installed','opened_standalone')) AS installed
       FROM registrations r ORDER BY r.created_at DESC`);
-  res.json({ seats: config.seats, taken: await seatsTaken(), ...pricing(), registrations: rows });
+  res.json({ seats: config.seats, taken: await seatsTaken(), ...pricing(), autoApprove: config.autoApprove, registrations: rows });
 }));
 
 app.post('/api/admin/checkin', wrap(async (req, res) => {
@@ -494,10 +528,7 @@ app.get('/api/admin/registrations/:id/screenshot', wrap(async (req, res) => {
   res.send(rows[0].screenshot);
 }));
 
-app.post('/api/admin/registrations/:id/status', wrap(async (req, res) => {
-  const status = req.body?.status;
-  if (!['verified', 'rejected', 'submitted'].includes(status)) return res.status(400).json({ error: 'Bad status.' });
-  const id = Number(req.params.id) || 0;
+async function setStatus(id, status) {
   const { rows: [before] } = await pool.query('SELECT status, first_name, name FROM registrations WHERE id = $1', [id]);
   await pool.query('UPDATE registrations SET status = $2, reviewed_at = now() WHERE id = $1', [id, status]);
   // Tell the person straight away: push to their phone and add it to their Updates.
@@ -512,7 +543,26 @@ app.post('/api/admin/registrations/:id/status', wrap(async (req, res) => {
       notified = await sendNotification({ ...msg, url: '/app/', registrationId: id });
     } catch (e) { console.error('Status notification failed', e.message); }
   }
+  return notified;
+}
+
+app.post('/api/admin/registrations/:id/status', wrap(async (req, res) => {
+  const status = req.body?.status;
+  if (!['verified', 'rejected', 'submitted'].includes(status)) return res.status(400).json({ error: 'Bad status.' });
+  const notified = await setStatus(Number(req.params.id) || 0, status);
   res.json({ ok: true, notified: notified ? { sent: notified.sent } : null });
+}));
+
+// Approve every "to approve" registration whose screenshot passed all checks.
+app.post('/api/admin/approve-clean', wrap(async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id FROM registrations WHERE status = 'submitted' AND (auto_check->>'ok')::boolean = true`);
+  for (const r of rows) await setStatus(r.id, 'verified');
+  res.json({ approved: rows.length });
+}));
+
+app.post('/api/admin/registrations/:id/recheck', wrap(async (req, res) => {
+  res.json(await checkScreenshot(Number(req.params.id) || 0));
 }));
 
 // ---------- notifications (admin console, or the project chat via the same login) ----------
@@ -573,13 +623,13 @@ app.delete('/api/admin/notifications/:id', wrap(async (req, res) => {
 
 app.get('/api/admin/registrations.csv', wrap(async (_req, res) => {
   const { rows } = await pool.query(
-    'SELECT id, first_name, last_name, name, phone, city, age, aol_done, reference, notes, amount, status, created_at, paid_at, checked_in_at FROM registrations ORDER BY id');
+    'SELECT id, first_name, last_name, name, phone, city, age, aol_done, reference, notes, amount, utr, status, created_at, paid_at, checked_in_at FROM registrations ORDER BY id');
   const esc = (v) => {
     const s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
     const safe = /^[=+\-@]/.test(s) && !/^\+\d+$/.test(s) ? `'${s}` : s; // keep spreadsheets from running formulas
     return `"${safe.replace(/"/g, '""')}"`;
   };
-  const head = ['id', 'name', 'first_name', 'last_name', 'phone', 'city', 'age', 'aol_done', 'reference', 'notes', 'amount', 'status', 'created_at', 'paid_at', 'checked_in_at'];
+  const head = ['id', 'name', 'first_name', 'last_name', 'phone', 'city', 'age', 'aol_done', 'reference', 'notes', 'amount', 'utr', 'status', 'created_at', 'paid_at', 'checked_in_at'];
   const csv = [head.join(','), ...rows.map((r) => head.map((k) => esc(r[k])).join(','))].join('\n');
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', 'attachment; filename="registrations-2027.csv"');
@@ -631,4 +681,8 @@ async function checkWhatsApp() {
 
 await migrate();
 await checkWhatsApp();
+// Check screenshots that arrived before automatic checking existed.
+pool.query(`SELECT id FROM registrations WHERE screenshot IS NOT NULL AND auto_check IS NULL`)
+  .then(async ({ rows }) => { for (const r of rows) await checkScreenshot(r.id).catch(() => {}); })
+  .catch(() => {});
 app.listen(config.port, () => console.log(`MAGIC 365 registration listening on ${config.port}`));

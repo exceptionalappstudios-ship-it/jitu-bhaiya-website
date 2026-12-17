@@ -24,6 +24,14 @@ function waText(r) {
   return `${hi}, thanks for registering for Resolution Session 2027.`;
 }
 
+function checkBadge(r) {
+  const c = r.auto_check;
+  if (!c) return '<div class="check check--wait">Reading screenshot…</div>';
+  if (c.ok) return '<div class="check check--ok">✓ Looks right · amount, payee, success and UPI ref all found</div>';
+  return `<div class="check check--warn"><b>⚠ Check this</b><ul>${c.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <button type="button" class="linkish" data-recheck="${r.id}">Read again</button></div>`;
+}
+
 function card(r) {
   const digits = r.phone.replace('+', '');
   const pending = r.status === 'submitted';
@@ -35,7 +43,8 @@ function card(r) {
     ['AoL program', r.aol_done == null ? dash : (r.aol_done ? 'Yes, done' : 'No')],
     ['Heard from', `<span class="clamp1" title="${esc(r.reference)}">${esc(r.reference) || dash}</span>`],
     ['Notes', `<span class="clamp" title="${esc(r.notes)}">${esc(r.notes) || '<span class="muted">Left blank</span>'}</span>`],
-    ['Amount', r.has_screenshot ? `${rupees(r.amount)} paid` : `${rupees(r.amount)} due`],
+    ['UPI ref', r.utr ? `<span class="mono">${esc(r.utr)}</span>` : (r.has_screenshot ? '<span class="muted">Not found</span>' : dash)],
+    ['Amount', r.status === 'verified' ? `${rupees(r.amount)} paid` : r.has_screenshot ? `${rupees(r.amount)} · screenshot sent` : `${rupees(r.amount)} due`],
   ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const app = [r.installed && 'App installed', r.notifications && 'Notifications on'].filter(Boolean).join(' · ');
   return `
@@ -45,6 +54,7 @@ function card(r) {
       <span class="pill s-${esc(r.status)}">${LABEL[r.status] || esc(r.status)}</span>
     </div>
     <dl class="reg__form">${form}</dl>
+    ${r.has_screenshot ? checkBadge(r) : ''}
     ${r.has_screenshot
       ? `<button class="reg__shot" type="button" data-zoom="/api/admin/registrations/${r.id}/screenshot" aria-label="Open screenshot"><img loading="lazy" src="/api/admin/registrations/${r.id}/screenshot" alt="Payment screenshot from ${esc(r.name)}"></button>`
       : `<div class="reg__noshot">No payment screenshot yet</div>`}
@@ -66,8 +76,11 @@ function card(r) {
 function draw() {
   const q = $('#q').value.trim().toLowerCase();
   const list = all.filter(TABS[tab].match).filter((r) => !q
-    || [r.name, r.phone, r.city, r.reference].some((v) => String(v || '').toLowerCase().includes(q)));
+    || [r.name, r.phone, r.city, r.reference, r.utr].some((v) => String(v || '').toLowerCase().includes(q)));
   $('#hint').textContent = TABS[tab].hint;
+  const clean = all.filter((r) => r.status === 'submitted' && r.auto_check?.ok).length;
+  $('#approve-clean').hidden = !(tab === 'pending' && clean > 0);
+  $('#approve-clean').textContent = `Approve all that look right (${clean})`;
   $('#list').innerHTML = list.map(card).join('') || '<p class="empty">Nothing here right now.</p>';
 }
 
@@ -95,6 +108,8 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
 $('#q').addEventListener('input', draw);
 
 $('#list').addEventListener('click', async (e) => {
+  const rc = e.target.closest('[data-recheck]');
+  if (rc) { rc.textContent = 'Reading…'; await fetch(`/api/admin/registrations/${rc.dataset.recheck}/recheck`, { method: 'POST' }); return load(); }
   const z = e.target.closest('[data-zoom]');
   if (z) { $('#zoom img').src = z.dataset.zoom; $('#zoom').showModal(); return; }
   const b = e.target.closest('button[data-status]');
@@ -108,8 +123,22 @@ $('#list').addEventListener('click', async (e) => {
 });
 $('#zoom').addEventListener('click', () => $('#zoom').close());
 
+$('#approve-clean').addEventListener('click', async () => {
+  const n = all.filter((r) => r.status === 'submitted' && r.auto_check?.ok).length;
+  if (!confirm(`Approve ${n} registration${n === 1 ? '' : 's'} whose screenshot looks right? Each person gets a "Seat confirmed" notification.`)) return;
+  $('#approve-clean').disabled = true;
+  await fetch('/api/admin/approve-clean', { method: 'POST' });
+  $('#approve-clean').disabled = false;
+  load();
+});
+
 load();
-setInterval(() => { if (!document.hidden && !$('#zoom').open) load(); }, 60_000);
+let ticks = 0;
+setInterval(() => {
+  ticks += 1;
+  const reading = all.some((r) => r.has_screenshot && !r.auto_check);
+  if (!document.hidden && !$('#zoom').open && (reading || ticks % 6 === 0)) load();
+}, 10_000);
 
 // ---------- Notifications ----------
 document.querySelectorAll('.views button').forEach((b) => b.addEventListener('click', () => {
