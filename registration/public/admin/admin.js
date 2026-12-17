@@ -106,3 +106,58 @@ $('#zoom').addEventListener('click', () => $('#zoom').close());
 
 load();
 setInterval(() => { if (!document.hidden && !$('#zoom').open) load(); }, 60_000);
+
+// ---------- Notifications ----------
+document.querySelectorAll('.views button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.views button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  $('#view-regs').hidden = b.dataset.view !== 'regs';
+  $('#view-notify').hidden = b.dataset.view !== 'notify';
+  if (b.dataset.view === 'notify') loadSent();
+}));
+
+const AUD = { all: 'Everyone with the app', confirmed: 'Approved seats only' };
+async function loadSent() {
+  const d = await fetch('/api/admin/notifications').then((r) => r.json());
+  $('#subs').textContent = `${d.subscribers.all} ${d.subscribers.all === 1 ? 'phone has' : 'phones have'} notifications on (${d.subscribers.confirmed} with approved seats). Every message also appears under Updates in the app.`;
+  $('#sent').innerHTML = d.notifications.map((n) => `
+    <div class="sent"><b>${esc(n.title)}</b><p>${esc(n.body)}</p>
+      <small>${when(n.created_at)} · ${AUD[n.audience] || esc(n.audience)} · delivered to ${n.sent} phone${n.sent === 1 ? '' : 's'}${n.failed ? `, ${n.failed} failed` : ''}</small>
+      <button type="button" data-del="${n.id}">Remove from app</button></div>`).join('') || '<p class="tab-hint">Nothing sent yet.</p>';
+}
+
+['#n-title', '#n-body'].forEach((id) => $(id).addEventListener('input', () => {
+  $('#pv-title').textContent = $('#n-title').value || 'Title';
+  $('#pv-body').textContent = $('#n-body').value || 'Message';
+}));
+
+$('#compose').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const audience = document.querySelector('input[name=aud]:checked').value;
+  if (!confirm(`Send "${$('#n-title').value}" to ${AUD[audience].toLowerCase()}?`)) return;
+  const btn = $('#compose button[type=submit]');
+  btn.disabled = true;
+  $('#n-result').textContent = '';
+  try {
+    const r = await fetch('/api/admin/notifications', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: $('#n-title').value, body: $('#n-body').value, url: $('#n-url').value, audience }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Could not send.');
+    $('#n-result').style.color = 'var(--green)';
+    $('#n-result').textContent = `Sent to ${d.sent} phone${d.sent === 1 ? '' : 's'}, and added to Updates in the app.`;
+    $('#compose').reset();
+    $('#pv-title').textContent = 'Title'; $('#pv-body').textContent = 'Message';
+    loadSent();
+  } catch (x) {
+    $('#n-result').style.color = '';
+    $('#n-result').textContent = x.message;
+  } finally { btn.disabled = false; }
+});
+
+$('#sent').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-del]');
+  if (!b || !confirm('Remove this message from Updates in the app? Phones that already got it keep it.')) return;
+  await fetch(`/api/admin/notifications/${b.dataset.del}`, { method: 'DELETE' });
+  loadSent();
+});

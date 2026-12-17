@@ -1,5 +1,6 @@
 const KEY = 'rs2027.token';
 const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const params = new URLSearchParams(location.search);
 const token = params.get('t') || localStorage.getItem(KEY) || '';
 if (token) localStorage.setItem(KEY, token);
@@ -11,6 +12,7 @@ const standalone = window.matchMedia('(display-mode: standalone)').matches || na
 const state = { installed: standalone || localStorage.getItem('m365.installed') === '1', notify: false };
 let deferredPrompt = null;
 let cfg = { pushKey: null };
+let lastStatus = null;
 
 // Home-screen copies keep the person's registration link (iOS gives them separate storage).
 if (token) $('#manifest').href = `/app/manifest.webmanifest?t=${encodeURIComponent(token)}`;
@@ -23,14 +25,59 @@ function event(kind) {
 function render() {
   $('#t-install').classList.toggle('is-done', state.installed);
   $('#t-notify').classList.toggle('is-done', state.notify);
-  if (state.installed && state.notify) finish();
+  if (state.installed && state.notify) finishSetup();
 }
 
-function finish() {
+function finishSetup() {
   $('#setup').hidden = true;
-  $('#done').hidden = false;
+  $('#done').hidden = !token;
   localStorage.setItem('m365.allset', '1');
   event('all_set');
+}
+
+// ---- Seat status (live from the admin console) ----
+const SEAT = {
+  verified: { cls: 'is-confirmed', title: 'Seat confirmed ✓', text: 'Your payment is checked. See you on 3 Jan 2027, 5:00 PM.' },
+  submitted: { cls: 'is-checking', title: 'Payment being checked', text: "We've got your screenshot. You'll see your seat confirmed here soon." },
+  rejected: { cls: 'is-action', title: "We couldn't match your payment", text: 'Please upload the payment screenshot again, or message us on WhatsApp.', action: 'Upload again' },
+  details: { cls: 'is-action', title: 'Registration not finished', text: 'Pay and upload your screenshot to book your seat.', action: 'Finish registration' },
+  started: { cls: 'is-action', title: 'Registration not finished', text: 'Add your details and pay to book your seat.', action: 'Finish registration' },
+};
+
+async function refreshSeat() {
+  if (!token) return;
+  const r = await fetch(`/api/registration/${encodeURIComponent(token)}`, { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  if (!r) return;
+  const first = (r.name || '').split(' ')[0];
+  if (first) $('#hello').textContent = `Welcome, ${first}`;
+  const s = SEAT[r.status] || SEAT.started;
+  const el = $('#seat');
+  el.hidden = false;
+  el.className = `panel seat ${s.cls}`;
+  if (lastStatus && lastStatus !== 'verified' && r.status === 'verified') el.classList.add('just-confirmed');
+  lastStatus = r.status;
+  $('#seat-title').textContent = s.title;
+  $('#seat-text').textContent = s.text;
+  const a = $('#seat-action');
+  a.hidden = !s.action;
+  if (s.action) { a.textContent = s.action; a.href = `/?t=${encodeURIComponent(token)}`; }
+}
+
+// ---- Updates ----
+async function refreshUpdates() {
+  const d = await fetch(`/api/updates${token ? `?t=${encodeURIComponent(token)}` : ''}`, { cache: 'no-store' })
+    .then((x) => x.json()).catch(() => null);
+  if (!d) return;
+  const seen = Number(localStorage.getItem('m365.seen') || 0);
+  $('#updates-empty').hidden = d.updates.length > 0;
+  $('#updates-list').innerHTML = d.updates.map((u) => `
+    <li class="${u.id > seen ? 'is-new' : ''}">
+      <b>${esc(u.title)}</b>
+      <p>${esc(u.body)}</p>
+      ${u.url && !u.url.startsWith('/app/') ? `<a href="${esc(u.url)}" ${u.url.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>Open link</a>` : ''}
+      <time>${new Date(u.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</time>
+    </li>`).join('');
+  if (d.updates[0]) localStorage.setItem('m365.seen', String(d.updates[0].id));
 }
 
 // ---- Step 1: install ----
@@ -93,7 +140,7 @@ function setupNotify() {
     return;
   }
   btn.hidden = false;
-  if (Notification.permission === 'granted') { subscribe().finally(() => { state.notify = true; render(); }); }
+  if (Notification.permission === 'granted') { subscribe().catch(() => {}).finally(() => { state.notify = true; render(); }); }
   if (Notification.permission === 'denied') {
     $('#notify-text').textContent = 'Notifications are blocked. Turn them on for this app in your phone settings, then come back.';
     btn.hidden = true;
@@ -127,23 +174,26 @@ $('#notify-btn').addEventListener('click', async () => {
   } finally { btn.disabled = false; }
 });
 
-$('#skip').addEventListener('click', finish);
+$('#skip').addEventListener('click', finishSetup);
 
 // ---- start ----
 (async () => {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});
-  cfg = await fetch('/api/config').then((r) => r.json()).catch(() => cfg);
-  if (token) {
-    const r = await fetch(`/api/registration/${encodeURIComponent(token)}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-    if (r?.name) {
-      const first = r.name.split(' ')[0];
-      $('#hello').textContent = `Welcome, ${first}`;
-      $('#done-name').textContent = `${first}, you're registered.`;
-    }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'update') refreshUpdates(); });
   }
+  cfg = await fetch('/api/config').then((r) => r.json()).catch(() => cfg);
+  $('#join').hidden = Boolean(token);
   if (standalone) event('opened_standalone');
-  if (localStorage.getItem('m365.allset') === '1' && standalone) { finish(); return; }
-  setupInstall();
-  setupNotify();
-  render();
+  await Promise.all([refreshSeat(), refreshUpdates()]);
+  if (localStorage.getItem('m365.allset') === '1' && (standalone || state.installed)) {
+    finishSetup();
+  } else {
+    setupInstall();
+    setupNotify();
+    render();
+  }
+  // Keep the seat and updates fresh while the app is open.
+  setInterval(() => { if (!document.hidden) { refreshSeat(); refreshUpdates(); } }, 30_000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshSeat(); refreshUpdates(); } });
 })();

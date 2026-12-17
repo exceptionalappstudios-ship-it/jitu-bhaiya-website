@@ -22,19 +22,38 @@
 <body>
   <main class="app">
     <div class="brand">
-      <img src="/img/icon.svg" alt="" width="44" height="44" />
+      <img src="/img/icon.svg" alt="" width="48" height="48" />
       <div><b>MAGIC 365</b><small>Your companion for 2027</small></div>
     </div>
 
-    <section id="setup">
-      <h1 id="hello">Welcome</h1>
-      <p class="lead">Two quick steps and you're ready for 2027.</p>
+    <h1 id="hello">Welcome</h1>
 
+    <!-- Not registered: invite to the session -->
+    <section class="panel join" id="join" hidden>
+      <p class="eyebrow">Resolution Session 2027</p>
+      <h2>3 Jan 2027 · 5:00 PM</h2>
+      <p>Art of Living Main Centre, Sunpharma Rd., Vadodara. Participants get exclusive access to MAGIC 365.</p>
+      <a class="btn" href="/">Register for the session</a>
+    </section>
+
+    <!-- Registered: live seat status -->
+    <section class="panel seat" id="seat" hidden>
+      <span class="seat__icon" aria-hidden="true"></span>
+      <div>
+        <p class="eyebrow">Your seat</p>
+        <h2 id="seat-title"></h2>
+        <p id="seat-text"></p>
+        <a class="btn btn--sm" id="seat-action" hidden></a>
+      </div>
+    </section>
+
+    <!-- Setup -->
+    <section id="setup">
       <div class="task" id="t-install">
         <div class="task__head"><span class="task__num">1</span><h2>Add MAGIC 365 to your home screen</h2><span class="ok">Done ✓</span></div>
         <p id="install-text">So it opens like an app, one tap away.</p>
         <ol class="how" id="how-ios" hidden>
-          <li>1. Tap the <b>Share</b> button <span aria-hidden="true">⎋</span> at the bottom of Safari</li>
+          <li>1. Tap the <b>Share</b> button at the bottom of Safari</li>
           <li>2. Scroll and tap <b>Add to Home Screen</b></li>
           <li>3. Tap <b>Add</b>, then open MAGIC 365 from your home screen</li>
         </ol>
@@ -49,18 +68,20 @@
 
       <div class="task" id="t-notify">
         <div class="task__head"><span class="task__num">2</span><h2>Turn on notifications</h2><span class="ok">On ✓</span></div>
-        <p id="notify-text">We'll send session reminders and your 2027 nudges here.</p>
+        <p id="notify-text">Session reminders and your 2027 nudges arrive here.</p>
         <button class="btn" type="button" id="notify-btn">Turn on notifications</button>
       </div>
-
       <button class="skip-link" type="button" id="skip">I'll do this later</button>
     </section>
 
-    <section id="done" class="all-set" hidden>
-      <div class="burst" aria-hidden="true">★</div>
-      <h1>You're all set</h1>
-      <p class="lead" id="done-name"></p>
-      <div class="when">See you on <b>3 Jan 2027, 5:00 PM</b><br />at Art of Living Main Centre,<br />Sunpharma Rd., Vadodara</div>
+    <section class="all-set" id="done" hidden>
+      <div class="when"><b>You're all set.</b> See you on <b>3 Jan 2027, 5:00 PM</b> at Art of Living Main Centre, Sunpharma Rd., Vadodara</div>
+    </section>
+
+    <section class="updates" id="updates" aria-labelledby="updates-h">
+      <h2 id="updates-h">Updates</h2>
+      <ul id="updates-list"></ul>
+      <p class="updates__empty" id="updates-empty">Nothing yet. Messages from Jitu bhaiya's team will show up here.</p>
     </section>
 
     <p class="note">Conceptualised by Jitendra Khimlani himself</p>

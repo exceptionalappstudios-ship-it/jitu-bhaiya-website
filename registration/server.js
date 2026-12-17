@@ -89,6 +89,16 @@ async function migrate() {
       subscription  JSONB NOT NULL,
       created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS notifications (
+      id            SERIAL PRIMARY KEY,
+      title         TEXT NOT NULL,
+      body          TEXT NOT NULL,
+      url           TEXT,
+      audience      TEXT NOT NULL DEFAULT 'all',
+      sent          INTEGER NOT NULL DEFAULT 0,
+      failed        INTEGER NOT NULL DEFAULT 0,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS app_events (
       id            SERIAL PRIMARY KEY,
       registration_id INTEGER REFERENCES registrations(id) ON DELETE CASCADE,
@@ -363,6 +373,17 @@ app.post('/api/push/subscribe', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Updates list in the app: notifications meant for this person (everyone, or approved seats).
+app.get('/api/updates', wrap(async (req, res) => {
+  const r = await byToken(req.query.t);
+  const audiences = r?.status === 'verified' ? ['all', 'confirmed'] : ['all'];
+  const { rows } = await pool.query(
+    `SELECT id, title, body, url, created_at FROM notifications WHERE audience = ANY($1)
+      ORDER BY created_at DESC LIMIT 50`, [audiences]);
+  res.set('Cache-Control', 'no-store');
+  res.json({ updates: rows });
+}));
+
 app.post('/api/app/event', wrap(async (req, res) => {
   const kind = String(req.body?.kind || '');
   if (!['installed', 'opened_standalone', 'notifications_on', 'all_set'].includes(kind)) {
@@ -413,6 +434,60 @@ app.post('/api/admin/registrations/:id/status', wrap(async (req, res) => {
   if (!['verified', 'rejected', 'submitted'].includes(status)) return res.status(400).json({ error: 'Bad status.' });
   await pool.query('UPDATE registrations SET status = $2, reviewed_at = now() WHERE id = $1',
     [Number(req.params.id) || 0, status]);
+  res.json({ ok: true });
+}));
+
+// ---------- notifications (admin console, or the project chat via the same login) ----------
+async function sendNotification({ title, body, url, audience }) {
+  const { rows: [n] } = await pool.query(
+    'INSERT INTO notifications (title, body, url, audience) VALUES ($1, $2, $3, $4) RETURNING *',
+    [title, body, url || null, audience]);
+  if (!config.vapidPublic || !config.vapidPrivate) return { ...n, note: 'Push keys missing; saved to the app only.' };
+  const { rows: subs } = await pool.query(
+    audience === 'confirmed'
+      ? `SELECT p.id, p.subscription FROM push_subscriptions p JOIN registrations r ON r.id = p.registration_id WHERE r.status = 'verified'`
+      : 'SELECT id, subscription FROM push_subscriptions');
+  const payload = JSON.stringify({ title, body, url: url || '/app/#updates', id: n.id });
+  let sent = 0;
+  let failed = 0;
+  const gone = [];
+  for (let i = 0; i < subs.length; i += 20) {
+    await Promise.all(subs.slice(i, i + 20).map(async (s) => {
+      try {
+        await webpush.sendNotification(s.subscription, payload, { TTL: 24 * 3600, urgency: 'normal' });
+        sent += 1;
+      } catch (e) {
+        failed += 1;
+        if (e.statusCode === 404 || e.statusCode === 410) gone.push(s.id);
+      }
+    }));
+  }
+  if (gone.length) await pool.query('DELETE FROM push_subscriptions WHERE id = ANY($1)', [gone]);
+  const { rows: [done] } = await pool.query(
+    'UPDATE notifications SET sent = $2, failed = $3 WHERE id = $1 RETURNING *', [n.id, sent, failed]);
+  return { ...done, removed: gone.length };
+}
+
+app.post('/api/admin/notifications', wrap(async (req, res) => {
+  const title = clean(req.body?.title, 60);
+  const body = clean(req.body?.body, 240);
+  const audience = req.body?.audience === 'confirmed' ? 'confirmed' : 'all';
+  let url = clean(req.body?.url, 300);
+  if (url && !/^https:\/\/|^\//.test(url)) url = '';
+  if (title.length < 2 || body.length < 2) return res.status(400).json({ error: 'Add a title and a message.' });
+  res.json(await sendNotification({ title, body, url, audience }));
+}));
+
+app.get('/api/admin/notifications', wrap(async (_req, res) => {
+  const { rows } = await pool.query('SELECT * FROM notifications ORDER BY created_at DESC LIMIT 100');
+  const { rows: [c] } = await pool.query(`SELECT count(*)::int AS all,
+      count(*) FILTER (WHERE r.status = 'verified')::int AS confirmed
+    FROM push_subscriptions p LEFT JOIN registrations r ON r.id = p.registration_id`);
+  res.json({ notifications: rows, subscribers: c });
+}));
+
+app.delete('/api/admin/notifications/:id', wrap(async (req, res) => {
+  await pool.query('DELETE FROM notifications WHERE id = $1', [Number(req.params.id) || 0]);
   res.json({ ok: true });
 }));
 

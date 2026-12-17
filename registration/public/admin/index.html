@@ -20,6 +20,35 @@
     <a class="csv" href="/api/admin/registrations.csv">Download CSV</a>
   </header>
   <main class="console">
+    <nav class="views" aria-label="Sections">
+      <button type="button" data-view="regs" aria-pressed="true">Registrations</button>
+      <button type="button" data-view="notify" aria-pressed="false">Notifications</button>
+    </nav>
+
+    <section id="view-notify" hidden>
+      <form class="compose" id="compose">
+        <h2>Send a notification</h2>
+        <p class="tab-hint" id="subs">…</p>
+        <label for="n-title">Title</label>
+        <input id="n-title" maxlength="60" required placeholder="Doors open at 4:30 PM" />
+        <label for="n-body">Message</label>
+        <textarea id="n-body" maxlength="240" required placeholder="Come early for a good seat. See you tomorrow!"></textarea>
+        <label for="n-url">Link <span class="muted">(optional)</span></label>
+        <input id="n-url" type="url" maxlength="300" placeholder="https://…" />
+        <fieldset>
+          <legend>Send to</legend>
+          <label class="radio"><input type="radio" name="aud" value="all" checked /> Everyone with the app</label>
+          <label class="radio"><input type="radio" name="aud" value="confirmed" /> Approved seats only</label>
+        </fieldset>
+        <div class="preview-note" aria-hidden="true"><img src="/img/icon-192.png" alt="" width="36" height="36" /><div><b id="pv-title">Title</b><span id="pv-body">Message</span></div></div>
+        <button class="btn" type="submit">Send notification</button>
+        <p class="error" role="alert" id="n-result"></p>
+      </form>
+      <h2 class="sent-h">Sent</h2>
+      <div id="sent"></div>
+    </section>
+
+    <div id="view-regs">
     <section class="stats" aria-label="Summary">
       <div><b id="s-approved">–</b><span>Approved</span></div>
       <div><b id="s-pending">–</b><span>To approve</span></div>
@@ -39,6 +68,7 @@
     <p class="tab-hint" id="hint"></p>
 
     <div class="list" id="list" aria-live="polite"></div>
+    </div>
   </main>
 
   <dialog id="zoom"><img alt="Payment screenshot" /><button type="button" aria-label="Close">✕</button></dialog>

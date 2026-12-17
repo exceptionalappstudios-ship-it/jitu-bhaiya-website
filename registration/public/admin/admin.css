@@ -71,3 +71,23 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); }
 .reg__shot img { max-height: 200px; }
 .reg .actions { margin-top: auto; }
 .reg__time { min-height: 3em; line-height: 1.5; }
+.views { display: flex; gap: 0; margin-bottom: 18px; background: #fff; border: 2px solid var(--emerald); border-radius: 12px; overflow: hidden; width: fit-content; }
+.views button { font: inherit; font-weight: 800; font-size: 15px; padding: 10px 18px; border: 0; background: #fff; color: var(--emerald); cursor: pointer; }
+.views button[aria-pressed="true"] { background: var(--emerald); color: #fff; }
+.compose { background: #fff; border: 1px solid #e3e6da; border-radius: 14px; padding: 18px; max-width: 560px; }
+.compose h2, .sent-h { margin: 0 0 4px; font-size: 20px; color: var(--emerald); }
+.sent-h { margin: 26px 0 10px; }
+.compose label { margin-top: 12px; }
+.compose fieldset { border: 0; padding: 0; margin: 14px 0 0; }
+.compose legend { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.compose .radio { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 6px 0; }
+.compose .radio input { width: 18px; height: 18px; }
+.preview-note { display: flex; gap: 10px; align-items: flex-start; background: #f1f1ee; border-radius: 14px; padding: 10px 12px; margin: 16px 0; }
+.preview-note img { border-radius: 8px; }
+.preview-note b { display: block; font-size: 14px; }
+.preview-note span { font-size: 14px; color: var(--ink-soft); white-space: pre-line; }
+.sent { background: #fff; border: 1px solid #e3e6da; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; max-width: 560px; }
+.sent b { display: block; }
+.sent p { margin: 4px 0; font-size: 14px; color: var(--ink-soft); white-space: pre-line; }
+.sent small { color: var(--ink-soft); }
+.sent button { font: inherit; font-size: 13px; font-weight: 700; color: var(--danger); background: none; border: 0; cursor: pointer; padding: 4px 0; margin-left: 8px; }

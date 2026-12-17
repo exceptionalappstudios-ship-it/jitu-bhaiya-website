@@ -1,5 +1,5 @@
 // MAGIC 365 service worker: offline shell + push notifications.
-const CACHE = 'magic365-v1';
+const CACHE = 'magic365-v2';
 const SHELL = ['/app/', '/app/app.js', '/app/app.css', '/styles.css', '/img/icon-192.png', '/img/icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -27,6 +27,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch { data = { body: e.data && e.data.text() }; }
+  self.clients.matchAll({ type: 'window' }).then((list) => list.forEach((c) => c.postMessage({ type: 'update' })));
   e.waitUntil(self.registration.showNotification(data.title || 'MAGIC 365', {
     body: data.body || '',
     icon: '/img/icon-192.png',
