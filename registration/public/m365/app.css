@@ -196,6 +196,9 @@ html[lang="gu"] .sec__title, html[lang="hi"] .sec__title { line-height: 1.25; fo
   color: transparent; transition: background .15s ease, transform .15s ease;
 }
 .row[aria-pressed="true"] .tick { background: var(--emerald); color: var(--gold); }
+.tick.is-done { background: var(--emerald); color: var(--gold); }
+.tick.is-partial { background: linear-gradient(135deg, var(--emerald) 50%, transparent 50%); }
+.tick.is-skip { border-style: dashed; border-color: var(--ink-soft); color: var(--ink-soft); }
 .tick .ic, .step__n .ic { width: 20px; height: 20px; stroke-width: 3.5; }
 .tick.just { animation: pop .32s cubic-bezier(.2, 1.7, .4, 1); }
 .row__text { flex: 1; min-width: 0; font-weight: 600; font-size: 15.5px; line-height: 1.3; overflow-wrap: anywhere; }
@@ -205,6 +208,9 @@ html[lang="gu"] .sec__title, html[lang="hi"] .sec__title { line-height: 1.25; fo
 .week { flex: none; display: flex; gap: 3px; padding-right: 2px; }
 .week i { width: 6px; height: 18px; transform: skewX(-14deg); background: var(--ivory-deep); }
 .week i.on { background: var(--green); }
+.week i.half { background: linear-gradient(to top, var(--green) 50%, var(--ivory-deep) 50%); }
+.week i.skipd { background: none; border: 1.5px solid var(--line); }
+.week i.off { visibility: hidden; }
 .week i.today { outline: 2px solid var(--gold); outline-offset: 1px; }
 .week i.ahead { background: none; border: 1.5px dashed var(--line); }
 @keyframes pop { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
@@ -422,3 +428,49 @@ html[lang="gu"] .sheet__title, html[lang="hi"] .sheet__title { font-size: 25px; 
 .actions { display: flex; flex-direction: column; gap: 4px; align-items: center; }
 .gform { display: flex; flex-direction: column; gap: 14px; }
 .field__label { font-size: 13.5px; font-weight: 700; }
+
+/* ---------- habits ---------- */
+.wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 16px; }
+.wk button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0 6px; border-radius: 12px; color: #fff; border: 2px solid transparent; }
+.wk button[aria-pressed="true"] { border-color: var(--gold); background: rgba(255, 255, 255, .08); }
+.wk button:disabled { opacity: .45; cursor: default; }
+.wk small { font-size: 11px; font-weight: 800; opacity: .8; text-transform: uppercase; }
+.wk b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.wk i { display: block; width: 62%; height: 30px; transform: skewX(-12deg); background: rgba(255, 255, 255, .16); position: relative; overflow: hidden; }
+.wk i::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--f, 0%); background: var(--gold); }
+.hrow { display: flex; align-items: stretch; }
+.hrow__tick { flex: none; display: grid; place-items: center; padding: 0 2px 0 14px; min-width: 52px; }
+.hrow__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 10px; min-height: 64px; text-align: left; }
+.hrow__main--solo { padding-left: 14px; }
+.hrow__main > .ic { flex: none; width: 18px; height: 18px; color: var(--ink-soft); }
+.row--habit[aria-pressed="true"] .tick { background: var(--emerald); color: var(--gold); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 14px 14px 10px; }
+.seg button { min-height: 50px; border: 2px solid var(--line); border-radius: 12px; font-weight: 800; font-size: 15px; text-align: center; color: var(--emerald); }
+.seg button[aria-pressed="true"] { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+.lognote { padding: 0 14px 14px; }
+.lognote input { width: 100%; height: 46px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--ivory); font-size: 15px; }
+.lognote input:focus { outline: none; border-color: var(--emerald); }
+.cal { padding: 14px; }
+.cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal__wd { text-align: center; font-size: 11px; font-weight: 800; color: var(--ink-soft); padding-bottom: 4px; }
+.cal__d { aspect-ratio: 1; border-radius: 9px; display: grid; place-items: center; text-align: center; font-size: 13.5px; font-weight: 700; background: var(--ivory-deep); color: var(--ink-soft); border: 2px solid transparent; font-variant-numeric: tabular-nums; }
+.cal__d.done, .legend i.done { background: var(--emerald); color: #fff; }
+.cal__d.partial, .legend i.partial { background: linear-gradient(135deg, var(--emerald) 50%, var(--green-tint) 50%); }
+.cal__d.partial { color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.cal__d.skip, .legend i.skip { background: none; border: 2px dashed var(--ink-soft); }
+.cal__d.off, .cal__d.future { background: none; color: rgba(68, 82, 63, .45); }
+.cal__d:disabled { cursor: default; }
+.cal__d.sel { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.cal__d.today { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-top: 12px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border-radius: 4px; display: block; }
+.legend i.miss { background: var(--ivory-deep); }
+.legend i.skip { border-width: 1.5px; }
+.wdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 4px; }
+.wdays button { min-height: 44px; border: 1.5px solid var(--line); border-radius: 10px; font-weight: 800; font-size: 14px; text-align: center; background: var(--paper); color: var(--emerald); }
+.wdays button[aria-pressed="true"] { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+.stepper { display: flex; align-items: center; gap: 12px; margin-top: 4px; font-weight: 700; }
+.stepper button { width: 48px; height: 48px; border: 2px solid var(--line); border-radius: 12px; display: grid; place-items: center; color: var(--emerald); }
+.stepper b { font-size: 24px; min-width: 1.4ch; text-align: center; font-variant-numeric: tabular-nums; }
+.gd__side span + span { opacity: .85; }

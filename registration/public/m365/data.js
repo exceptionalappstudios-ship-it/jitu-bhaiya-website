@@ -12,6 +12,15 @@ export const event = {
   registerUrl: 'https://jitendrakhimlani.com/magic365/',
 };
 
+// One letter per day of January 2027: d done, p partly, s skipped, anything else not logged.
+function fill(pattern, extra = {}) {
+  const day = (n) => `2027-01-${String(n).padStart(2, '0')}`;
+  const logs = {};
+  [...pattern].forEach((c, i) => { const v = { d: 'done', p: 'partial', s: 'skip' }[c]; if (v) logs[day(i + 1)] = v; });
+  for (const [n, v] of Object.entries(extra)) logs[day(n)] = v;
+  return logs;
+}
+
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 export function sample() {
   return {
@@ -22,12 +31,19 @@ export function sample() {
       { id: 'p2', key: 's.p2', done: false },
       { id: 'p3', key: 's.p3', done: false },
     ],
-    // week: Monday to Sunday. 1 done, 0 not done, null still ahead. Today is filled from `done`.
+    // Habits. logs: one entry per day, 'done' | 'partial' | 'skip'. No entry means not logged.
+    // schedule: { type: 'daily' } | { type: 'days', days: [0..6] } (Monday is 0) | { type: 'weekly', times }.
     habits: [
-      { id: 'h1', key: 's.h1', done: true, week: [1, 1, 1, 1, 0, 1, null] },
-      { id: 'h2', key: 's.h2', done: false, week: [1, 0, 1, 1, 1, 0, null] },
-      { id: 'h3', key: 's.h3', done: false, week: [1, 1, 0, 1, 1, 1, null] },
-      { id: 'h4', key: 's.h4', done: true, week: [0, 1, 1, 0, 1, 1, null] },
+      { id: 'h1', nameKey: 's.h1', area: 'spirit', schedule: { type: 'daily' }, start: '2027-01-01', remind: '06:30', remindOn: true, paused: false, archived: false,
+        logs: fill('ddd-ddddpdd-ddd', { 16: 'done' }), notes: {} },
+      { id: 'h2', nameKey: 's.h2', area: 'learning', schedule: { type: 'daily' }, start: '2027-01-01', remind: '21:30', remindOn: false, paused: false, archived: false,
+        logs: fill('d-dd-dpd-ddd-d-'), notes: {} },
+      { id: 'h3', nameKey: 's.h3', area: 'personal', schedule: { type: 'days', days: [0, 1, 2, 3, 4] }, start: '2027-01-01', remind: null, remindOn: false, paused: false, archived: false,
+        logs: fill('d--dd-dd--dpddd'), notes: {} },
+      { id: 'h4', nameKey: 's.h4', area: 'health', schedule: { type: 'weekly', times: 5 }, start: '2027-01-01', remind: '18:00', remindOn: true, paused: false, archived: false,
+        logs: fill('dd-dd-dds-dd-dd', { 16: 'done' }), notes: {} },
+      { id: 'h5', nameKey: 's.h5', area: 'health', schedule: { type: 'daily' }, start: '2027-01-01', remind: null, remindOn: false, paused: true, archived: false,
+        logs: fill('dd-d'), notes: {} },
     ],
     // Goals: text fields hold keys in the sample; anything the person types is stored as plain text.
     // Progress is the share of milestones done, so one tick moves the bar.

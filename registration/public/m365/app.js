@@ -24,6 +24,9 @@ const state = {
   goalFilter: 'all',
   goalForm: null, // { id?, title, area, why, date, err } while the goal sheet is open
   adding: null, // 'ms' | 'up': which inline add box is open on a goal
+  habId: null, // the habit open in the Habits tab
+  habDay: null, // the day being logged (ISO); null means today
+  habForm: null, // { id?, name, area, type, days, times, remind, err } while the habit sheet is open
   sheet: null, // quick | profile | pass | goal-form
   just: null, // id of the row ticked a moment ago, for the tick animation
   data: sample(),
@@ -46,6 +49,8 @@ const PATHS = {
   x: 'M6 6l12 12 M18 6 6 18',
   note: 'M5 3h10l4 4v14H5z M9 12h6 M9 16h6',
   back: 'M19 12H5 M11 6l-6 6 6 6',
+  minus: 'M5 12h14',
+  chev: 'M9 5l7 7-7 7',
   eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
 };
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
@@ -119,7 +124,6 @@ function homeToday() {
   const { data } = state;
   const focus = state.focus ?? t(data.focusKey);
   const priDone = data.priorities.filter((x) => x.done).length;
-  const habDone = data.habits.filter((x) => x.done).length;
 
   const months = Array.from({ length: 12 }, (_, i) => (
     i < p.m - 1 ? '<span class="is-past"></span>' : i === p.m - 1 ? `<span class="is-now" style="--f:${monthFill}%"></span>` : '<span></span>'
@@ -134,18 +138,15 @@ function homeToday() {
       <span class="tick ${state.just === x.id ? 'just' : ''}">${icon('check')}</span><span class="row__text">${esc(x.text ?? t(x.key))}</span>
     </button></li>`).join('');
 
-  const habits = data.habits.map((x) => {
-    const marks = x.week.map((v, i) => (
-      i < p.wd ? `<i class="${v ? 'on' : ''}"></i>` : i === p.wd ? `<i class="today ${x.done ? 'on' : ''}"></i>` : '<i class="ahead"></i>'
-    )).join('');
-    const days = x.week.slice(0, p.wd).filter(Boolean).length + (x.done ? 1 : 0);
-    return `
-      <li><button type="button" class="row row--habit" data-act="habit" data-id="${x.id}" aria-pressed="${x.done}">
-        <span class="tick ${state.just === x.id ? 'just' : ''}">${icon('check')}</span>
-        <span class="row__text">${esc(t(x.key))}<span class="row__sub">${esc(t('hab.week', { d: days }))}</span></span>
-        <span class="week" aria-hidden="true">${marks}</span>
-      </button></li>`;
-  }).join('');
+  const today = todayISO();
+  const planned = liveHabits().filter((h) => plannedOn(h, today));
+  const habDone = planned.filter((h) => h.logs[today] === 'done').length;
+  const habits = planned.map((h) => `
+      <li><button type="button" class="row row--habit" data-act="habit" data-id="${h.id}" aria-pressed="${h.logs[today] === 'done'}">
+        ${tickBox(h, today)}
+        <span class="row__text">${esc(gt(h, 'name'))}<span class="row__sub">${esc(weekLine(h, today))}</span></span>
+        ${weekMarks(h, today)}
+      </button></li>`).join('');
 
   const active = activeGoals();
   const goals = active.slice(0, 4).map((g) => goalCard(g)).join('');
@@ -183,7 +184,7 @@ function homeToday() {
         </div>
       </section>
       <section>
-        ${secHead(t('hab.title'), t('count', { d: habDone, n: data.habits.length }))}
+        ${secHead(t('hab.title'), t('count', { d: habDone, n: planned.length }))}
         <div class="card"><ul class="rows">${habits}</ul></div>
       </section>
       <section>
@@ -332,6 +333,180 @@ function goalFormHtml() {
       <div class="field"><label for="gf-date">${esc(t('form.date'))}</label><input id="gf-date" data-gfield="date" type="date" min="2027-01-01" max="2027-12-31" value="${esc(f.date)}" /></div>
       ${f.err ? `<p class="err" role="alert">${esc(t(f.err))}</p>` : ''}
       <button class="btn" type="submit">${esc(t('form.save'))}</button>
+    </form>`;
+}
+
+// ---------- habits ----------
+const stampOf = (iso) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+const isoOf = (stamp) => new Date(stamp * 864e5).toISOString().slice(0, 10);
+const wdOf = (iso) => (stampOf(iso) + 3) % 7; // Monday is 0
+const todayISO = () => isoOf(dayStamp(istParts(now())));
+const habDay = () => (state.habDay && state.habDay <= todayISO() ? state.habDay : todayISO());
+const liveHabits = () => state.data.habits.filter((h) => !h.archived);
+const openHabit = () => state.data.habits.find((h) => h.id === state.habId && !h.archived);
+const plannedOn = (h, iso) => !h.paused && iso >= h.start && (h.schedule.type !== 'days' || h.schedule.days.includes(wdOf(iso)));
+const score = (v) => (v === 'done' ? 1 : v === 'partial' ? 0.5 : 0);
+const weekOf = (iso) => { const mon = stampOf(iso) - wdOf(iso); return Array.from({ length: 7 }, (_, i) => isoOf(mon + i)); };
+const dayLabel = (iso, opts) => fmt(dayOf(iso), opts);
+
+function scheduleText(h) {
+  const sc = h.schedule;
+  if (sc.type === 'weekly') return t('sch.weekly', { n: sc.times });
+  if (sc.type === 'days' && sc.days.length < 7) return sc.days.map((d) => dayLabel(isoOf(stampOf('2027-01-04') + d), { weekday: 'short' })).join(' ');
+  return t('sch.daily');
+}
+// "5 of 7 days this week". A partly done day counts as a day you showed up.
+function weekLine(h, today) {
+  const d = weekOf(today).filter((x) => x <= today && (h.logs[x] === 'done' || h.logs[x] === 'partial')).length;
+  const sc = h.schedule;
+  return sc.type === 'weekly' ? t('hab.weekTimes', { d, n: sc.times }) : t('hab.week', { d, n: sc.type === 'days' ? sc.days.length : 7 });
+}
+// Skipped days are a choice, so they leave the sum instead of counting against it.
+function monthPct(h, today) {
+  const first = `${today.slice(0, 8)}01`;
+  const from = Math.max(stampOf(first), stampOf(h.start));
+  const days = Array.from({ length: Math.max(0, stampOf(today) - from + 1) }, (_, i) => isoOf(from + i));
+  const got = days.reduce((n, x) => n + score(h.logs[x]), 0);
+  const want = h.schedule.type === 'weekly'
+    ? (h.schedule.times / 7) * days.length
+    : days.filter((x) => plannedOn({ ...h, paused: false }, x) && h.logs[x] !== 'skip').length;
+  return want > 0 ? Math.min(100, Math.round((got / want) * 100)) : 0;
+}
+function dayShare(iso) { // share of that day's planned habits done, or null when nothing was planned
+  const hs = liveHabits().filter((h) => plannedOn(h, iso) && (h.schedule.type !== 'weekly' || h.logs[iso]) && h.logs[iso] !== 'skip');
+  return hs.length ? hs.reduce((n, h) => n + score(h.logs[iso]), 0) / hs.length : null;
+}
+function tickBox(h, iso) {
+  const v = h.logs[iso];
+  return `<span class="tick ${v ? `is-${v}` : ''} ${state.just === h.id ? 'just' : ''}">${icon(v === 'skip' ? 'minus' : 'check')}</span>`;
+}
+function weekMarks(h, today) {
+  return `<span class="week" aria-hidden="true">${weekOf(today).map((x) => {
+    const v = h.logs[x];
+    const cls = x > today ? 'ahead' : !plannedOn(h, x) && !v ? 'off' : v === 'done' ? 'on' : v === 'partial' ? 'half' : v === 'skip' ? 'skipd' : '';
+    return `<i class="${cls} ${x === today ? 'today' : ''}"></i>`;
+  }).join('')}</span>`;
+}
+
+function habitsList() {
+  const today = todayISO();
+  const day = habDay();
+  const live = liveHabits();
+  const planned = live.filter((h) => plannedOn(h, day));
+  const other = live.filter((h) => !h.paused && !plannedOn(h, day));
+  const paused = live.filter((h) => h.paused);
+  const archived = state.data.habits.filter((h) => h.archived);
+  const week = weekOf(today);
+  const shares = week.filter((x) => x <= today).map(dayShare).filter((v) => v !== null);
+  const weekPct = shares.length ? Math.round((shares.reduce((a, b) => a + b, 0) / shares.length) * 100) : 0;
+  const strip = week.map((x) => {
+    const sh = x <= today ? dayShare(x) : null;
+    return `<button type="button" data-act="hab-day" data-day="${x}" aria-pressed="${x === day}" ${x > today ? 'disabled' : ''} aria-label="${esc(dayLabel(x, { weekday: 'long', day: 'numeric', month: 'long' }))}">
+      <small>${esc(dayLabel(x, { weekday: 'narrow' }))}</small><i style="--f:${Math.round((sh || 0) * 100)}%"></i><b>${Number(x.slice(8))}</b></button>`;
+  }).join('');
+  const row = (h, canTick) => `
+    <li class="hrow">
+      ${canTick ? `<button type="button" class="hrow__tick" data-act="hab-toggle" data-id="${h.id}" aria-pressed="${h.logs[day] === 'done'}" aria-label="${esc(t('aria.done'))}: ${esc(gt(h, 'name'))}">${tickBox(h, day)}</button>` : ''}
+      <button type="button" class="hrow__main ${canTick ? '' : 'hrow__main--solo'}" data-act="hab-open" data-id="${h.id}">
+        <span class="row__text">${esc(gt(h, 'name'))}<span class="row__sub">${esc(h.paused ? scheduleText(h) : `${scheduleText(h)} · ${weekLine(h, today)}`)}</span></span>
+        ${h.paused ? '' : weekMarks(h, today)}${icon('chev')}
+      </button>
+    </li>`;
+  const dayTitle = day === today ? t('hab.today') : dayLabel(day, { weekday: 'long', day: 'numeric', month: 'short' });
+  return `
+    <header class="hero">
+      ${top('MAGIC 365', userName())}
+      <h1 class="display soon__title">${esc(t('tab.habits'))}</h1>
+      <div class="wk">${strip}</div>
+      <p class="slots__text">${esc(t('hab.weekPct', { p: weekPct }))}</p>
+    </header>
+    <div class="body">
+      <section>
+        ${secHead(dayTitle, planned.length ? t('count', { d: planned.filter((h) => h.logs[day] === 'done').length, n: planned.length }) : '')}
+        <div class="card">${planned.length ? `<ul class="rows">${planned.map((h) => row(h, true)).join('')}</ul>` : `<p class="empty">${esc(t('hab.none'))}</p>`}</div>
+      </section>
+      <button type="button" class="card gadd" data-act="hform-open">${icon('plus')}<span><b>${esc(t('hab.add'))}</b><small>${esc(t('hab.add.sub'))}</small></span></button>
+      ${other.length ? `<section>${secHead(t('hab.other'))}<div class="card"><ul class="rows">${other.map((h) => row(h, false)).join('')}</ul></div></section>` : ''}
+      ${paused.length ? `<section>${secHead(t('hab.paused'))}<div class="card"><ul class="rows">${paused.map((h) => row(h, false)).join('')}</ul></div></section>` : ''}
+      ${archived.length ? `<section>${secHead(t('goals.archived'))}<ul class="card arch">${archived.map((h) => `<li><span>${esc(gt(h, 'name'))}</span><button type="button" class="link" data-act="hab-restore" data-id="${h.id}">${esc(t('goal.restore'))}</button></li>`).join('')}</ul></section>` : ''}
+    </div>`;
+}
+
+function habitDetail(h) {
+  const today = todayISO();
+  const day = habDay();
+  const v = h.logs[day];
+  const first = `${today.slice(0, 8)}01`;
+  const count = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).getUTCDate();
+  const blanks = '<span></span>'.repeat(wdOf(first));
+  const cells = Array.from({ length: count }, (_, i) => {
+    const x = isoOf(stampOf(first) + i);
+    const log = h.logs[x];
+    const kind = x > today ? 'future' : log || (x < h.start || !plannedOn({ ...h, paused: false }, x) || h.schedule.type === 'weekly' ? 'off' : 'miss');
+    return `<button type="button" class="cal__d ${kind} ${x === day ? 'sel' : ''} ${x === today ? 'today' : ''}" data-act="hab-day" data-day="${x}" ${x > today || x < h.start ? 'disabled' : ''} aria-pressed="${x === day}">${i + 1}</button>`;
+  }).join('');
+  const heads = weekOf('2027-01-04').map((x) => `<span class="cal__wd">${esc(dayLabel(x, { weekday: 'narrow' }))}</span>`).join('');
+  const seg = [['done', 'log.done'], ['partial', 'log.partial'], ['skip', 'log.skip']].map(([k, label]) => `<button type="button" data-act="hab-log" data-v="${k}" aria-pressed="${v === k}">${esc(t(label))}</button>`).join('');
+  const time = h.remind ? fmt(new Date(`2027-01-01T${h.remind}:00+05:30`), { hour: 'numeric', minute: '2-digit' }) : '';
+  return `
+    <header class="hero">
+      <button type="button" class="back" data-act="hab-back">${icon('back')}${esc(t('tab.habits'))}</button>
+      <div><span class="sticker">${esc(t(`area.${h.area}`))}</span></div>
+      <h1 class="gd__title">${esc(gt(h, 'name'))}</h1>
+      <div class="gd__prog">
+        <p class="day__num day__num--md"><b>${monthPct(h, today)}</b><i>%</i></p>
+        <p class="gd__side"><span>${esc(t('hab.month'))}</span><span>${esc(scheduleText(h))}</span><b>${esc(h.paused ? t('hab.paused') : weekLine(h, today))}</b></p>
+      </div>
+    </header>
+    <div class="body">
+      ${h.paused ? `<p class="card empty">${esc(t('hab.pausedNote'))}</p>` : ''}
+      <section>
+        ${secHead(day === today ? t('hab.today') : dayLabel(day, { weekday: 'long', day: 'numeric', month: 'short' }))}
+        <div class="card">
+          <div class="seg">${seg}</div>
+          <div class="lognote"><input id="hab-note" data-hnote="1" maxlength="140" value="${esc(h.notes[day] || '')}" placeholder="${esc(t('log.note'))}" aria-label="${esc(t('log.note'))}" /></div>
+        </div>
+      </section>
+      <section>
+        ${secHead(dayLabel(today, { month: 'long', year: 'numeric' }))}
+        <div class="card cal"><div class="cal__grid">${heads}${blanks}${cells}</div>
+          <p class="legend"><span><i class="done"></i>${esc(t('log.done'))}</span><span><i class="partial"></i>${esc(t('log.partial'))}</span><span><i class="skip"></i>${esc(t('log.skip'))}</span><span><i class="miss"></i>${esc(t('log.miss'))}</span></p>
+        </div>
+      </section>
+      <section>
+        <div class="card share">
+          <div class="share__col"><h3>${esc(t('hab.remind'))}</h3><p>${esc(h.remind ? t('hab.remind.at', { time }) : t('hab.remind.none'))}</p></div>
+          ${h.remind ? `<button type="button" class="switch" role="switch" aria-checked="${h.remindOn}" aria-label="${esc(t('hab.remind'))}" data-act="hab-remind"></button>` : ''}
+        </div>
+      </section>
+      <div class="actions">
+        <button type="button" class="btn btn--quiet" data-act="hform-open" data-id="${h.id}">${icon('pencil')}${esc(t('hab.edit'))}</button>
+        <button type="button" class="link" data-act="hab-pause">${esc(t(h.paused ? 'hab.resume' : 'hab.pause'))}</button>
+        <button type="button" class="link" data-act="hab-archive">${esc(t('hab.archive'))}</button>
+      </div>
+    </div>`;
+}
+
+const IDEAS = ['meditate', 'kriya', 'walk', 'read', 'gratitude', 'water', 'journal'];
+function habitFormHtml() {
+  const f = state.habForm;
+  const types = [['daily', t('sch.daily')], ['days', t('sch.days')], ['weekly', t('sch.weekly.short')]];
+  const extra = f.type === 'days'
+    ? `<div class="wdays">${weekOf('2027-01-04').map((x, i) => `<button type="button" data-act="hform-day" data-day="${i}" aria-pressed="${f.days.includes(i)}" aria-label="${esc(dayLabel(x, { weekday: 'long' }))}">${esc(dayLabel(x, { weekday: 'narrow' }))}</button>`).join('')}</div>`
+    : f.type === 'weekly'
+      ? `<div class="stepper"><button type="button" data-act="hform-times" data-d="-1" aria-label="-1">${icon('minus')}</button><b>${f.times}</b><button type="button" data-act="hform-times" data-d="1" aria-label="+1">${icon('plus')}</button><span>${esc(t('sch.weekly', { n: f.times }))}</span></div>`
+      : '';
+  return `
+    <form class="gform" data-form="habit" novalidate>
+      <div class="field"><label for="hf-name">${esc(t('hform.name'))}</label><input id="hf-name" data-hfield="name" maxlength="60" value="${esc(f.name)}" placeholder="${esc(t('hform.name.ph'))}" /></div>
+      ${f.id ? '' : `<div class="field"><span class="field__label">${esc(t('hform.ideas'))}</span><div class="areas">${IDEAS.map((k) => `<button type="button" data-act="hform-idea" data-idea="${k}" aria-pressed="${f.name === t(`idea.${k}`)}">${esc(t(`idea.${k}`))}</button>`).join('')}</div></div>`}
+      <div class="field"><span class="field__label">${esc(t('hform.schedule'))}</span>
+        <div class="areas">${types.map(([k, label]) => `<button type="button" data-act="hform-type" data-type="${k}" aria-pressed="${f.type === k}">${esc(label)}</button>`).join('')}</div>${extra}</div>
+      <div class="field"><span class="field__label">${esc(t('form.area'))}</span>
+        <div class="areas">${AREAS.map((a) => `<button type="button" data-act="hform-area" data-area="${a}" aria-pressed="${f.area === a}">${esc(t(`area.${a}`))}</button>`).join('')}</div></div>
+      <div class="field"><label for="hf-time">${esc(t('hform.time'))}</label><input id="hf-time" data-hfield="remind" type="time" value="${esc(f.remind)}" /></div>
+      ${f.err ? `<p class="err" role="alert">${esc(t(f.err))}</p>` : ''}
+      <button class="btn" type="submit">${esc(t('hform.save'))}</button>
     </form>`;
 }
 
@@ -509,6 +684,7 @@ function sheetHtml() {
       </dl>`;
   }
   if (state.sheet === 'goal-form' && state.goalForm) return `${head(t(state.goalForm.id ? 'goal.edit' : 'form.new'))}${goalFormHtml()}`;
+  if (state.sheet === 'habit-form' && state.habForm) return `${head(t(state.habForm.id ? 'hab.edit' : 'hform.new'))}${habitFormHtml()}`;
   if (state.sheet === 'pass') {
     const starts = new Date(event.startsAt);
     return `${head(t('pass.title'))}
@@ -530,13 +706,14 @@ function render() {
   t = makeT(state.lang);
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
-  const key = `${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : ''}`;
+  const key = `${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   scr.innerHTML = state.view === 'gate' ? gate()
     : state.view === 'before' ? homeBefore()
       : state.tab === 'home' ? homeToday()
         : state.tab === 'goals' ? (openGoal() ? goalDetail(openGoal()) : goalsList())
+          : state.tab === 'habits' ? (openHabit() ? habitDetail(openHabit()) : habitsList())
           : soon(state.tab);
   scr.scrollTop = keep;
   lastKey = key;
@@ -590,17 +767,42 @@ function renderDemo() {
 // ---------- actions ----------
 function act(el) {
   const a = el.dataset.act;
-  if (a === 'tab') { state.tab = el.dataset.tab; state.sheet = null; state.focusEditing = false; state.winEditing = false; state.goalId = null; state.adding = null; }
+  if (a === 'tab') { state.tab = el.dataset.tab; state.sheet = null; state.focusEditing = false; state.winEditing = false; state.goalId = null; state.adding = null; state.habId = null; state.habDay = null; }
   else if (a === 'sheet') state.sheet = el.dataset.sheet;
-  else if (a === 'close') { state.sheet = null; state.goalForm = null; }
+  else if (a === 'close') { state.sheet = null; state.goalForm = null; state.habForm = null; }
   else if (a === 'lang') state.lang = el.dataset.lang;
   else if (a === 'cycle-lang') state.lang = LANGS[(LANGS.findIndex((l) => l.code === state.lang) + 1) % LANGS.length].code;
-  else if (a === 'pri' || a === 'habit') {
-    const list = a === 'pri' ? state.data.priorities : state.data.habits;
-    const item = list.find((x) => x.id === el.dataset.id);
+  else if (a === 'pri') {
+    const item = state.data.priorities.find((x) => x.id === el.dataset.id);
     item.done = !item.done;
     if (item.done) state.just = item.id;
-  } else if (a === 'focus-edit') state.focusEditing = true;
+  } else if (a === 'habit' || a === 'hab-toggle') { // one tap: done, or back to not logged
+    const h = state.data.habits.find((x) => x.id === el.dataset.id);
+    const day = a === 'habit' ? todayISO() : habDay();
+    if (h.logs[day] === 'done') delete h.logs[day]; else { h.logs[day] = 'done'; state.just = h.id; }
+  } else if (a === 'hab-open') { state.tab = 'habits'; state.habId = el.dataset.id; }
+  else if (a === 'hab-back') state.habId = null;
+  else if (a === 'hab-day') state.habDay = el.dataset.day;
+  else if (a === 'hab-log') {
+    const h = openHabit();
+    if (h.logs[habDay()] === el.dataset.v) delete h.logs[habDay()]; else h.logs[habDay()] = el.dataset.v;
+  } else if (a === 'hab-remind') { const h = openHabit(); h.remindOn = !h.remindOn; }
+  else if (a === 'hab-pause') { const h = openHabit(); h.paused = !h.paused; }
+  else if (a === 'hab-archive') { openHabit().archived = true; state.habId = null; toast(t('hab.archivedToast')); }
+  else if (a === 'hab-restore') state.data.habits.find((h) => h.id === el.dataset.id).archived = false;
+  else if (a === 'hform-open') {
+    const h = el.dataset.id ? state.data.habits.find((x) => x.id === el.dataset.id) : null;
+    state.habForm = h
+      ? { id: h.id, name: gt(h, 'name'), area: h.area, type: h.schedule.type, days: h.schedule.days ? [...h.schedule.days] : [0, 1, 2, 3, 4], times: h.schedule.times || 3, remind: h.remind || '', err: '' }
+      : { name: '', area: 'health', type: 'daily', days: [0, 1, 2, 3, 4], times: 3, remind: '', err: '' };
+    state.sheet = 'habit-form';
+  } else if (a === 'hform-area') state.habForm.area = el.dataset.area;
+  else if (a === 'hform-type') state.habForm.type = el.dataset.type;
+  else if (a === 'hform-idea') state.habForm.name = t(`idea.${el.dataset.idea}`);
+  else if (a === 'hform-day') {
+    const f = state.habForm; const d = Number(el.dataset.day);
+    f.days = f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d].sort();
+  } else if (a === 'hform-times') state.habForm.times = Math.min(6, Math.max(1, state.habForm.times + Number(el.dataset.d))); else if (a === 'focus-edit') state.focusEditing = true;
   else if (a === 'win-add') state.winEditing = true;
   else if (a === 'goal-open') { state.tab = 'goals'; state.goalId = el.dataset.id; state.adding = null; }
   else if (a === 'goal-back') { state.goalId = null; state.adding = null; }
@@ -632,19 +834,21 @@ function act(el) {
 document.addEventListener('click', (e) => {
   const demo = e.target.closest('[data-demo]');
   if (demo) {
-    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null });
+    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null });
     render();
     return;
   }
   const el = e.target.closest('[data-act]');
   if (el) { act(el); return; }
-  if (e.target.id === 'sheet') { state.sheet = null; state.goalForm = null; render(); }
+  if (e.target.id === 'sheet') { state.sheet = null; state.goalForm = null; state.habForm = null; render(); }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && (state.sheet || state.focusEditing || state.winEditing || state.adding)) { state.sheet = null; state.goalForm = null; state.focusEditing = false; state.winEditing = false; state.adding = null; render(); }
+  if (e.key === 'Escape' && (state.sheet || state.focusEditing || state.winEditing || state.adding)) { state.sheet = null; state.goalForm = null; state.habForm = null; state.focusEditing = false; state.winEditing = false; state.adding = null; render(); }
 });
 document.addEventListener('input', (e) => {
   if (e.target.dataset.gfield && state.goalForm) { state.goalForm[e.target.dataset.gfield] = e.target.value; return; }
+  if (e.target.dataset.hfield && state.habForm) { state.habForm[e.target.dataset.hfield] = e.target.value; return; }
+  if (e.target.dataset.hnote && openHabit()) { openHabit().notes[habDay()] = e.target.value; return; }
   const f = e.target.dataset.field;
   if (!f) return;
   if (f === 'phone') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
@@ -675,6 +879,23 @@ document.addEventListener('submit', (e) => {
     else if (form === 'ms') g.milestones.push({ id: `m${Date.now()}`, text, done: false }); // stays open for the next step
     else { g.updates.unshift({ id: `u${Date.now()}`, text, at: now().toISOString() }); g.moved = true; state.adding = null; }
     if (text) toast(t('toast.preview'));
+  } else if (form === 'habit') {
+    const f = state.habForm;
+    const name = f.name.trim();
+    if (name.length < 2) f.err = 'hform.err';
+    else {
+      const schedule = f.type === 'weekly' ? { type: 'weekly', times: f.times }
+        : f.type === 'days' && f.days.length && f.days.length < 7 ? { type: 'days', days: f.days } : { type: 'daily' };
+      const remind = /^\d\d:\d\d$/.test(f.remind) ? f.remind : null;
+      let h = f.id && state.data.habits.find((x) => x.id === f.id);
+      if (h) Object.assign(h, { name, area: f.area, schedule, remind, remindOn: remind ? (h.remind === remind ? h.remindOn : true) : false });
+      else {
+        h = { id: `h${Date.now()}`, name, area: f.area, schedule, start: todayISO(), remind, remindOn: Boolean(remind), paused: false, archived: false, logs: {}, notes: {} };
+        state.data.habits.push(h);
+      }
+      state.sheet = null; state.habForm = null;
+      toast(t('toast.preview'));
+    }
   } else if (form === 'goal') {
     const f = state.goalForm;
     const title = f.title.trim();
