@@ -36,6 +36,16 @@
       <p>Art of Living Main Centre, Sunpharma Rd., Vadodara. Participants get exclusive access to MAGIC 365.</p>
       <a class="btn" href="/">Register for the session</a>
     </section>
+    <section class="panel login" id="login" hidden>
+      <h2>Already registered?</h2>
+      <p>Enter the WhatsApp number you registered with.</p>
+      <form id="login-form" novalidate>
+        <div class="phone"><span>+91</span><input id="login-phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit number" aria-label="WhatsApp number" /></div>
+        <input id="login-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="4-digit code" aria-label="WhatsApp code" hidden />
+        <p class="login__err" id="login-err" role="alert" hidden></p>
+        <button class="btn btn--ghost" type="submit" id="login-btn">Open my pass</button>
+      </form>
+    </section>
 
     <!-- Registered: live seat status -->
     <section class="panel seat" id="seat" hidden>
@@ -64,16 +74,14 @@
       <div class="task" id="t-install">
         <div class="task__head"><span class="task__num">1</span><h2>Add MAGIC 365 to your home screen</h2><span class="ok">Done ✓</span></div>
         <p id="install-text">So it opens like an app, one tap away.</p>
-        <ol class="how" id="how-ios" hidden>
-          <li>1. Tap the <b>Share</b> button at the bottom of Safari</li>
-          <li>2. Scroll and tap <b>Add to Home Screen</b></li>
-          <li>3. Tap <b>Add</b>, then open MAGIC 365 from your home screen</li>
-        </ol>
-        <ol class="how" id="how-android" hidden>
-          <li>1. Tap the <b>⋮</b> menu at the top right of Chrome</li>
-          <li>2. Tap <b>Add to Home screen</b> or <b>Install app</b></li>
-          <li>3. Open MAGIC 365 from your home screen</li>
-        </ol>
+        <div class="guide" id="guide" hidden>
+          <div class="guide__stage" id="guide-stage" aria-live="polite"></div>
+          <div class="guide__nav">
+            <button class="guide__back" type="button" id="guide-back">← Back</button>
+            <div class="guide__dots" id="guide-dots" aria-hidden="true"></div>
+            <button class="btn btn--sm" type="button" id="guide-next">Next</button>
+          </div>
+        </div>
         <button class="btn" type="button" id="install-btn" hidden>Add to home screen</button>
         <button class="btn btn--ghost" type="button" id="install-done" hidden>I've added it</button>
       </div>

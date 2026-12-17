@@ -647,12 +647,35 @@ app.get('/app/sw.js', (_req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public/app/sw.js'));
 });
+// The app page itself: carry the person's link into the manifest before any script runs,
+// so "Add to Home Screen" saves a copy that opens logged in (iOS gives it separate storage).
+const TOKEN_RE = /^[A-Za-z0-9_-]{10,64}$/;
+let appHtml = null;
+app.get(['/app', '/app/', '/app/index.html'], async (req, res, next) => {
+  try {
+    if (!appHtml) appHtml = await (await import('node:fs/promises')).readFile(path.join(__dirname, 'public/app/index.html'), 'utf8');
+    const q = typeof req.query.t === 'string' && TOKEN_RE.test(req.query.t) ? req.query.t : '';
+    const cookie = /(?:^|;\s*)rs27=([A-Za-z0-9_-]{10,64})/.exec(req.headers.cookie || '')?.[1] || '';
+    if (!q && cookie) {
+      const rest = new URLSearchParams(req.query); rest.set('t', cookie);
+      return res.redirect(302, `/app/?${rest}`);
+    }
+    if (req.path !== '/app/') return res.redirect(301, `/app/${req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`);
+    let html = appHtml;
+    if (q) {
+      res.cookie('rs27', q, { maxAge: 400 * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure || req.headers['x-forwarded-proto'] === 'https', path: '/' });
+      html = html.replace('href="/app/manifest.webmanifest"', `href="/app/manifest.webmanifest?t=${q}"`);
+    }
+    res.set('Cache-Control', 'no-cache');
+    res.type('html').send(html);
+  } catch (e) { next(e); }
+});
 // Manifest per person, so a home-screen copy opens with their registration.
 app.get('/app/manifest.webmanifest', async (req, res, next) => {
   try {
     const fs = await import('node:fs/promises');
     const m = JSON.parse(await fs.readFile(path.join(__dirname, 'public/app/manifest.webmanifest'), 'utf8'));
-    const t = typeof req.query.t === 'string' && /^[A-Za-z0-9_-]{10,64}$/.test(req.query.t) ? req.query.t : '';
+    const t = typeof req.query.t === 'string' && TOKEN_RE.test(req.query.t) ? req.query.t : '';
     if (t) m.start_url = `/app/?source=homescreen&t=${t}`;
     res.set('Content-Type', 'application/manifest+json');
     res.set('Cache-Control', 'no-cache');

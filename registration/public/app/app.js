@@ -16,7 +16,14 @@ let lastStatus = null;
 let lastSeenStatus = null;
 
 // Home-screen copies keep the person's registration link (iOS gives them separate storage).
-if (token) $('#manifest').href = `/app/manifest.webmanifest?t=${encodeURIComponent(token)}`;
+if (token) {
+  $('#manifest').href = `/app/manifest.webmanifest?t=${encodeURIComponent(token)}`;
+  // Keep the link in the address bar too: Safari saves this exact page to the home screen.
+  if (params.get('t') !== token) {
+    params.set('t', token);
+    history.replaceState(null, '', `${location.pathname}?${params}${location.hash}`);
+  }
+}
 
 function event(kind) {
   if (!token) return;
@@ -142,17 +149,61 @@ document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('c
 }));
 window.addEventListener('hashchange', () => showTab(location.hash === '#updates' ? 'updates' : 'home'));
 
-// ---- Step 1: install ----
+// ---- Step 1: install (a short visual walkthrough) ----
+const ICON = '<img src="/img/icon-192.png" alt="" class="mk-app" />';
+const SHARE = '<svg viewBox="0 0 24 24" class="mk-ico"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v9h14v-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PLUS = '<svg viewBox="0 0 24 24" class="mk-ico"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const GUIDES = {
+  ios: [
+    { t: 'Tap the <b>Share</b> button', s: 'It is in the bar at the bottom of Safari. If you only see <b>•••</b>, tap that first, then <b>Share</b>.',
+      art: `<div class="mk mk-bar"><span>‹</span><span>›</span><span class="hot">${SHARE}</span><span>▢</span><span>⧉</span></div><div class="mk-arrow">↓</div>` },
+    { t: 'Tap <b>Add to Home Screen</b>', s: 'Scroll down the list a little if you don\'t see it.',
+      art: `<div class="mk mk-sheet"><div class="row"><span>Copy</span></div><div class="row"><span>Add to Reading List</span></div><div class="row hot"><span>Add to Home Screen</span>${PLUS}</div><div class="row"><span>Find on Page</span></div></div>` },
+    { t: 'Tap <b>Add</b>', s: 'Keep the name MAGIC 365. If you see <b>Open as Web App</b>, leave it on.',
+      art: `<div class="mk mk-add"><div class="mk-top"><span>Cancel</span><b>Add to Home Screen</b><span class="hot">Add</span></div><div class="mk-mid">${ICON}<span>MAGIC 365</span></div></div>` },
+    { t: 'Open <b>MAGIC 365</b> from your home screen', s: 'It opens like an app, with your seat and updates. You stay logged in.',
+      art: `<div class="mk mk-home">${'<i></i>'.repeat(7)}<span class="hot">${ICON}<small>MAGIC 365</small></span></div>` },
+  ],
+  android: [
+    { t: 'Tap the <b>⋮</b> menu', s: 'Top right corner of Chrome.',
+      art: `<div class="mk mk-chrome"><span class="url">registration…/app</span><span class="hot">⋮</span></div><div class="mk-arrow mk-arrow--right">↑</div>` },
+    { t: 'Tap <b>Add to Home screen</b>', s: 'On some phones it says <b>Install app</b>.',
+      art: `<div class="mk mk-sheet"><div class="row"><span>New tab</span></div><div class="row"><span>Bookmarks</span></div><div class="row hot"><span>Add to Home screen</span>${PLUS}</div><div class="row"><span>Share…</span></div></div>` },
+    { t: 'Tap <b>Install</b> or <b>Add</b>', s: 'Your phone may ask once more. Say yes.',
+      art: `<div class="mk mk-add"><div class="mk-mid">${ICON}<span>MAGIC 365</span></div><div class="mk-btns"><span>Cancel</span><span class="hot">Install</span></div></div>` },
+    { t: 'Open <b>MAGIC 365</b> from your home screen', s: 'It opens like an app, with your seat and updates. You stay logged in.',
+      art: `<div class="mk mk-home">${'<i></i>'.repeat(7)}<span class="hot">${ICON}<small>MAGIC 365</small></span></div>` },
+  ],
+};
+let guide = null;
+let guideAt = 0;
+
+function showGuideStep(i) {
+  guideAt = Math.max(0, Math.min(i, guide.length - 1));
+  const g = guide[guideAt];
+  $('#guide-stage').innerHTML = `<div class="guide__art">${g.art}</div>
+    <p class="guide__step">Step ${guideAt + 1} of ${guide.length}</p>
+    <h3 class="guide__title">${g.t}</h3><p class="guide__sub">${g.s}</p>`;
+  $('#guide-dots').innerHTML = guide.map((_, k) => `<i class="${k === guideAt ? 'on' : ''}"></i>`).join('');
+  $('#guide-back').style.visibility = guideAt ? 'visible' : 'hidden';
+  const last = guideAt === guide.length - 1;
+  $('#guide-next').textContent = last ? "I've added it ✓" : 'Next';
+}
+$('#guide-back').addEventListener('click', () => showGuideStep(guideAt - 1));
+$('#guide-next').addEventListener('click', () => (guideAt === guide.length - 1 ? markInstalled() : showGuideStep(guideAt + 1)));
+
 function setupInstall() {
   if (state.installed) return;
-  if (isIOS) {
-    const safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA/.test(ua);
-    $('#how-ios').hidden = false;
-    if (!safari) $('#install-text').textContent = 'Open this page in Safari first, then:';
-    $('#install-done').hidden = false;
-  } else if (isAndroid) {
-    $('#how-android').hidden = false;
-    $('#install-done').hidden = false;
+  const inAppBrowser = /FBAN|FBAV|Instagram|Line\/|WhatsApp|GSA\//.test(ua);
+  if (isIOS || isAndroid) {
+    guide = GUIDES[isIOS ? 'ios' : 'android'];
+    if (inAppBrowser) {
+      $('#install-text').innerHTML = `First open this page in <b>${isIOS ? 'Safari' : 'Chrome'}</b> (tap ••• or ⋮, then "Open in ${isIOS ? 'Safari' : 'Chrome'}"). Then follow these steps.`;
+    } else {
+      $('#install-text').textContent = 'Takes 10 seconds. Follow these steps.';
+    }
+    $('#guide').hidden = deferredPrompt !== null;
+    showGuideStep(0);
   } else {
     $('#install-text').textContent = 'Open this link on your phone to add MAGIC 365 to its home screen.';
     $('#install-done').hidden = false;
@@ -164,7 +215,8 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
   $('#install-btn').hidden = false;
-  $('#how-android').hidden = true;
+  $('#guide').hidden = true;
+  $('#install-text').textContent = 'One tap and it sits on your home screen like an app.';
 });
 
 $('#install-btn').addEventListener('click', async () => {
@@ -238,6 +290,35 @@ $('#notify-btn').addEventListener('click', async () => {
 
 $('#skip').addEventListener('click', finishSetup);
 
+// ---- Log back in (e.g. a home-screen copy opened without the link) ----
+$('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('#login-err');
+  const btn = $('#login-btn');
+  const phone = $('#login-phone').value.replace(/\D/g, '').slice(-10);
+  const otp = cfg.authMode === 'otp';
+  const codeBox = $('#login-code');
+  err.hidden = true;
+  if (phone.length !== 10) { err.textContent = 'Please enter your 10-digit WhatsApp number.'; err.hidden = false; return; }
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Please try again.'); return d; });
+  btn.disabled = true;
+  try {
+    let r;
+    if (otp && codeBox.hidden) {
+      await post('/api/otp/send', { phone });
+      codeBox.hidden = false; codeBox.focus();
+      btn.textContent = 'Open my pass';
+      return;
+    }
+    r = otp ? await post('/api/otp/verify', { phone, code: codeBox.value }) : await post('/api/start', { phone });
+    localStorage.setItem(KEY, r.token);
+    location.replace(`/app/?t=${encodeURIComponent(r.token)}`);
+  } catch (x) {
+    err.textContent = x.message; err.hidden = false;
+  } finally { btn.disabled = false; }
+});
+
 // ---- start ----
 (async () => {
   if ('serviceWorker' in navigator) {
@@ -246,6 +327,8 @@ $('#skip').addEventListener('click', finishSetup);
   }
   cfg = await fetch('/api/config').then((r) => r.json()).catch(() => cfg);
   $('#join').hidden = Boolean(token);
+  $('#login').hidden = Boolean(token);
+  if (cfg.authMode === 'otp') $('#login-btn').textContent = 'Send me a code';
   if (location.hash === '#updates') showTab('updates');
   if (standalone) event('opened_standalone');
   await Promise.all([refreshSeat(), refreshUpdates()]);

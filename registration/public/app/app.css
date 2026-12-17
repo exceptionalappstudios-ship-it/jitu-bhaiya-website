@@ -12,7 +12,7 @@ body { background: var(--emerald); color: #fff; }
 .task.is-done .task__num { background: var(--green); color: #fff; }
 .task h2 { font-size: 17px; margin: 0; }
 .task p { margin: 0 0 14px; color: var(--ink-soft); font-size: 15px; }
-.task.is-done p, .task.is-done .btn, .task.is-done .how { display: none; }
+.task.is-done p, .task.is-done .btn, .task.is-done .how, .task.is-done .guide { display: none; }
 .task .ok { display: none; white-space: nowrap; color: var(--green); font-weight: 700; font-size: 14px; margin-left: auto; }
 .task.is-done .ok { display: block; }
 .how { list-style: none; margin: 0 0 14px; padding: 12px 14px; background: var(--green-tint); border-radius: 10px; font-size: 15px; }
@@ -99,3 +99,57 @@ body { background: var(--emerald); color: #fff; }
 .ticket__code { margin: 0 !important; font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: .12em; color: var(--ink) !important; font-size: 15px !important; }
 .ticket__hint { margin: 6px 18px 18px !important; font-size: 14px !important; }
 .ticket.is-in .ticket__hint { color: var(--green) !important; font-weight: 800; }
+
+/* Add-to-home-screen walkthrough */
+.guide { margin: 4px 0 6px; }
+.guide__stage { text-align: center; }
+.guide__art { position: relative; background: var(--green-tint); border-radius: 12px; padding: 22px 16px 26px; min-height: 200px; display: grid; place-items: center; margin-bottom: 14px; overflow: hidden; }
+.guide__step { margin: 0 0 2px !important; font-size: 12px !important; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--green) !important; }
+.guide__title { margin: 0 0 4px; font-size: 19px; color: var(--ink); }
+.guide__title b { color: var(--emerald); }
+.guide__sub { margin: 0 0 16px !important; font-size: 14px !important; }
+.guide__nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.guide__back { background: none; border: 0; padding: 10px 4px; font: inherit; font-weight: 700; color: var(--emerald); cursor: pointer; }
+.guide__dots { display: flex; gap: 6px; }
+.guide__dots i { width: 7px; height: 7px; border-radius: 50%; background: #cfd8cc; transition: width .2s, background .2s; }
+.guide__dots i.on { width: 20px; border-radius: 4px; background: var(--green); }
+.guide__stage > * { animation: guide-in .28s ease both; }
+@keyframes guide-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+
+/* Mock phone UI used in the steps */
+.mk { width: 100%; max-width: 280px; background: #fff; border-radius: 12px; box-shadow: 0 6px 18px rgba(11,74,36,.14); color: #333; font-size: 14px; }
+.mk .hot, .mk-bar .hot, .mk-chrome .hot { position: relative; color: #0a64d8; font-weight: 700; }
+.mk .hot::after { content: ''; position: absolute; inset: -6px; border-radius: 10px; border: 2.5px solid var(--gold-deep); animation: ring 1.4s ease-in-out infinite; pointer-events: none; }
+@keyframes ring { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.12); opacity: .55; } }
+.mk-ico { width: 22px; height: 22px; display: block; }
+.mk-bar { display: flex; justify-content: space-around; align-items: center; padding: 12px 8px; color: #0a64d8; font-size: 20px; }
+.mk-bar .hot { display: grid; place-items: center; }
+.mk-arrow { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); font-size: 18px; font-weight: 800; color: var(--gold-deep); animation: bob 1s ease-in-out infinite; }
+.mk-arrow--right { left: auto; right: 14%; top: 6px; bottom: auto; transform: none; }
+@keyframes bob { 50% { translate: 0 4px; } }
+.mk-sheet { text-align: left; padding: 4px 0; }
+.mk-sheet .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-top: 1px solid #eee; }
+.mk-sheet .row:first-child { border-top: 0; }
+.mk-sheet .row.hot { color: #111; background: #fff8e1; }
+.mk-sheet .row.hot::after { inset: 0; border-radius: 6px; }
+.mk-add .mk-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid #eee; font-size: 13px; color: #0a64d8; }
+.mk-add .mk-top b { color: #111; }
+.mk-add .mk-mid { display: flex; align-items: center; gap: 12px; padding: 14px; color: #111; font-weight: 600; }
+.mk-add .mk-btns { display: flex; justify-content: flex-end; gap: 20px; padding: 0 16px 14px; color: #0a64d8; font-weight: 600; }
+.mk-app { width: 48px; height: 48px; border-radius: 11px; }
+.mk-chrome { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.mk-chrome .url { flex: 1; text-align: left; background: #f1f3f4; border-radius: 20px; padding: 6px 12px; font-size: 12px; color: #555; }
+.mk-chrome .hot { font-size: 20px; padding: 0 6px; color: #333; }
+.mk-home { display: grid; grid-template-columns: repeat(4, 48px); gap: 14px 16px; justify-content: center; padding: 16px; background: linear-gradient(160deg, #345a8a, #7a5a9a); }
+.mk-home i { width: 48px; height: 48px; border-radius: 11px; background: rgba(255,255,255,.35); }
+.mk-home .hot { display: grid; justify-items: center; gap: 2px; }
+.mk-home .hot::after { inset: -5px -5px 13px; border-radius: 14px; }
+.mk-home small { font-size: 9px; color: #fff; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .mk .hot::after, .mk-arrow, .guide__stage > * { animation: none; } }
+
+/* Log back in */
+.login { margin-top: 14px; }
+.login h2 { margin: 0 0 4px; font-size: 18px; }
+.login p { margin: 0 0 12px; }
+.login form { display: grid; gap: 10px; }
+.login__err { color: var(--danger) !important; font-size: 14px; margin: 0 !important; }
