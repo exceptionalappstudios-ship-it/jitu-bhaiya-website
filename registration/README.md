@@ -4,7 +4,7 @@ Node (Express) + Postgres. Deployed on Railway from this folder.
 
 - `/` registration: WhatsApp number, details (name, age, notes), UPI QR, payment screenshot, congratulations.
 - `/app/` MAGIC 365 PWA: add to home screen, turn on notifications, "You're all set".
-- `/admin/` admin console (Basic auth, any username + `ADMIN_PASSWORD`): approve or reject from screenshots, name/number/city, WhatsApp and call buttons, incomplete registrations, CSV export.
+- `/admin/` admin console (Basic auth, `ADMIN_USER` + `ADMIN_PASSWORD`): approve or reject from screenshots, name/number/city, WhatsApp and call buttons, incomplete registrations, CSV export.
 
 ## Environment variables
 

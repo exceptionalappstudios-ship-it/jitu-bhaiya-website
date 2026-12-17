@@ -26,6 +26,7 @@ const config = {
   waTemplate: env.WHATSAPP_OTP_TEMPLATE || 'login_code',
   waTemplateLang: env.WHATSAPP_OTP_LANGUAGE || 'en',
   waApiBase: env.WHATSAPP_API_BASE || 'https://graph.facebook.com/v23.0',
+  adminUser: env.ADMIN_USER || 'jbadmin',
   adminPassword: env.ADMIN_PASSWORD || '',
   vapidPublic: env.VAPID_PUBLIC_KEY || '',
   vapidPrivate: env.VAPID_PRIVATE_KEY || '',
@@ -377,10 +378,11 @@ function requireAdmin(req, res, next) {
   if (!config.adminPassword) return res.status(503).send('Set ADMIN_PASSWORD to use the admin page.');
   const [scheme, value] = String(req.headers.authorization || '').split(' ');
   if (scheme === 'Basic' && value) {
-    const pass = Buffer.from(value, 'base64').toString().split(':').slice(1).join(':');
-    const a = crypto.createHash('sha256').update(pass).digest();
-    const b = crypto.createHash('sha256').update(config.adminPassword).digest();
-    if (crypto.timingSafeEqual(a, b)) return next();
+    const [user, ...rest] = Buffer.from(value, 'base64').toString().split(':');
+    const h = (x) => crypto.createHash('sha256').update(x).digest();
+    const okUser = crypto.timingSafeEqual(h(user), h(config.adminUser));
+    const okPass = crypto.timingSafeEqual(h(rest.join(':')), h(config.adminPassword));
+    if (okUser && okPass) return next();
   }
   res.set('WWW-Authenticate', 'Basic realm="MAGIC 365 admin"').status(401).send('Login required.');
 }
