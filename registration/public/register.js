@@ -237,13 +237,22 @@ async function shrink(file) {
   } catch { return file; }
 }
 
+function setSubmitReady(ready) {
+  const btn = $('#submit-shot');
+  btn.disabled = !ready;
+  btn.setAttribute('aria-disabled', String(!ready));
+  $('#submit-hint').hidden = ready;
+}
+
 $('#shot').addEventListener('change', () => {
   const f = $('#shot').files[0];
-  const img = $('#preview');
-  if (!f) { img.hidden = true; return; }
-  img.src = URL.createObjectURL(f);
-  img.hidden = false;
-  $('.drop span').textContent = 'Change screenshot';
+  const picker = $('#picker');
+  picker.classList.toggle('has-file', Boolean(f));
+  $('.picker__empty').hidden = Boolean(f);
+  $('.picker__full').hidden = !f;
+  if (f) $('#preview').src = URL.createObjectURL(f);
+  setSubmitReady(Boolean(f));
+  $('#f-upload .error').textContent = '';
 });
 
 handle($('#f-upload'), async () => {

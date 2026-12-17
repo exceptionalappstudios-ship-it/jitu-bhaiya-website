@@ -173,3 +173,27 @@ textarea { min-height: 84px; resize: vertical; }
 .same-phone .hint { margin: 0 0 10px; }
 .ico { width: 22px; height: 22px; fill: currentColor; flex: none; }
 .ico--big { width: 34px; height: 34px; }
+
+/* Upload step */
+.step-label { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-weight: 800; font-size: 14px; color: var(--ink-soft); }
+.step-label span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--emerald); color: #fff; font-size: 12px; }
+.picker { display: block; position: relative; margin-bottom: 20px; cursor: pointer; border-radius: 14px;
+  border: 2px dashed #b9c4b2; background: var(--green-tint); transition: border-color .2s ease, background .2s ease; }
+.picker:hover, .picker:focus-within { border-color: var(--emerald); }
+.picker input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.picker__empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 16px; text-align: center; color: var(--emerald); }
+.picker__icon { width: 44px; height: 44px; fill: currentColor; opacity: .85; }
+.picker__empty b { font-size: 17px; }
+.picker__empty small { color: var(--ink-soft); font-size: 14px; }
+.picker.has-file { border-style: solid; border-color: var(--green); background: #fff; }
+.picker__full { display: flex; align-items: center; gap: 14px; padding: 10px; }
+.picker__full img { width: 72px; height: 110px; object-fit: cover; border-radius: 8px; border: 1px solid #e1e4d8; flex: none; }
+.picker__meta { display: flex; flex-direction: column; gap: 4px; }
+.picker__meta b { color: var(--green); font-size: 16px; }
+.picker__meta small { color: var(--emerald); font-weight: 700; text-decoration: underline; font-size: 14px; }
+.btn:disabled[aria-disabled="true"], .btn[aria-disabled="true"] {
+  background: #e6e7e1; color: #8a8f84; border-color: #d2d4cc; box-shadow: none; cursor: not-allowed; transform: none; opacity: 1;
+}
+.submit-hint { text-align: center; margin: 8px 0 0; }
+.back-link { display: block; margin: 14px auto 0; font: inherit; font-size: 14px; font-weight: 700; color: var(--emerald);
+  background: none; border: 0; cursor: pointer; text-decoration: underline; padding: 8px; }

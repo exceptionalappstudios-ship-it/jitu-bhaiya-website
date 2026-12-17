@@ -117,19 +117,26 @@
     <!-- 4. Upload -->
     <section data-step="upload" hidden>
       <h1>Upload your screenshot</h1>
-      <p class="lead">The one showing ₹<span class="amt">800</span> paid. We check every payment by hand.</p>
+      <p class="lead">Add the screenshot of your ₹<span class="amt">800</span> payment, then submit it.</p>
       <form class="card" id="f-upload" novalidate>
-        <label class="drop" for="shot">
-          <svg class="ico ico--big" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 5h-3.5v7h-3V8H7l5-5zM5 17h2v2h10v-2h2v4H5v-4z"/></svg>
-          <span>Choose screenshot</span>
-          <small>JPG or PNG, from your gallery</small>
+        <p class="step-label"><span>1</span> Choose your payment screenshot</p>
+        <label class="picker" for="shot" id="picker">
+          <span class="picker__empty">
+            <svg class="picker__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14H5V5h14m0-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-4.86 8.86-3 3.87L9 13.14 6 17h12l-3.86-5.14zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>
+            <b>Tap to choose from gallery</b>
+            <small>The screenshot showing ₹<span class="amt">800</span> paid</small>
+          </span>
+          <span class="picker__full" hidden>
+            <img id="preview" alt="Your payment screenshot" />
+            <span class="picker__meta"><b>✓ Screenshot added</b><small>Tap to change</small></span>
+          </span>
           <input id="shot" name="screenshot" type="file" accept="image/*" />
         </label>
-        <img class="preview" id="preview" alt="Your payment screenshot" hidden />
-        <div style="height:18px"></div>
-        <button class="btn" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 5h-3.5v7h-3V8H7l5-5zM5 17h2v2h10v-2h2v4H5v-4z"/></svg>Upload</button>
-        <button class="btn btn--ghost" type="button" id="back-pay">Back to QR</button>
+        <p class="step-label"><span>2</span> Submit it</p>
+        <button class="btn" type="submit" id="submit-shot" disabled aria-disabled="true">Submit screenshot</button>
+        <p class="hint submit-hint" id="submit-hint">Choose your screenshot first.</p>
         <p class="error" role="alert"></p>
+        <button class="back-link" type="button" id="back-pay">← Back to the QR code</button>
       </form>
     </section>
 
