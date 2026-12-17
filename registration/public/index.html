@@ -109,7 +109,8 @@
         </div>
         <p id="pay-wait" hidden>The payment QR is being set up. Please check back shortly, or message us on WhatsApp at <a href="https://wa.me/919724623424">+91 97246 23424</a>.</p>
         <div style="height:16px"></div>
-        <button class="btn" type="button" id="paid">I've paid, upload screenshot</button>
+        <button class="btn" type="button" id="paid"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 5h-3.5v7h-3V8H7l5-5zM5 17h2v2h10v-2h2v4H5v-4z"/></svg>Upload screenshot</button>
+        <p class="hint" style="text-align:center;margin-top:10px">Paid? Upload the payment screenshot to book your seat.</p>
       </div>
     </section>
 
@@ -119,13 +120,14 @@
       <p class="lead">The one showing ₹<span class="amt">800</span> paid. We check every payment by hand.</p>
       <form class="card" id="f-upload" novalidate>
         <label class="drop" for="shot">
+          <svg class="ico ico--big" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 5h-3.5v7h-3V8H7l5-5zM5 17h2v2h10v-2h2v4H5v-4z"/></svg>
           <span>Choose screenshot</span>
           <small>JPG or PNG, from your gallery</small>
           <input id="shot" name="screenshot" type="file" accept="image/*" />
         </label>
         <img class="preview" id="preview" alt="Your payment screenshot" hidden />
         <div style="height:18px"></div>
-        <button class="btn" type="submit">Submit</button>
+        <button class="btn" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 5h-3.5v7h-3V8H7l5-5zM5 17h2v2h10v-2h2v4H5v-4z"/></svg>Upload</button>
         <button class="btn btn--ghost" type="button" id="back-pay">Back to QR</button>
         <p class="error" role="alert"></p>
       </form>
