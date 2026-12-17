@@ -603,7 +603,11 @@ picture { display: block; }
 .story--video .story__label { position: relative; z-index: 1; padding-bottom: 4px; }
 .player { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 20px; background: rgba(6, 51, 26, .9); }
 .player__box { position: relative; height: min(82vh, calc((100vw - 40px) * 16 / 9)); aspect-ratio: 9 / 16; border-radius: 18px; background: #000; box-shadow: 0 0 0 3px var(--gold), 0 30px 80px rgba(0, 0, 0, .5); }
-.player__box iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 18px; }
+.player__box { overflow: visible; }
+.player__box iframe, .player__box video { display: block; width: 100%; height: 100%; border: 0; border-radius: 18px; background: #000; object-fit: contain; }
+.player__tap { position: absolute; inset: 0; display: grid; place-items: center; border: 0; border-radius: 18px; background: transparent; cursor: pointer; padding: 0; }
+.player__tap.is-paused { background: var(--emerald-900); }
+.player__tap .story__play { width: 72px; height: 72px; background: var(--gold); color: var(--emerald); }
 .player__close { position: absolute; top: -14px; right: -14px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--emerald); background: var(--gold); color: var(--emerald); cursor: pointer; }
 
 /* ------------------------------------------------------------------ */
