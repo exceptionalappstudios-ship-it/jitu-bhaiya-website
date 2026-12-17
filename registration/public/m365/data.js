@@ -22,8 +22,12 @@ function fill(pattern, extra = {}) {
 }
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
+// Bump when the sample's shape changes, so an open preview drops its older saved copy.
+export const DATA_V = 3;
+
 export function sample() {
   return {
+    v: DATA_V,
     user: { nameKey: 's.name', cityKey: 's.city', phone: '98XXX XX210' },
     focusKey: 's.focus',
     priorities: [
@@ -63,7 +67,30 @@ export function sample() {
       { id: 'g5', area: 'spirit', titleKey: 's.g5', whyKey: 's.g5w', target: '2027-12-31', shared: false, archived: false, moved: false,
         milestones: [], updates: [] },
     ],
-    winKey: 's.win',
+    // My Day. Everything here is private to the participant: it never reaches the team's screens.
+    // Sample text is a key (s.* or tag.*); what the person types is stored as plain text.
+    commit: 'h1', // the one habit promised for today (optional)
+    tomorrow: { focus: '', pri: ['', '', ''], commit: null },
+    // Tasks. pri: 'high' | 'normal' | 'low'. repeat: null | 'daily' | 'weekly'. An unfinished task
+    // with a past due date is carried over to today automatically.
+    tasks: [
+      { id: 't1', title: 's.t1', due: '2027-01-14', pri: 'normal', area: 'finance', repeat: null, done: false },
+      { id: 't2', title: 's.t2', due: '2027-01-16', pri: 'high', area: 'career', repeat: null, done: false },
+      { id: 't3', title: 's.t3', due: '2027-01-16', pri: 'normal', area: 'family', repeat: 'weekly', done: false },
+      { id: 't4', title: 's.t4', due: '2027-01-16', pri: 'low', area: 'health', repeat: null, done: false },
+      { id: 't5', title: 's.t5', due: '2027-01-20', pri: 'high', area: 'finance', repeat: null, done: false },
+      { id: 't6', title: 's.t6', due: '2027-01-16', pri: 'normal', area: 'personal', repeat: null, done: true },
+    ],
+    notes: [
+      { id: 'n1', title: 's.n1', body: 's.n1b', tags: ['tag.idea', 'tag.work'], at: '2027-01-15T21:40:00+05:30' },
+      { id: 'n2', title: 's.n2', body: 's.n2b', tags: ['tag.session'], at: '2027-01-03T22:05:00+05:30' },
+      { id: 'n3', title: 's.n3', body: 's.n3b', tags: ['tag.family'], at: '2027-01-10T08:15:00+05:30' },
+    ],
+    // One reflection per day: wins (a list), a lesson, gratitude, one improvement for tomorrow.
+    reflections: {
+      '2027-01-15': { wins: ['s.r1w', 's.win'], learn: 's.r1l', grateful: 's.r1g', improve: 's.r1i' },
+      '2027-01-14': { wins: ['s.g1u'], learn: 's.r2l', grateful: 's.r2g', improve: 's.r2i' },
+    },
     noteKey: 's.note',
   };
 }
