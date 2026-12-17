@@ -32,6 +32,8 @@ function card(r) {
     ['WhatsApp', `<a href="tel:${esc(r.phone)}">${esc(r.phone.replace('+91', '+91 '))}</a>`],
     ['City', esc(r.city) || dash],
     ['Age', esc(r.age) || dash],
+    ['AoL program', r.aol_done == null ? dash : (r.aol_done ? 'Yes, done' : 'No')],
+    ['Heard from', `<span class="clamp1" title="${esc(r.reference)}">${esc(r.reference) || dash}</span>`],
     ['Notes', `<span class="clamp" title="${esc(r.notes)}">${esc(r.notes) || '<span class="muted">Left blank</span>'}</span>`],
     ['Amount', r.has_screenshot ? `${rupees(r.amount)} paid` : `${rupees(r.amount)} due`],
   ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
@@ -64,7 +66,7 @@ function card(r) {
 function draw() {
   const q = $('#q').value.trim().toLowerCase();
   const list = all.filter(TABS[tab].match).filter((r) => !q
-    || [r.name, r.phone, r.city].some((v) => String(v || '').toLowerCase().includes(q)));
+    || [r.name, r.phone, r.city, r.reference].some((v) => String(v || '').toLowerCase().includes(q)));
   $('#hint').textContent = TABS[tab].hint;
   $('#list').innerHTML = list.map(card).join('') || '<p class="empty">Nothing here right now.</p>';
 }

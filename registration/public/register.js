@@ -36,7 +36,15 @@ function fill(r) {
   reg = r;
   localStorage.setItem(KEY, r.token);
   $('#d-phone').value = r.phone.replace('+91', '+91 ');
-  if (r.name) $('#name').value = r.name;
+  if (r.firstName) $('#first').value = r.firstName;
+  else if (r.name) $('#first').value = r.name.split(' ')[0];
+  if (r.lastName) $('#last').value = r.lastName;
+  else if (r.name && !r.firstName) $('#last').value = r.name.split(' ').slice(1).join(' ');
+  if (r.reference) $('#reference').value = r.reference;
+  if (r.aolDone !== null && r.aolDone !== undefined) {
+    const radio = document.querySelector(`input[name=aol][value=${r.aolDone ? 'yes' : 'no'}]`);
+    if (radio) radio.checked = true;
+  }
   if (r.age) $('#age').value = r.age;
   if (r.notes) $('#notes').value = r.notes;
   if (r.city) $('#city').value = r.city;
@@ -105,7 +113,9 @@ $('#otp-edit').addEventListener('click', (e) => {
 handle($('#f-details'), async () => {
   const r = await api(`/api/registration/${reg.token}/details`, {
     method: 'POST',
-    body: JSON.stringify({ name: $('#name').value, city: $('#city').value, age: $('#age').value, notes: $('#notes').value }),
+    body: JSON.stringify({
+      firstName: $('#first').value, lastName: $('#last').value, city: $('#city').value,
+      aolDone: document.querySelector('input[name=aol]:checked')?.value, reference: $('#reference').value, age: $('#age').value, notes: $('#notes').value }),
   });
   fill(r);
   show('pay');

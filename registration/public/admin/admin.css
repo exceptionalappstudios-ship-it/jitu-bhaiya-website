@@ -93,3 +93,5 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); }
 .sent button { font: inherit; font-size: 13px; font-weight: 700; color: var(--danger); background: none; border: 0; cursor: pointer; padding: 4px 0; margin-left: 8px; }
 .csv--2 { margin-left: 18px !important; }
 .reg__in { font-size: 13px; font-weight: 800; color: var(--green); }
+.clamp1 { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reg__form div { grid-template-columns: 96px 1fr; }

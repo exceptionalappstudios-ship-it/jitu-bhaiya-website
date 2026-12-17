@@ -72,6 +72,10 @@ async function migrate() {
       reviewed_at   TIMESTAMPTZ
     );
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS city TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS first_name TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS last_name TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS aol_done BOOLEAN;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS reference TEXT;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checkin_code TEXT UNIQUE;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verified_phone BOOLEAN NOT NULL DEFAULT false;
@@ -153,14 +157,15 @@ async function seatsTaken() {
 async function byToken(token) {
   if (!token || typeof token !== 'string' || token.length > 64) return null;
   const { rows } = await pool.query(
-    `SELECT id, token, phone, name, age, notes, city, amount, status, created_at, paid_at
+    `SELECT id, token, phone, name, first_name, last_name, aol_done, reference, age, notes, city, amount, status, created_at, paid_at
        FROM registrations WHERE token = $1`, [token]);
   return rows[0] || null;
 }
 
 function publicView(r) {
   return {
-    token: r.token, phone: r.phone, name: r.name, age: r.age, notes: r.notes, city: r.city,
+    token: r.token, phone: r.phone, name: r.name, firstName: r.first_name, lastName: r.last_name,
+    aolDone: r.aol_done, reference: r.reference, age: r.age, notes: r.notes, city: r.city,
     amount: r.amount, status: r.status,
   };
 }
@@ -310,19 +315,29 @@ app.get('/api/registration/:token', wrap(async (req, res) => {
 app.post('/api/registration/:token/details', wrap(async (req, res) => {
   const r = await byToken(req.params.token);
   if (!r) return res.status(404).json({ error: 'Registration not found.' });
-  const name = clean(req.body?.name, 80);
+  // Same fields as last year's Google Form, plus city and notes.
+  const firstName = clean(req.body?.firstName, 40);
+  const lastName = clean(req.body?.lastName, 40);
+  const name = clean(`${firstName} ${lastName}`, 81);
+  const reference = clean(req.body?.reference, 200);
+  const aol = req.body?.aolDone;
+  const aolDone = aol === true || aol === 'yes' ? true : aol === false || aol === 'no' ? false : null;
   const age = Number.parseInt(req.body?.age, 10);
   const notes = clean(req.body?.notes, 500);
   const city = clean(req.body?.city, 60);
   if (city.length < 2) return res.status(400).json({ error: 'Please enter your city.' });
-  if (name.length < 2) return res.status(400).json({ error: 'Please enter your full name.' });
+  if (aolDone === null) return res.status(400).json({ error: 'Please tell us if you have done an Art of Living program.' });
+  if (reference.length < 2) return res.status(400).json({ error: 'Please tell us how you heard about the session.' });
+  if (!firstName) return res.status(400).json({ error: 'Please enter your first name.' });
+  if (!lastName) return res.status(400).json({ error: 'Please enter your last name.' });
   if (!Number.isInteger(age) || age < 18 || age > 100) {
     return res.status(400).json({ error: 'The session is for ages 18 and above.' });
   }
   const status = r.status === 'started' ? 'details' : r.status;
   const { rows } = await pool.query(
-    `UPDATE registrations SET name = $2, age = $3, notes = $4, status = $5, city = $6 WHERE id = $1 RETURNING *`,
-    [r.id, name, age, notes || null, status, city]);
+    `UPDATE registrations SET name = $2, age = $3, notes = $4, status = $5, city = $6,
+       first_name = $7, last_name = $8, aol_done = $9, reference = $10 WHERE id = $1 RETURNING *`,
+    [r.id, name, age, notes || null, status, city, firstName, lastName, aolDone, reference]);
   res.json(publicView(rows[0]));
 }));
 
@@ -439,7 +454,7 @@ app.use('/api/admin', requireAdmin, (req, res, next) => { res.set('Cache-Control
 
 app.get('/api/admin/registrations', wrap(async (_req, res) => {
   const { rows } = await pool.query(`
-    SELECT r.id, r.phone, r.name, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at,
+    SELECT r.id, r.phone, r.name, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at,
            (r.screenshot IS NOT NULL) AS has_screenshot,
            EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.registration_id = r.id) AS notifications,
            EXISTS (SELECT 1 FROM app_events e WHERE e.registration_id = r.id AND e.kind IN ('installed','opened_standalone')) AS installed
@@ -541,13 +556,13 @@ app.delete('/api/admin/notifications/:id', wrap(async (req, res) => {
 
 app.get('/api/admin/registrations.csv', wrap(async (_req, res) => {
   const { rows } = await pool.query(
-    'SELECT id, name, phone, city, age, notes, amount, status, created_at, paid_at, checked_in_at FROM registrations ORDER BY id');
+    'SELECT id, first_name, last_name, name, phone, city, age, aol_done, reference, notes, amount, status, created_at, paid_at, checked_in_at FROM registrations ORDER BY id');
   const esc = (v) => {
     const s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
     const safe = /^[=+\-@]/.test(s) && !/^\+\d+$/.test(s) ? `'${s}` : s; // keep spreadsheets from running formulas
     return `"${safe.replace(/"/g, '""')}"`;
   };
-  const head = ['id', 'name', 'phone', 'city', 'age', 'notes', 'amount', 'status', 'created_at', 'paid_at', 'checked_in_at'];
+  const head = ['id', 'name', 'first_name', 'last_name', 'phone', 'city', 'age', 'aol_done', 'reference', 'notes', 'amount', 'status', 'created_at', 'paid_at', 'checked_in_at'];
   const csv = [head.join(','), ...rows.map((r) => head.map((k) => esc(r[k])).join(','))].join('\n');
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', 'attachment; filename="registrations-2027.csv"');
