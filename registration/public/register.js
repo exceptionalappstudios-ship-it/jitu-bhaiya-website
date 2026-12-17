@@ -40,7 +40,14 @@ function fill(r) {
   else if (r.name) $('#first').value = r.name.split(' ')[0];
   if (r.lastName) $('#last').value = r.lastName;
   else if (r.name && !r.firstName) $('#last').value = r.name.split(' ').slice(1).join(' ');
-  if (r.reference) $('#reference').value = r.reference;
+  if (r.reference) {
+    const [src, ...more] = r.reference.split(': ');
+    const radio = [...document.querySelectorAll('input[name=refsrc]')].find((x) => x.value === src);
+    if (radio) { radio.checked = true; $('#ref-more').value = more.join(': '); } else {
+      document.querySelector('input[name=refsrc][value=Other]').checked = true; $('#ref-more').value = r.reference;
+    }
+    refMore();
+  }
   if (r.aolDone !== null && r.aolDone !== undefined) {
     const radio = document.querySelector(`input[name=aol][value=${r.aolDone ? 'yes' : 'no'}]`);
     if (radio) radio.checked = true;
@@ -110,12 +117,28 @@ $('#otp-edit').addEventListener('click', (e) => {
   $('#phone').focus();
 });
 
+// "How did you hear": a few taps, plus a name box for a teacher/volunteer or "Other".
+function refMore() {
+  const v = document.querySelector('input[name=refsrc]:checked')?.value;
+  const box = $('#ref-more');
+  box.hidden = !(v === 'Teacher/Volunteer' || v === 'Other');
+  box.placeholder = v === 'Other' ? 'Please tell us where' : 'Their name (optional)';
+  box.required = v === 'Other';
+}
+document.querySelectorAll('input[name=refsrc]').forEach((x) => x.addEventListener('change', () => { refMore(); if (!$('#ref-more').hidden) $('#ref-more').focus(); }));
+function referenceValue() {
+  const v = document.querySelector('input[name=refsrc]:checked')?.value || '';
+  const more = $('#ref-more').hidden ? '' : $('#ref-more').value.trim();
+  if (v === 'Other') return more;
+  return more ? `${v}: ${more}` : v;
+}
+
 handle($('#f-details'), async () => {
   const r = await api(`/api/registration/${reg.token}/details`, {
     method: 'POST',
     body: JSON.stringify({
       firstName: $('#first').value, lastName: $('#last').value, city: $('#city').value,
-      aolDone: document.querySelector('input[name=aol]:checked')?.value, reference: $('#reference').value, age: $('#age').value, notes: $('#notes').value }),
+      aolDone: document.querySelector('input[name=aol]:checked')?.value, reference: referenceValue(), age: $('#age').value, notes: $('#notes').value }),
   });
   fill(r);
   show('pay');

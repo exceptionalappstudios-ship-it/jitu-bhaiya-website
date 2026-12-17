@@ -75,11 +75,14 @@
           <label><input type="radio" name="aol" value="yes" required /> Yes</label>
           <label><input type="radio" name="aol" value="no" /> No</label>
         </fieldset>
-        <div class="field">
-          <label for="reference">How did you hear about this session?</label>
-          <input id="reference" name="reference" maxlength="200" required />
-          <p class="hint">Where, or from whom? If it's a person, mention their name.</p>
-        </div>
+        <fieldset class="field choice choice--wrap" id="ref-group">
+          <legend>How did you hear about this session?</legend>
+          <label><input type="radio" name="refsrc" value="Social media" required /> Social media</label>
+          <label><input type="radio" name="refsrc" value="Word of mouth" /> Word of mouth</label>
+          <label><input type="radio" name="refsrc" value="Teacher/Volunteer" /> Teacher / Volunteer</label>
+          <label><input type="radio" name="refsrc" value="Other" /> Other</label>
+          <input id="ref-more" type="text" maxlength="150" hidden aria-label="More about how you heard" />
+        </fieldset>
         <div class="field">
           <label for="notes">Anything else? <span style="font-weight:500">(optional)</span></label>
           <textarea id="notes" name="notes" maxlength="500" placeholder="What you hope 2027 brings, or anything else"></textarea>

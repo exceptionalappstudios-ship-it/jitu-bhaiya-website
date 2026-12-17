@@ -197,3 +197,8 @@ textarea { min-height: 84px; resize: vertical; }
 .submit-hint { text-align: center; margin: 8px 0 0; }
 .back-link { display: block; margin: 14px auto 0; font: inherit; font-size: 14px; font-weight: 700; color: var(--emerald);
   background: none; border: 0; cursor: pointer; text-decoration: underline; padding: 8px; }
+.choice--wrap { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+.choice--wrap legend { grid-column: 1 / -1; }
+.choice--wrap label { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 14px; padding: 10px; gap: 8px; line-height: 1.25; }
+.choice--wrap input[type=radio] { flex: none; }
+.choice--wrap #ref-more { grid-column: 1 / -1; width: 100%; height: auto; accent-color: auto; }
