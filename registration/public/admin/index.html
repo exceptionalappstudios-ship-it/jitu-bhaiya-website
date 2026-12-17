@@ -17,7 +17,7 @@
   <header class="top">
     <img src="/img/icon.svg" alt="" width="34" height="34" />
     <div><b>Admin console</b><small>Resolution Session 2027</small></div>
-    <a class="csv" href="/admin/scan.html">Scan tickets</a>
+    <a class="csv csv--scan" href="/admin/scan.html">Scan tickets</a>
     <a class="csv csv--2" href="/api/admin/registrations.csv">Download CSV</a>
   </header>
   <main class="console">
@@ -73,6 +73,10 @@
     </div>
   </main>
 
+  <a class="scan-fab" href="/admin/scan.html" aria-label="Scan entry QR codes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v2H5v4H3zm12 0h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4zM7 7h4v4H7zm6 0h4v4h-4zm-6 6h4v4H7zm8 0h2v2h-2zm-2 2h2v2h-2zm2 2h2v-2h2v-2"/></svg>
+    Scan QR
+  </a>
   <dialog id="zoom"><img alt="Payment screenshot" /><button type="button" aria-label="Close">✕</button></dialog>
   <script type="module" src="/admin/admin.js"></script>
 </body>

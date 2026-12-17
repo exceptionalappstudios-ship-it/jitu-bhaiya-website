@@ -95,3 +95,17 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); }
 .reg__in { font-size: 13px; font-weight: 800; color: var(--green); }
 .clamp1 { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reg__form div { grid-template-columns: 96px 1fr; }
+.scan-fab {
+  position: fixed; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 30;
+  display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 999px;
+  background: var(--gold); color: var(--emerald); font-weight: 800; font-size: 17px; text-decoration: none;
+  border: 2px solid var(--emerald); box-shadow: 0 5px 0 var(--emerald), 0 12px 28px rgba(0,0,0,.25);
+}
+.scan-fab svg { width: 24px; height: 24px; fill: currentColor; }
+.scan-fab:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--emerald); }
+.console { padding-bottom: 110px; }
+@media (max-width: 640px) {
+  .csv--scan { display: none; }
+  .top .csv { font-size: 13px; }
+  .scan-fab { left: 16px; right: 16px; justify-content: center; }
+}
