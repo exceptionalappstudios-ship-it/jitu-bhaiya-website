@@ -320,6 +320,7 @@ function TunnelHero() {
 
   // Final composition.
   const hintOpacity = useTransform(progress, [0, 0.08], [1, 0])
+  const hintPointer = useTransform(progress, (v) => (v < 0.04 ? 'auto' : 'none'))
   const glowOpacity = useTransform(progress, [0, 0.2, REVEAL_START + 0.15, 1], [0.4, 0.15, 0.15, 1])
   const glowScale = useTransform(progress, [0, REVEAL_START + 0.15, 1], [0.85, 0.6, 1])
   const finalOpacity = useTransform(progress, [0.955, 0.995], [0, 1])
@@ -333,7 +334,14 @@ function TunnelHero() {
   return (
     <section ref={wrap} id="top" className="hero" aria-labelledby="hero-title">
       <div id="cta-sentinel" className="hero__sentinel" aria-hidden="true" />
-      <div ref={stageRef} className={`hero__stage ${stage.mobile ? 'is-mobile' : ''}`}>
+      <div
+        ref={stageRef}
+        className={`hero__stage ${stage.mobile ? 'is-mobile' : ''}`}
+        onClick={(e) => {
+          // A tap anywhere on the first screen starts the journey, not just on the hint.
+          if (!(e.target as HTMLElement).closest('a, button')) autoplay.play()
+        }}
+      >
         <div className="hero__grid" aria-hidden="true" />
         <motion.div className="hero__glow" style={{ opacity: glowOpacity, scale: glowScale }} aria-hidden="true" />
         {yearWindows.map((y) => (
@@ -379,9 +387,15 @@ function TunnelHero() {
           </button>
         )}
 
-        <motion.div className="hero__hint" style={{ opacity: hintOpacity }} aria-hidden="true">
-          <span>Scroll once to travel through the years</span>
-          <ChevronsDown size={18} strokeWidth={2.6} />
+        <motion.div className="hero__hint" style={{ opacity: hintOpacity, pointerEvents: hintPointer }}>
+          <button type="button" className="hero__tap" onClick={autoplay.play}>
+            <span className="hero__tap-ring" aria-hidden="true" />
+            Tap to travel through the years
+          </button>
+          <span className="hero__or" aria-hidden="true">
+            or scroll
+            <ChevronsDown size={18} strokeWidth={2.6} />
+          </span>
         </motion.div>
       </div>
     </section>

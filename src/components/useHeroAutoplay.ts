@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { animate, type MotionValue } from 'motion/react'
 
 /** Seconds the whole hero takes to play from the first screen to the 2027 card. */
-const PLAY_SECONDS = 10.5
+const PLAY_SECONDS = 7
 /** Pause on the finished card before moving on to the next section. */
-const HOLD_MS = 2200
-const EXIT_MS = 900
+const HOLD_MS = 1200
+const EXIT_MS = 800
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
 const jump = (y: number) => window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior })
@@ -20,6 +20,7 @@ const jump = (y: number) => window.scrollTo({ top: y, behavior: 'instant' as Scr
  */
 export function useHeroAutoplay(wrap: RefObject<HTMLElement | null>, clock: MotionValue<number>) {
   const [playing, setPlaying] = useState(false)
+  const startRef = useRef<(replay?: boolean) => boolean>(() => false)
   const state = useRef({ played: false, playing: false, exiting: false, lockY: 0, raf: 0, timer: 0, stopClock: () => {} })
 
   const range = useCallback(() => {
@@ -65,11 +66,14 @@ export function useHeroAutoplay(wrap: RefObject<HTMLElement | null>, clock: Moti
       s.raf = requestAnimationFrame(step)
     }
 
-    const start = () => {
+    const start = (replay = false) => {
       const r = range()
-      if (!r || s.playing || s.played) return false
+      if (!r || s.playing) return false
       const p = Math.max(0, (window.scrollY - r.top) / Math.max(1, r.end - r.top))
+      // A tap back on the first screen plays it again; scrolling only starts it once per visit.
+      if (s.played && !(replay && p < 0.05)) return false
       if (p > 0.9) return false
+      s.played = false
       s.playing = true
       s.lockY = window.scrollY
       setPlaying(true)
@@ -90,6 +94,8 @@ export function useHeroAutoplay(wrap: RefObject<HTMLElement | null>, clock: Moti
       s.stopClock = () => run.stop()
       return true
     }
+
+    startRef.current = start
 
     // While it plays, the visitor's own scrolling is held so the two do not fight.
     const onWheel = (e: WheelEvent) => {
@@ -144,5 +150,7 @@ export function useHeroAutoplay(wrap: RefObject<HTMLElement | null>, clock: Moti
     }
   }, [clock, range, stop])
 
-  return { playing, skip }
+  const play = useCallback(() => startRef.current(true), [])
+
+  return { playing, skip, play }
 }
