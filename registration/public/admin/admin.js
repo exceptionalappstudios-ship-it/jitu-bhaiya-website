@@ -27,28 +27,34 @@ function waText(r) {
 function card(r) {
   const digits = r.phone.replace('+', '');
   const pending = r.status === 'submitted';
-  const meta = [
-    r.city && `<b>${esc(r.city)}</b>`,
-    r.age && `${esc(r.age)} yrs`,
-    `<a href="tel:${esc(r.phone)}">${esc(r.phone.replace('+91', '+91 '))}</a>`,
-    r.has_screenshot && rupees(r.amount),
-  ].filter(Boolean).join(' · ');
+  const dash = '<span class="muted">Not filled</span>';
+  const form = [
+    ['WhatsApp', `<a href="tel:${esc(r.phone)}">${esc(r.phone.replace('+91', '+91 '))}</a>`],
+    ['City', esc(r.city) || dash],
+    ['Age', esc(r.age) || dash],
+    ['Notes', `<span class="clamp" title="${esc(r.notes)}">${esc(r.notes) || '<span class="muted">Left blank</span>'}</span>`],
+    ['Amount', r.has_screenshot ? `${rupees(r.amount)} paid` : `${rupees(r.amount)} due`],
+  ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const app = [r.installed && 'App installed', r.notifications && 'Notifications on'].filter(Boolean).join(' · ');
   return `
   <article class="reg" data-id="${r.id}">
     <div class="reg__head">
-      <div><h3>${esc(r.name) || '<span style="color:#888">No name yet</span>'}</h3><div class="reg__meta">${meta}</div></div>
+      <h3 title="${esc(r.name)}">${esc(r.name) || '<span style="color:#888">No name yet</span>'}</h3>
       <span class="pill s-${esc(r.status)}">${LABEL[r.status] || esc(r.status)}</span>
     </div>
-    ${r.notes ? `<p class="reg__notes">${esc(r.notes)}</p>` : ''}
+    <dl class="reg__form">${form}</dl>
     ${r.has_screenshot
       ? `<button class="reg__shot" type="button" data-zoom="/api/admin/registrations/${r.id}/screenshot" aria-label="Open screenshot"><img loading="lazy" src="/api/admin/registrations/${r.id}/screenshot" alt="Payment screenshot from ${esc(r.name)}"></button>`
       : `<div class="reg__noshot">No payment screenshot yet</div>`}
     <div class="actions">
-      ${r.has_screenshot && r.status !== 'verified' ? `<button class="approve" data-status="verified">Approve</button>` : ''}
-      ${r.has_screenshot && r.status !== 'rejected' ? `<button class="reject" data-status="rejected">Reject</button>` : ''}
-      <a class="wa" href="https://wa.me/${esc(digits)}?text=${encodeURIComponent(waText(r))}" target="_blank" rel="noopener">WhatsApp</a>
-      <a href="tel:${esc(r.phone)}">Call</a>
+      ${r.has_screenshot ? `<div class="decide">
+        ${r.status !== 'verified' ? `<button class="approve" data-status="verified">Approve</button>` : ''}
+        ${r.status !== 'rejected' ? `<button class="reject" data-status="rejected">Reject</button>` : ''}
+      </div>` : ''}
+      <div class="contact">
+        <a class="wa" href="https://wa.me/${esc(digits)}?text=${encodeURIComponent(waText(r))}" target="_blank" rel="noopener">WhatsApp</a>
+        <a href="tel:${esc(r.phone)}">Call</a>
+      </div>
     </div>
     <div class="reg__time">Started ${when(r.created_at)}${r.paid_at ? ` · Paid ${when(r.paid_at)}` : ''}${r.reviewed_at && !pending ? ` · Reviewed ${when(r.reviewed_at)}` : ''}${app ? ` · ${app}` : ''}</div>
   </article>`;

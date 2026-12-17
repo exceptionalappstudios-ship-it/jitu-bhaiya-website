@@ -35,7 +35,8 @@
 .s-rejected { background: #f7d6d2; color: var(--danger); }
 .s-started, .s-details { background: #ececec; color: #4a4a4a; }
 
-.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.actions { display: flex; flex-direction: column; gap: 8px; }
+.decide, .contact { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .actions a, .actions button {
   display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
   font: inherit; font-size: 14px; font-weight: 800; border-radius: 10px; cursor: pointer; text-decoration: none;
@@ -52,3 +53,21 @@ dialog { border: 0; border-radius: 12px; padding: 0; max-width: 94vw; background
 dialog img { max-height: 88vh; max-width: 94vw; }
 dialog button { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; font-size: 18px; cursor: pointer; }
 dialog::backdrop { background: rgba(0, 0, 0, .7); }
+.reg__form { margin: 0; background: var(--ivory); border-radius: 10px; padding: 4px 12px; }
+.reg__form div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 7px 0; border-top: 1px solid #ebe7d6; font-size: 14px; }
+.reg__form div:first-child { border-top: 0; }
+.reg__form dt { color: var(--ink-soft); font-weight: 600; font-size: 13px; }
+.reg__form dd { margin: 0; font-weight: 600; word-break: break-word; }
+.muted { color: #9a9a90; font-weight: 500; }
+/* Every card has the same rows at the same height, with buttons pinned to the bottom. */
+.list { align-items: stretch; }
+.reg h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.reg__form div { grid-template-columns: 84px 1fr; align-items: start; }
+.reg__form dd a { white-space: nowrap; }
+.reg__form dd { min-height: 1.45em; }
+.clamp { display: -webkit-box; line-height: 1.45; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.9em; }
+.reg__form dt { line-height: 1.45; }
+.reg__shot, .reg__noshot { height: 200px; display: flex; align-items: center; justify-content: center; }
+.reg__shot img { max-height: 200px; }
+.reg .actions { margin-top: auto; }
+.reg__time { min-height: 3em; line-height: 1.5; }
