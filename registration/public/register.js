@@ -49,7 +49,7 @@ function fill(r) {
   if (r.notes) $('#notes').value = r.notes;
   if (r.city) $('#city').value = r.city;
   $('#first-name').textContent = (r.name || 'friend').split(' ')[0];
-  $('#to-app').href = `/app/?t=${encodeURIComponent(r.token)}`;
+  $('#to-app').href = `/magic365/?t=${encodeURIComponent(r.token)}`;
   document.querySelectorAll('.amt').forEach((el) => { el.textContent = r.amount; });
   $('#amount').textContent = `₹${r.amount}`;
 }

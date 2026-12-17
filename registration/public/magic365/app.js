@@ -17,7 +17,7 @@ let lastSeenStatus = null;
 
 // Home-screen copies keep the person's registration link (iOS gives them separate storage).
 if (token) {
-  $('#manifest').href = `/app/manifest.webmanifest?t=${encodeURIComponent(token)}`;
+  $('#manifest').href = `/magic365/manifest.webmanifest?t=${encodeURIComponent(token)}`;
   // Keep the link in the address bar too: Safari saves this exact page to the home screen.
   if (params.get('t') !== token) {
     params.set('t', token);
@@ -27,7 +27,7 @@ if (token) {
 
 function event(kind) {
   if (!token) return;
-  fetch('/api/app/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, kind }) }).catch(() => {});
+  fetch('/api/magic365/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, kind }) }).catch(() => {});
 }
 
 function render() {
@@ -109,7 +109,7 @@ async function refreshUpdates() {
     <li class="${u.id > seen ? 'is-new' : ''}">
       <b>${esc(u.title)}</b>
       <p>${esc(u.body)}</p>
-      ${u.url && !u.url.startsWith('/app/') ? `<a href="${esc(u.url)}" ${u.url.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>Open link</a>` : ''}
+      ${u.url && !/^\/(app|magic365)\//.test(u.url) ? `<a href="${esc(u.url)}" ${u.url.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>Open link</a>` : ''}
       <time>${new Date(u.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</time>
     </li>`).join('');
   if (currentTab === 'updates') markSeen();
@@ -166,7 +166,7 @@ const GUIDES = {
   ],
   android: [
     { t: 'Tap the <b>⋮</b> menu', s: 'Top right corner of Chrome.',
-      art: `<div class="mk mk-chrome"><span class="url">registration…/app</span><span class="hot">⋮</span></div><div class="mk-arrow mk-arrow--right">↑</div>` },
+      art: `<div class="mk mk-chrome"><span class="url">…/magic365</span><span class="hot">⋮</span></div><div class="mk-arrow mk-arrow--right">↑</div>` },
     { t: 'Tap <b>Add to Home screen</b>', s: 'On some phones it says <b>Install app</b>.',
       art: `<div class="mk mk-sheet"><div class="row"><span>New tab</span></div><div class="row"><span>Bookmarks</span></div><div class="row hot"><span>Add to Home screen</span>${PLUS}</div><div class="row"><span>Share…</span></div></div>` },
     { t: 'Tap <b>Install</b> or <b>Add</b>', s: 'Your phone may ask once more. Say yes.',
@@ -313,7 +313,7 @@ $('#login-form').addEventListener('submit', async (e) => {
     }
     r = otp ? await post('/api/otp/verify', { phone, code: codeBox.value }) : await post('/api/start', { phone });
     localStorage.setItem(KEY, r.token);
-    location.replace(`/app/?t=${encodeURIComponent(r.token)}`);
+    location.replace(`/magic365/?t=${encodeURIComponent(r.token)}`);
   } catch (x) {
     err.textContent = x.message; err.hidden = false;
   } finally { btn.disabled = false; }
@@ -322,7 +322,7 @@ $('#login-form').addEventListener('submit', async (e) => {
 // ---- start ----
 (async () => {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});
+    navigator.serviceWorker.register('/magic365/sw.js', { scope: '/magic365/' }).catch(() => {});
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'update') refreshUpdates(); });
   }
   cfg = await fetch('/api/config').then((r) => r.json()).catch(() => cfg);

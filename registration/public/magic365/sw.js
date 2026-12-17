@@ -1,6 +1,6 @@
 // MAGIC 365 service worker: offline shell + push notifications.
-const CACHE = 'magic365-v5';
-const SHELL = ['/app/', '/app/app.js', '/app/app.css', '/styles.css', '/img/icon-192.png', '/img/icon.svg'];
+const CACHE = 'magic365-v6';
+const SHELL = ['/magic365/', '/magic365/app.js', '/magic365/app.css', '/styles.css', '/img/icon-192.png', '/img/icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -32,15 +32,15 @@ self.addEventListener('push', (e) => {
     body: data.body || '',
     icon: '/img/icon-192.png',
     badge: '/img/icon-192.png',
-    data: { url: data.url || '/app/' },
+    data: { url: data.url || '/magic365/' },
   }));
 });
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/app/';
+  const url = (e.notification.data && e.notification.data.url) || '/magic365/';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    const open = list.find((c) => c.url.includes('/app/'));
+    const open = list.find((c) => c.url.includes('/magic365/'));
     return open ? open.focus() : self.clients.openWindow(url);
   }));
 });

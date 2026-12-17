@@ -435,7 +435,7 @@ app.get('/api/updates', wrap(async (req, res) => {
   res.json({ updates: rows });
 }));
 
-app.post('/api/app/event', wrap(async (req, res) => {
+app.post('/api/magic365/event', wrap(async (req, res) => {
   const kind = String(req.body?.kind || '');
   if (!['installed', 'opened_standalone', 'notifications_on', 'all_set'].includes(kind)) {
     return res.status(400).json({ error: 'Unknown event.' });
@@ -545,7 +545,7 @@ async function setStatus(id, status) {
       ? { title: 'Seat confirmed ✓', body: `${hi}your payment is approved. Your entry pass for Resolution Session 2027 is ready in MAGIC 365.` }
       : { title: "We couldn't match your payment", body: `${hi}please upload your payment screenshot again, or message us on WhatsApp at +91 97246 23424.` };
     try {
-      notified = await sendNotification({ ...msg, url: '/app/', registrationId: id });
+      notified = await sendNotification({ ...msg, url: '/magic365/', registrationId: id });
     } catch (e) { console.error('Status notification failed', e.message); }
   }
   return notified;
@@ -582,7 +582,7 @@ async function sendNotification({ title, body, url, audience, registrationId = n
     audience === 'confirmed'
       ? `SELECT p.id, p.subscription FROM push_subscriptions p JOIN registrations r ON r.id = p.registration_id WHERE r.status = 'verified'`
       : 'SELECT id, subscription FROM push_subscriptions');
-  const payload = JSON.stringify({ title, body, url: url || '/app/#updates', id: n.id });
+  const payload = JSON.stringify({ title, body, url: url || '/magic365/#updates', id: n.id });
   let sent = 0;
   let failed = 0;
   const gone = [];
@@ -642,41 +642,47 @@ app.get('/api/admin/registrations.csv', wrap(async (_req, res) => {
 }));
 
 // ---------- static ----------
-app.get('/app/sw.js', (_req, res) => {
-  res.set('Service-Worker-Allowed', '/app/');
+app.get('/magic365/sw.js', (_req, res) => {
+  res.set('Service-Worker-Allowed', '/magic365/');
   res.set('Cache-Control', 'no-cache');
-  res.sendFile(path.join(__dirname, 'public/app/sw.js'));
+  res.sendFile(path.join(__dirname, 'public/magic365/sw.js'));
+});
+// Old address: /app/... now lives at /magic365/... (keeps saved icons and old links working).
+app.get(/^\/app(\/.*)?$/, (req, res) => {
+  const rest = req.path.replace(/^\/app\/?/, '');
+  const q = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  res.redirect(301, `/magic365/${rest}${q}`);
 });
 // The app page itself: carry the person's link into the manifest before any script runs,
 // so "Add to Home Screen" saves a copy that opens logged in (iOS gives it separate storage).
 const TOKEN_RE = /^[A-Za-z0-9_-]{10,64}$/;
 let appHtml = null;
-app.get(['/app', '/app/', '/app/index.html'], async (req, res, next) => {
+app.get(['/magic365', '/magic365/', '/magic365/index.html'], async (req, res, next) => {
   try {
-    if (!appHtml) appHtml = await (await import('node:fs/promises')).readFile(path.join(__dirname, 'public/app/index.html'), 'utf8');
+    if (!appHtml) appHtml = await (await import('node:fs/promises')).readFile(path.join(__dirname, 'public/magic365/index.html'), 'utf8');
     const q = typeof req.query.t === 'string' && TOKEN_RE.test(req.query.t) ? req.query.t : '';
     const cookie = /(?:^|;\s*)rs27=([A-Za-z0-9_-]{10,64})/.exec(req.headers.cookie || '')?.[1] || '';
     if (!q && cookie) {
       const rest = new URLSearchParams(req.query); rest.set('t', cookie);
-      return res.redirect(302, `/app/?${rest}`);
+      return res.redirect(302, `/magic365/?${rest}`);
     }
-    if (req.path !== '/app/') return res.redirect(301, `/app/${req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`);
+    if (req.path !== '/magic365/') return res.redirect(301, `/magic365/${req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`);
     let html = appHtml;
     if (q) {
       res.cookie('rs27', q, { maxAge: 400 * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure || req.headers['x-forwarded-proto'] === 'https', path: '/' });
-      html = html.replace('href="/app/manifest.webmanifest"', `href="/app/manifest.webmanifest?t=${q}"`);
+      html = html.replace('href="/magic365/manifest.webmanifest"', `href="/magic365/manifest.webmanifest?t=${q}"`);
     }
     res.set('Cache-Control', 'no-cache');
     res.type('html').send(html);
   } catch (e) { next(e); }
 });
 // Manifest per person, so a home-screen copy opens with their registration.
-app.get('/app/manifest.webmanifest', async (req, res, next) => {
+app.get('/magic365/manifest.webmanifest', async (req, res, next) => {
   try {
     const fs = await import('node:fs/promises');
-    const m = JSON.parse(await fs.readFile(path.join(__dirname, 'public/app/manifest.webmanifest'), 'utf8'));
+    const m = JSON.parse(await fs.readFile(path.join(__dirname, 'public/magic365/manifest.webmanifest'), 'utf8'));
     const t = typeof req.query.t === 'string' && TOKEN_RE.test(req.query.t) ? req.query.t : '';
-    if (t) m.start_url = `/app/?source=homescreen&t=${t}`;
+    if (t) m.start_url = `/magic365/?source=homescreen&t=${t}`;
     res.set('Content-Type', 'application/manifest+json');
     res.set('Cache-Control', 'no-cache');
     res.send(JSON.stringify(m));
