@@ -202,3 +202,5 @@ textarea { min-height: 84px; resize: vertical; }
 .choice--wrap label { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 14px; padding: 10px; gap: 8px; line-height: 1.25; }
 .choice--wrap input[type=radio] { flex: none; }
 .choice--wrap #ref-more { grid-column: 1 / -1; width: 100%; height: auto; accent-color: auto; }
+.map-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.map-hint { display: block; font-size: 12px; opacity: .7; }
