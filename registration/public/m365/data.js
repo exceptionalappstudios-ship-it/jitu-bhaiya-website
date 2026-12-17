@@ -9,7 +9,7 @@ export const event = {
   venue: 'Art of Living Main Centre, Sunpharma Rd., Vadodara',
   yearStart: '2027-01-01T00:00:00+05:30',
   yearDays: 365,
-  registerUrl: 'https://exceptionalappstudios-ship-it.github.io/jitu-bhaiya-website/newyearsession/',
+  registerUrl: 'https://jitendrakhimlani.com/magic365/',
 };
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
