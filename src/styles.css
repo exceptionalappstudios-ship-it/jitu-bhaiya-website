@@ -528,15 +528,19 @@ picture { display: block; }
 .pass {
   --notch: 15px; --stub: 318px;
   position: relative; max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) var(--stub);
-  background: #fff; border-radius: 22px; filter: drop-shadow(0 18px 30px rgba(11, 74, 36, .2));
+  background: transparent; border-radius: 22px; filter: drop-shadow(0 18px 30px rgba(11, 74, 36, .2));
 }
-.pass__stub::before, .pass__stub::after {
-  content: ''; position: absolute; z-index: 2; width: calc(var(--notch) * 2); height: calc(var(--notch) * 2); border-radius: 50%;
-  background: var(--green-tint); left: calc(var(--notch) * -1 - 1.5px);
+/* Real cut-outs where the stub tears off: each half of the pass has a quarter circle masked out of its two seam corners. */
+.pass { --cut: #0000 calc(var(--notch) - .6px), #000 var(--notch); }
+.pass__main {
+  -webkit-mask: radial-gradient(circle at 100% 0, var(--cut)) top / 100% 51% no-repeat, radial-gradient(circle at 100% 100%, var(--cut)) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle at 100% 0, var(--cut)) top / 100% 51% no-repeat, radial-gradient(circle at 100% 100%, var(--cut)) bottom / 100% 51% no-repeat;
 }
-.pass__stub::before { top: calc(var(--notch) * -1); }
-.pass__stub::after { bottom: calc(var(--notch) * -1); }
-.pass__main { min-width: 0; border-radius: 22px 0 0 22px; overflow: hidden; display: flex; flex-direction: column; }
+.pass__stub {
+  -webkit-mask: radial-gradient(circle at 0 0, var(--cut)) top / 100% 51% no-repeat, radial-gradient(circle at 0 100%, var(--cut)) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle at 0 0, var(--cut)) top / 100% 51% no-repeat, radial-gradient(circle at 0 100%, var(--cut)) bottom / 100% 51% no-repeat;
+}
+.pass__main { background: #fff; min-width: 0; border-radius: 22px 0 0 22px; overflow: hidden; display: flex; flex-direction: column; }
 .pass__head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 14px clamp(20px, 3.4vw, 36px); background: var(--emerald); color: #fff;
@@ -715,9 +719,14 @@ picture { display: block; }
   .road::before { left: 11px; right: auto; top: 6px; bottom: 6px; width: 4px; height: auto; background: repeating-linear-gradient(180deg, rgba(11, 74, 36, .38) 0 14px, transparent 14px 24px); }
   .road__step { padding: 0 0 0 46px; }
   .pass { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
-  .pass__stub::before, .pass__stub::after { top: calc(var(--notch) * -1 - 1.5px); bottom: auto; }
-  .pass__stub::before { left: calc(var(--notch) * -1); }
-  .pass__stub::after { left: auto; right: calc(var(--notch) * -1); }
+  .pass__main {
+    -webkit-mask: radial-gradient(circle at 0 100%, var(--cut)) left / 51% 100% no-repeat, radial-gradient(circle at 100% 100%, var(--cut)) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle at 0 100%, var(--cut)) left / 51% 100% no-repeat, radial-gradient(circle at 100% 100%, var(--cut)) right / 51% 100% no-repeat;
+  }
+  .pass__stub {
+    -webkit-mask: radial-gradient(circle at 0 0, var(--cut)) left / 51% 100% no-repeat, radial-gradient(circle at 100% 0, var(--cut)) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle at 0 0, var(--cut)) left / 51% 100% no-repeat, radial-gradient(circle at 100% 0, var(--cut)) right / 51% 100% no-repeat;
+  }
   .pass__main { border-radius: 22px 22px 0 0; }
   .pass__stub { border-left: 0; border-top: 3px dashed rgba(11, 74, 36, .35); border-radius: 0 0 22px 22px; }
   .pass__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
