@@ -454,8 +454,13 @@ async function checkScreenshot(id) {
   if (/heic|heif/.test(r.screenshot_type || '')) {
     result = { ok: false, reasons: ["iPhone HEIC photo, couldn't read it"], utr: null };
   } else {
-    const text = await readText(r.screenshot);
-    result = assess(text, { amount: r.amount, upiId: config.upiId, upiName: config.upiName });
+    try {
+      const text = await readText(r.screenshot);
+      result = assess(text, { amount: r.amount, upiId: config.upiId, upiName: config.upiName });
+    } catch (e) {
+      console.error('OCR failed', e.message);
+      result = { ok: false, reasons: ["Couldn't read the image automatically"], utr: null };
+    }
   }
   if (result.utr) {
     const { rows: dup } = await pool.query(
