@@ -20,7 +20,11 @@ const state = {
   focusEditing: false,
   wins: [], // wins the person typed, newest first
   winEditing: false,
-  sheet: null, // quick | profile | pass
+  goalId: null, // the goal open in the Goals tab
+  goalFilter: 'all',
+  goalForm: null, // { id?, title, area, why, date, err } while the goal sheet is open
+  adding: null, // 'ms' | 'up': which inline add box is open on a goal
+  sheet: null, // quick | profile | pass | goal-form
   just: null, // id of the row ticked a moment ago, for the tick animation
   data: sample(),
 };
@@ -41,6 +45,8 @@ const PATHS = {
   check: 'M5 12.5l4.5 4.5L19 7',
   x: 'M6 6l12 12 M18 6 6 18',
   note: 'M5 3h10l4 4v14H5z M9 12h6 M9 16h6',
+  back: 'M19 12H5 M11 6l-6 6 6 6',
+  eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
 };
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 const SPARK = 'M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z';
@@ -141,13 +147,8 @@ function homeToday() {
       </button></li>`;
   }).join('');
 
-  const goals = data.goals.map((g) => `
-    <article class="card goal">
-      <span class="goal__area ${g.moved ? 'moved' : ''}">${esc(t(`s.a.${g.area}`))}</span>
-      <h3 class="goal__title">${esc(t(g.key))}</h3>
-      <div class="bar" role="img" aria-label="${g.progress}%"><i style="width:${g.progress}%"></i></div>
-      <p class="goal__foot"><span>${esc(t('map.next'))}: ${esc(t(g.nextKey))}</span><b>${g.progress}%</b></p>
-    </article>`).join('');
+  const active = activeGoals();
+  const goals = active.slice(0, 4).map((g) => goalCard(g)).join('');
 
   // Wins are added right on the card. Evening asks for today's; morning shows the latest.
   const wins = state.wins.length ? state.wins.slice(0, 3) : evening ? [] : [t(data.winKey)];
@@ -186,7 +187,7 @@ function homeToday() {
         <div class="card"><ul class="rows">${habits}</ul></div>
       </section>
       <section>
-        ${secHead(t('map.title'), t('map.sub', { n: data.goalCount, m: data.goalsMoved }))}
+        ${secHead(t('map.title'), t('map.sub', { n: active.length, m: active.filter((g) => g.moved).length }))}
         <div class="goals">${goals}
           <button type="button" class="card goal goal--all" data-act="tab" data-tab="goals">${icon('go')}<span>${esc(t('map.all'))}</span></button>
         </div>
@@ -199,6 +200,139 @@ function homeToday() {
         </div>
       </section>
     </div>`;
+}
+
+// ---------- goals: the Life Map ----------
+const AREAS = ['personal', 'family', 'health', 'career', 'finance', 'spirit', 'learning', 'seva'];
+const MAX_GOALS = 10;
+// Sample text is stored as a key; anything the person typed is stored as plain text.
+const gt = (o, f) => o[f] ?? (o[`${f}Key`] ? t(o[`${f}Key`]) : '');
+const activeGoals = () => state.data.goals.filter((g) => !g.archived);
+const openGoal = () => state.data.goals.find((g) => g.id === state.goalId && !g.archived);
+const pct = (g) => (g.milestones.length ? Math.round((g.milestones.filter((m) => m.done).length / g.milestones.length) * 100) : 0);
+const nextMs = (g) => g.milestones.find((m) => !m.done);
+const dayOf = (iso) => new Date(`${iso}T12:00:00+05:30`);
+const bar = (g, cls = '') => `<span class="bar ${cls}" role="img" aria-label="${pct(g)}%"><i style="width:${pct(g)}%"></i></span>`;
+const nextLine = (g) => { const n = nextMs(g); return n ? `${t('map.next')}: ${gt(n, 'text')}` : g.milestones.length ? '' : t('goal.ms.none'); };
+
+function goalCard(g) { // the small card on Home
+  return `
+    <button type="button" class="card goal" data-act="goal-open" data-id="${g.id}">
+      <span class="goal__area ${g.moved ? 'moved' : ''}">${esc(t(`area.${g.area}`))}</span>
+      <span class="goal__title">${esc(gt(g, 'title'))}</span>
+      ${bar(g)}
+      <span class="goal__foot"><span>${esc(nextLine(g))}</span>${g.milestones.length ? `<b>${pct(g)}%</b>` : ''}</span>
+    </button>`;
+}
+
+function goalsList() {
+  const active = activeGoals();
+  const archived = state.data.goals.filter((g) => g.archived);
+  const used = AREAS.filter((a) => active.some((g) => g.area === a));
+  if (state.goalFilter !== 'all' && !used.includes(state.goalFilter)) state.goalFilter = 'all';
+  const shown = state.goalFilter === 'all' ? active : active.filter((g) => g.area === state.goalFilter);
+  const slots = Array.from({ length: MAX_GOALS }, (_, i) => `<span class="${i < active.length ? 'on' : ''}"></span>`).join('');
+  const chip = (id, label) => `<button type="button" data-act="goal-filter" data-area="${id}" aria-pressed="${state.goalFilter === id}">${esc(label)}</button>`;
+  const cards = shown.map((g) => `
+    <li><button type="button" class="card gcard" data-act="goal-open" data-id="${g.id}">
+      <span class="gcard__n">${String(active.indexOf(g) + 1).padStart(2, '0')}</span>
+      <span class="gcard__col">
+        <span class="gcard__top">
+          <span class="goal__area ${g.moved ? 'moved' : ''}">${esc(t(`area.${g.area}`))}</span>
+          <span class="gcard__vis ${g.shared ? 'is-shared' : ''}">${icon(g.shared ? 'eye' : 'lock')}${esc(t(g.shared ? 'goal.sharedShort' : 'goal.private'))}</span>
+        </span>
+        <span class="goal__title">${esc(gt(g, 'title'))}</span>
+        ${g.milestones.length ? bar(g) : ''}
+        <span class="goal__foot"><span>${esc(nextLine(g))}</span>${g.milestones.length ? `<b>${pct(g)}%</b>` : ''}</span>
+      </span>
+    </button></li>`).join('');
+  const add = active.length < MAX_GOALS
+    ? `<button type="button" class="card gadd" data-act="form-open">${icon('plus')}<span><b>${esc(t('goals.add'))}</b><small>${esc(t('goals.addSlot', { n: active.length + 1 }))}</small></span></button>`
+    : `<p class="empty">${esc(t('goals.full'))}</p>`;
+  const arch = archived.length ? `
+    <section>
+      ${secHead(t('goals.archived'))}
+      <ul class="card arch">${archived.map((g) => `<li><span>${esc(gt(g, 'title'))}</span><button type="button" class="link" data-act="goal-restore" data-id="${g.id}">${esc(t('goal.restore'))}</button></li>`).join('')}</ul>
+    </section>` : '';
+  return `
+    <header class="hero">
+      ${top('MAGIC 365', userName())}
+      <h1 class="display soon__title">${esc(t('goals.title'))}</h1>
+      <div class="slots" aria-hidden="true">${slots}</div>
+      <p class="slots__text">${esc(t('goals.set', { n: active.length }))}</p>
+    </header>
+    <div class="body">
+      ${used.length > 1 ? `<div class="chips">${chip('all', t('goals.all'))}${used.map((a) => chip(a, t(`area.${a}`))).join('')}</div>` : ''}
+      <section><ul class="glist">${cards}</ul></section>
+      ${add}
+      ${arch}
+    </div>`;
+}
+
+function goalDetail(g) {
+  const left = dayStamp(istParts(dayOf(g.target))) - dayStamp(istParts(now()));
+  const done = g.milestones.filter((m) => m.done).length;
+  const ms = g.milestones.map((m) => `
+    <li><button type="button" class="row" data-act="ms" data-id="${m.id}" aria-pressed="${m.done}">
+      <span class="tick ${state.just === m.id ? 'just' : ''}">${icon('check')}</span><span class="row__text">${esc(gt(m, 'text'))}</span>
+    </button></li>`).join('');
+  const addBox = (kind, label, ph) => (state.adding === kind
+    ? `<form class="addform" data-form="${kind}"><input id="${kind}-input" maxlength="120" placeholder="${esc(ph)}" aria-label="${esc(label)}" /><button class="btn btn--green btn--sm" type="submit">${esc(t('focus.save'))}</button></form>`
+    : `<button type="button" class="addline" data-act="add-open" data-kind="${kind}">${icon('plus')}${esc(label)}</button>`);
+  const ups = g.updates.map((u) => `<li><time>${esc(fmt(new Date(u.at), { day: 'numeric', month: 'short' }))}</time><p>${esc(gt(u, 'text'))}</p></li>`).join('');
+  const why = gt(g, 'why');
+  return `
+    <header class="hero">
+      <button type="button" class="back" data-act="goal-back">${icon('back')}${esc(t('goals.title'))}</button>
+      <div><span class="sticker">${esc(t(`area.${g.area}`))}</span></div>
+      <h1 class="gd__title">${esc(gt(g, 'title'))}</h1>
+      <div class="gd__prog">
+        <p class="day__num day__num--md"><b>${pct(g)}</b><i>%</i></p>
+        <p class="gd__side"><span>${esc(t('goal.target'))}: ${esc(fmt(dayOf(g.target), { day: 'numeric', month: 'short', year: 'numeric' }))}</span><b>${esc(left > 0 ? t('goal.daysLeft', { n: left }) : t('goal.due'))}</b></p>
+      </div>
+      ${bar(g, 'bar--hero')}
+    </header>
+    <div class="body">
+      ${why ? `<section>${secHead(t('goal.why'))}<p class="card why">${esc(why)}</p></section>` : ''}
+      <section>
+        ${secHead(t('goal.ms'), g.milestones.length ? t('count', { d: done, n: g.milestones.length }) : '')}
+        <div class="card">
+          ${g.milestones.length ? `<ul class="rows">${ms}</ul>` : `<p class="empty">${esc(t('goal.ms.empty'))}</p>`}
+          ${addBox('ms', t('goal.ms.add'), t('goal.ms.ph'))}
+        </div>
+      </section>
+      <section>
+        ${secHead(t('goal.updates'))}
+        <div class="card">
+          ${g.updates.length ? `<ul class="timeline">${ups}</ul>` : `<p class="empty">${esc(t('goal.up.empty'))}</p>`}
+          ${addBox('up', t('goal.up.add'), t('goal.up.ph'))}
+        </div>
+      </section>
+      <section>
+        <div class="card share">
+          <div class="share__col"><h3>${esc(t('goal.share.t'))}</h3><p>${esc(t(g.shared ? 'goal.share.on' : 'goal.share.off'))}</p></div>
+          <button type="button" class="switch" role="switch" aria-checked="${g.shared}" aria-label="${esc(t('goal.share.t'))}" data-act="goal-share"></button>
+        </div>
+      </section>
+      <div class="actions">
+        <button type="button" class="btn btn--quiet" data-act="form-open" data-id="${g.id}">${icon('pencil')}${esc(t('goal.edit'))}</button>
+        <button type="button" class="link" data-act="goal-archive">${esc(t('goal.archive'))}</button>
+      </div>
+    </div>`;
+}
+
+function goalFormHtml() {
+  const f = state.goalForm;
+  return `
+    <form class="gform" data-form="goal" novalidate>
+      <div class="field"><label for="gf-title">${esc(t('form.title'))}</label><input id="gf-title" data-gfield="title" maxlength="90" value="${esc(f.title)}" placeholder="${esc(t('form.title.ph'))}" /></div>
+      <div class="field"><span class="field__label" id="gf-area">${esc(t('form.area'))}</span>
+        <div class="areas" role="group" aria-labelledby="gf-area">${AREAS.map((a) => `<button type="button" data-act="form-area" data-area="${a}" aria-pressed="${f.area === a}">${esc(t(`area.${a}`))}</button>`).join('')}</div></div>
+      <div class="field"><label for="gf-why">${esc(t('form.why'))}</label><textarea id="gf-why" data-gfield="why" maxlength="240" placeholder="${esc(t('form.why.ph'))}">${esc(f.why)}</textarea></div>
+      <div class="field"><label for="gf-date">${esc(t('form.date'))}</label><input id="gf-date" data-gfield="date" type="date" min="2027-01-01" max="2027-12-31" value="${esc(f.date)}" /></div>
+      ${f.err ? `<p class="err" role="alert">${esc(t(f.err))}</p>` : ''}
+      <button class="btn" type="submit">${esc(t('form.save'))}</button>
+    </form>`;
 }
 
 // ---------- home: before the session ----------
@@ -374,6 +508,7 @@ function sheetHtml() {
         <div><dt>${esc(t('prof.access'))}</dt><dd>${esc(t('prof.accessVal'))}</dd></div>
       </dl>`;
   }
+  if (state.sheet === 'goal-form' && state.goalForm) return `${head(t(state.goalForm.id ? 'goal.edit' : 'form.new'))}${goalFormHtml()}`;
   if (state.sheet === 'pass') {
     const starts = new Date(event.startsAt);
     return `${head(t('pass.title'))}
@@ -395,12 +530,14 @@ function render() {
   t = makeT(state.lang);
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
-  const key = `${state.view}/${state.tab}`;
+  const key = `${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   scr.innerHTML = state.view === 'gate' ? gate()
     : state.view === 'before' ? homeBefore()
-      : state.tab === 'home' ? homeToday() : soon(state.tab);
+      : state.tab === 'home' ? homeToday()
+        : state.tab === 'goals' ? (openGoal() ? goalDetail(openGoal()) : goalsList())
+          : soon(state.tab);
   scr.scrollTop = keep;
   lastKey = key;
   state.just = null;
@@ -426,6 +563,7 @@ function render() {
   renderDemo();
   if (state.focusEditing) { const i = $('#focus-input'); if (i && document.activeElement !== i) { i.focus(); i.select(); } }
   if (state.winEditing) { const i = $('#win-input'); if (i && document.activeElement !== i) i.focus({ preventScroll: true }); }
+  if (state.adding) { const i = $(`#${state.adding}-input`); if (i && document.activeElement !== i) i.focus({ preventScroll: true }); }
 }
 
 function toast(msg) {
@@ -452,9 +590,9 @@ function renderDemo() {
 // ---------- actions ----------
 function act(el) {
   const a = el.dataset.act;
-  if (a === 'tab') { state.tab = el.dataset.tab; state.sheet = null; state.focusEditing = false; state.winEditing = false; }
+  if (a === 'tab') { state.tab = el.dataset.tab; state.sheet = null; state.focusEditing = false; state.winEditing = false; state.goalId = null; state.adding = null; }
   else if (a === 'sheet') state.sheet = el.dataset.sheet;
-  else if (a === 'close') state.sheet = null;
+  else if (a === 'close') { state.sheet = null; state.goalForm = null; }
   else if (a === 'lang') state.lang = el.dataset.lang;
   else if (a === 'cycle-lang') state.lang = LANGS[(LANGS.findIndex((l) => l.code === state.lang) + 1) % LANGS.length].code;
   else if (a === 'pri' || a === 'habit') {
@@ -464,6 +602,27 @@ function act(el) {
     if (item.done) state.just = item.id;
   } else if (a === 'focus-edit') state.focusEditing = true;
   else if (a === 'win-add') state.winEditing = true;
+  else if (a === 'goal-open') { state.tab = 'goals'; state.goalId = el.dataset.id; state.adding = null; }
+  else if (a === 'goal-back') { state.goalId = null; state.adding = null; }
+  else if (a === 'goal-filter') state.goalFilter = el.dataset.area;
+  else if (a === 'add-open') state.adding = el.dataset.kind;
+  else if (a === 'ms') {
+    const g = openGoal();
+    const m = g.milestones.find((x) => x.id === el.dataset.id);
+    m.done = !m.done;
+    if (m.done) { state.just = m.id; g.moved = true; }
+  } else if (a === 'goal-share') { const g = openGoal(); g.shared = !g.shared; }
+  else if (a === 'goal-archive') { openGoal().archived = true; state.goalId = null; toast(t('goal.archivedToast')); }
+  else if (a === 'goal-restore') {
+    if (activeGoals().length >= MAX_GOALS) toast(t('goals.full'));
+    else state.data.goals.find((g) => g.id === el.dataset.id).archived = false;
+  } else if (a === 'form-open') {
+    const g = el.dataset.id ? state.data.goals.find((x) => x.id === el.dataset.id) : null;
+    state.goalForm = g
+      ? { id: g.id, title: gt(g, 'title'), area: g.area, why: gt(g, 'why'), date: g.target, err: '' }
+      : { title: '', area: 'personal', why: '', date: '2027-12-31', err: '' };
+    state.sheet = 'goal-form';
+  } else if (a === 'form-area') state.goalForm.area = el.dataset.area;
   else if (a === 'photo') { $('#photo-input').click(); return; }
   else if (a === 'setup') { state.setup[el.dataset.id] = true; toast(t('toast.preview')); }
   else if (a === 'gate') { state.gate.step = el.dataset.step; state.gate.err = ''; if (el.dataset.step === 'login') Object.assign(state.gate, { phone: '', name: '', city: '', why: '' }); }
@@ -473,18 +632,19 @@ function act(el) {
 document.addEventListener('click', (e) => {
   const demo = e.target.closest('[data-demo]');
   if (demo) {
-    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false });
+    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null });
     render();
     return;
   }
   const el = e.target.closest('[data-act]');
   if (el) { act(el); return; }
-  if (e.target.id === 'sheet') { state.sheet = null; render(); }
+  if (e.target.id === 'sheet') { state.sheet = null; state.goalForm = null; render(); }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && (state.sheet || state.focusEditing || state.winEditing)) { state.sheet = null; state.focusEditing = false; state.winEditing = false; render(); }
+  if (e.key === 'Escape' && (state.sheet || state.focusEditing || state.winEditing || state.adding)) { state.sheet = null; state.goalForm = null; state.focusEditing = false; state.winEditing = false; state.adding = null; render(); }
 });
 document.addEventListener('input', (e) => {
+  if (e.target.dataset.gfield && state.goalForm) { state.goalForm[e.target.dataset.gfield] = e.target.value; return; }
   const f = e.target.dataset.field;
   if (!f) return;
   if (f === 'phone') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
@@ -508,6 +668,29 @@ document.addEventListener('submit', (e) => {
     const text = $('#win-input').value.trim();
     if (text) { state.wins.unshift(text); toast(t('toast.preview')); }
     state.winEditing = false;
+  } else if (form === 'ms' || form === 'up') {
+    const g = openGoal();
+    const text = $(`#${form}-input`).value.trim();
+    if (!text) state.adding = null; // an empty box closes
+    else if (form === 'ms') g.milestones.push({ id: `m${Date.now()}`, text, done: false }); // stays open for the next step
+    else { g.updates.unshift({ id: `u${Date.now()}`, text, at: now().toISOString() }); g.moved = true; state.adding = null; }
+    if (text) toast(t('toast.preview'));
+  } else if (form === 'goal') {
+    const f = state.goalForm;
+    const title = f.title.trim();
+    if (title.length < 2) f.err = 'form.err';
+    else {
+      const date = /^2027-\d\d-\d\d$/.test(f.date) ? f.date : '2027-12-31';
+      let g = f.id && state.data.goals.find((x) => x.id === f.id);
+      if (g) Object.assign(g, { title, area: f.area, why: f.why.trim(), target: date });
+      else {
+        g = { id: `g${Date.now()}`, title, area: f.area, why: f.why.trim(), target: date, shared: false, archived: false, moved: false, milestones: [], updates: [] };
+        state.data.goals.push(g);
+        state.adding = 'ms'; // a new goal opens ready for its first milestone
+      }
+      state.goalId = g.id; state.tab = 'goals'; state.sheet = null; state.goalForm = null;
+      toast(t('toast.preview'));
+    }
   }
   render();
 });
@@ -533,7 +716,7 @@ $('#photo-input').addEventListener('change', async (e) => {
 });
 
 // Keep the preview's place if the page is republished while someone has it open.
-const snap = () => ({ lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, wins: state.wins });
+const snap = () => ({ lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, wins: state.wins, goalId: state.goalId, data: state.data });
 const boot = (saved) => {
   if (saved && typeof saved === 'object') for (const k of Object.keys(snap())) if (saved[k] !== undefined) state[k] = saved[k];
   render();
