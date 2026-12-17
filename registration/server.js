@@ -72,6 +72,8 @@ async function migrate() {
       reviewed_at   TIMESTAMPTZ
     );
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS city TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checkin_code TEXT UNIQUE;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verified_phone BOOLEAN NOT NULL DEFAULT false;
     CREATE TABLE IF NOT EXISTS otp_codes (
       phone         TEXT PRIMARY KEY,
@@ -358,6 +360,30 @@ app.post('/api/registration/:token/screenshot', upload.single('screenshot'), wra
   res.json(publicView(rows[0]));
 }));
 
+// Check-in ticket: a QR for approved seats, scanned at the door from the admin console.
+const TICKET_PREFIX = 'RS27-';
+function newCheckinCode() {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(crypto.randomBytes(8), (b) => abc[b % abc.length]).join('');
+}
+app.get('/api/registration/:token/ticket', wrap(async (req, res) => {
+  const r = await byToken(req.params.token);
+  if (!r) return res.status(404).json({ error: 'Registration not found.' });
+  if (r.status !== 'verified') return res.status(409).json({ error: 'Your seat is not confirmed yet.' });
+  let { rows: [t] } = await pool.query('SELECT checkin_code, checked_in_at FROM registrations WHERE id = $1', [r.id]);
+  if (!t.checkin_code) {
+    ({ rows: [t] } = await pool.query(
+      `UPDATE registrations SET checkin_code = $2 WHERE id = $1 AND checkin_code IS NULL
+       RETURNING checkin_code, checked_in_at`, [r.id, newCheckinCode()]));
+  }
+  const code = `${TICKET_PREFIX}${t.checkin_code}`;
+  const qr = await QRCode.toString(code, {
+    type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#06331a', light: '#ffffff' },
+  });
+  res.set('Cache-Control', 'no-store');
+  res.json({ code, qr, name: r.name, checkedInAt: t.checked_in_at });
+}));
+
 // MAGIC 365 app: store push subscriptions and app milestones.
 app.post('/api/push/subscribe', wrap(async (req, res) => {
   const sub = req.body?.subscription;
@@ -413,12 +439,34 @@ app.use('/api/admin', requireAdmin, (req, res, next) => { res.set('Cache-Control
 
 app.get('/api/admin/registrations', wrap(async (_req, res) => {
   const { rows } = await pool.query(`
-    SELECT r.id, r.phone, r.name, r.age, r.notes, r.city, r.verified_phone, r.amount, r.status, r.created_at, r.paid_at, r.reviewed_at,
+    SELECT r.id, r.phone, r.name, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at,
            (r.screenshot IS NOT NULL) AS has_screenshot,
            EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.registration_id = r.id) AS notifications,
            EXISTS (SELECT 1 FROM app_events e WHERE e.registration_id = r.id AND e.kind IN ('installed','opened_standalone')) AS installed
       FROM registrations r ORDER BY r.created_at DESC`);
   res.json({ seats: config.seats, taken: await seatsTaken(), ...pricing(), registrations: rows });
+}));
+
+app.post('/api/admin/checkin', wrap(async (req, res) => {
+  const raw = String(req.body?.code || '').trim().toUpperCase().replace(/\s/g, '');
+  const code = raw.startsWith(TICKET_PREFIX) ? raw.slice(TICKET_PREFIX.length) : raw;
+  if (!/^[A-Z0-9]{8}$/.test(code)) return res.status(400).json({ result: 'invalid', error: 'Not a Resolution Session 2027 ticket.' });
+  const { rows: [r] } = await pool.query(
+    'SELECT id, name, city, phone, status, checked_in_at FROM registrations WHERE checkin_code = $1', [code]);
+  if (!r) return res.status(404).json({ result: 'invalid', error: 'Ticket not found.' });
+  if (r.status !== 'verified') return res.status(409).json({ result: 'not_approved', ...r, error: 'Payment not approved.' });
+  if (r.checked_in_at) return res.json({ result: 'already', ...r });
+  const { rows: [u] } = await pool.query(
+    'UPDATE registrations SET checked_in_at = now() WHERE id = $1 RETURNING checked_in_at', [r.id]);
+  res.json({ result: 'checked_in', ...r, checked_in_at: u.checked_in_at });
+}));
+
+app.post('/api/admin/registrations/:id/checkin', wrap(async (req, res) => {
+  const undo = req.body?.undo === true;
+  await pool.query(
+    `UPDATE registrations SET checked_in_at = ${undo ? 'NULL' : 'COALESCE(checked_in_at, now())'} WHERE id = $1 AND status = 'verified'`,
+    [Number(req.params.id) || 0]);
+  res.json({ ok: true });
 }));
 
 app.get('/api/admin/registrations/:id/screenshot', wrap(async (req, res) => {
@@ -493,13 +541,13 @@ app.delete('/api/admin/notifications/:id', wrap(async (req, res) => {
 
 app.get('/api/admin/registrations.csv', wrap(async (_req, res) => {
   const { rows } = await pool.query(
-    'SELECT id, name, phone, city, age, notes, amount, status, created_at, paid_at FROM registrations ORDER BY id');
+    'SELECT id, name, phone, city, age, notes, amount, status, created_at, paid_at, checked_in_at FROM registrations ORDER BY id');
   const esc = (v) => {
     const s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
     const safe = /^[=+\-@]/.test(s) && !/^\+\d+$/.test(s) ? `'${s}` : s; // keep spreadsheets from running formulas
     return `"${safe.replace(/"/g, '""')}"`;
   };
-  const head = ['id', 'name', 'phone', 'city', 'age', 'notes', 'amount', 'status', 'created_at', 'paid_at'];
+  const head = ['id', 'name', 'phone', 'city', 'age', 'notes', 'amount', 'status', 'created_at', 'paid_at', 'checked_in_at'];
   const csv = [head.join(','), ...rows.map((r) => head.map((k) => esc(r[k])).join(','))].join('\n');
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', 'attachment; filename="registrations-2027.csv"');

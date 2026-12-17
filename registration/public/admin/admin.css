@@ -1,7 +1,7 @@
 .top .csv { margin-left: auto; color: var(--gold); font-weight: 700; font-size: 14px; }
 .console { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
 
-.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+.stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 18px; }
 .stats div { background: #fff; border: 1px solid #e3e6da; border-radius: 12px; padding: 12px 14px; }
 .stats b { display: block; font-family: var(--font-display); font-size: 30px; line-height: 1; color: var(--emerald); }
 .stats span { font-size: 12px; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }
@@ -91,3 +91,5 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); }
 .sent p { margin: 4px 0; font-size: 14px; color: var(--ink-soft); white-space: pre-line; }
 .sent small { color: var(--ink-soft); }
 .sent button { font: inherit; font-size: 13px; font-weight: 700; color: var(--danger); background: none; border: 0; cursor: pointer; padding: 4px 0; margin-left: 8px; }
+.csv--2 { margin-left: 18px !important; }
+.reg__in { font-size: 13px; font-weight: 800; color: var(--green); }

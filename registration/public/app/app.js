@@ -13,6 +13,7 @@ const state = { installed: standalone || localStorage.getItem('m365.installed') 
 let deferredPrompt = null;
 let cfg = { pushKey: null };
 let lastStatus = null;
+let lastSeenStatus = null;
 
 // Home-screen copies keep the person's registration link (iOS gives them separate storage).
 if (token) $('#manifest').href = `/app/manifest.webmanifest?t=${encodeURIComponent(token)}`;
@@ -37,7 +38,7 @@ function finishSetup() {
 
 // ---- Seat status (live from the admin console) ----
 const SEAT = {
-  verified: { cls: 'is-confirmed', title: 'Seat confirmed ✓', text: 'Your payment is checked. See you on 3 Jan 2027, 5:00 PM.' },
+  verified: { cls: 'is-confirmed', title: 'Seat confirmed ✓', text: 'Your payment is checked. Your entry pass is below.' },
   submitted: { cls: 'is-checking', title: 'Payment being checked', text: "We've got your screenshot. You'll see your seat confirmed here soon." },
   rejected: { cls: 'is-action', title: "We couldn't match your payment", text: 'Please upload the payment screenshot again, or message us on WhatsApp.', action: 'Upload again' },
   details: { cls: 'is-action', title: 'Registration not finished', text: 'Pay and upload your screenshot to book your seat.', action: 'Finish registration' },
@@ -55,12 +56,36 @@ async function refreshSeat() {
   el.hidden = false;
   el.className = `panel seat ${s.cls}`;
   if (lastStatus && lastStatus !== 'verified' && r.status === 'verified') el.classList.add('just-confirmed');
+  lastSeenStatus = lastStatus;
   lastStatus = r.status;
   $('#seat-title').textContent = s.title;
   $('#seat-text').textContent = s.text;
+  // A confirmed seat is shown as the entry pass itself.
+  if (r.status === 'verified') { el.hidden = true; showTicket(); } else $('#ticket').hidden = true;
   const a = $('#seat-action');
   a.hidden = !s.action;
   if (s.action) { a.textContent = s.action; a.href = `/?t=${encodeURIComponent(token)}`; }
+}
+
+// ---- Entry pass (QR scanned at the door) ----
+let ticketLoaded = false;
+async function showTicket() {
+  const t = await fetch(`/api/registration/${encodeURIComponent(token)}/ticket`, { cache: 'no-store' })
+    .then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  if (!t) return;
+  if (!ticketLoaded) {
+    $('#ticket-qr').innerHTML = t.qr; // SVG made by our own server
+    $('#ticket-code').textContent = t.code;
+    $('#ticket-name').textContent = t.name || '';
+    ticketLoaded = true;
+  }
+  const wasHidden = $('#ticket').hidden;
+  $('#ticket').hidden = false;
+  if (wasHidden && lastSeenStatus && lastSeenStatus !== 'verified') $('#ticket').classList.add('just-confirmed');
+  $('#ticket').classList.toggle('is-in', Boolean(t.checkedInAt));
+  $('#ticket-hint').textContent = t.checkedInAt
+    ? `Checked in ✓ ${new Date(t.checkedInAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}. Welcome!`
+    : 'Show this QR at the entrance to check in.';
 }
 
 // ---- Updates ----
@@ -69,6 +94,9 @@ async function refreshUpdates() {
     .then((x) => x.json()).catch(() => null);
   if (!d) return;
   const seen = Number(localStorage.getItem('m365.seen') || 0);
+  latestId = d.updates[0]?.id || 0;
+  const unread = d.updates.filter((u) => u.id > seen).length;
+  setBadge(currentTab === 'updates' ? 0 : unread);
   $('#updates-empty').hidden = d.updates.length > 0;
   $('#updates-list').innerHTML = d.updates.map((u) => `
     <li class="${u.id > seen ? 'is-new' : ''}">
@@ -77,8 +105,42 @@ async function refreshUpdates() {
       ${u.url && !u.url.startsWith('/app/') ? `<a href="${esc(u.url)}" ${u.url.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>Open link</a>` : ''}
       <time>${new Date(u.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</time>
     </li>`).join('');
-  if (d.updates[0]) localStorage.setItem('m365.seen', String(d.updates[0].id));
+  if (currentTab === 'updates') markSeen();
 }
+
+// ---- Tabs ----
+let currentTab = 'home';
+let latestId = 0;
+function setBadge(n) {
+  const b = $('#badge');
+  b.hidden = n === 0;
+  b.textContent = n > 99 ? '99+' : String(n);
+  $('#tb-updates').setAttribute('aria-label', n ? `Updates, ${n} new` : 'Updates');
+  if ('setAppBadge' in navigator) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+function markSeen() {
+  if (latestId) localStorage.setItem('m365.seen', String(latestId));
+  setBadge(0);
+}
+function showTab(name) {
+  currentTab = name;
+  $('#tab-home').hidden = name !== 'home';
+  $('#tab-updates').hidden = name !== 'updates';
+  document.querySelectorAll('.tabbar button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  window.scrollTo(0, 0);
+  if (name === 'updates') {
+    markSeen();
+    // Keep the "new" outline for this visit, clear it next time.
+    if (location.hash !== '#updates') history.replaceState(null, '', '#updates');
+  } else if (location.hash) {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+}
+document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.tab === 'home' && currentTab === 'updates') refreshUpdates();
+  showTab(b.dataset.tab);
+}));
+window.addEventListener('hashchange', () => showTab(location.hash === '#updates' ? 'updates' : 'home'));
 
 // ---- Step 1: install ----
 function setupInstall() {
@@ -184,6 +246,7 @@ $('#skip').addEventListener('click', finishSetup);
   }
   cfg = await fetch('/api/config').then((r) => r.json()).catch(() => cfg);
   $('#join').hidden = Boolean(token);
+  if (location.hash === '#updates') showTab('updates');
   if (standalone) event('opened_standalone');
   await Promise.all([refreshSeat(), refreshUpdates()]);
   if (localStorage.getItem('m365.allset') === '1' && (standalone || state.installed)) {

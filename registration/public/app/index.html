@@ -26,6 +26,7 @@
       <div><b>MAGIC 365</b><small>Your companion for 2027</small></div>
     </div>
 
+    <div id="tab-home" role="tabpanel" aria-labelledby="tb-home">
     <h1 id="hello">Welcome</h1>
 
     <!-- Not registered: invite to the session -->
@@ -45,6 +46,17 @@
         <p id="seat-text"></p>
         <a class="btn btn--sm" id="seat-action" hidden></a>
       </div>
+    </section>
+    <section class="panel ticket" id="ticket" hidden aria-labelledby="ticket-h">
+      <div class="ticket__top">
+        <p class="eyebrow">Seat confirmed ✓ · Your entry pass</p>
+        <h2 id="ticket-h">Resolution Session 2027</h2>
+        <p class="ticket__meta"><b id="ticket-name"></b><br />3 Jan 2027 · 5:00 PM · Art of Living Main Centre, Vadodara</p>
+      </div>
+      <div class="ticket__tear" aria-hidden="true"></div>
+      <div class="ticket__qr" id="ticket-qr" role="img" aria-label="Check-in QR code"></div>
+      <p class="ticket__code" id="ticket-code"></p>
+      <p class="ticket__hint" id="ticket-hint">Show this QR at the entrance to check in.</p>
     </section>
 
     <!-- Setup -->
@@ -78,14 +90,29 @@
       <div class="when"><b>You're all set.</b> See you on <b>3 Jan 2027, 5:00 PM</b> at Art of Living Main Centre, Sunpharma Rd., Vadodara</div>
     </section>
 
-    <section class="updates" id="updates" aria-labelledby="updates-h">
-      <h2 id="updates-h">Updates</h2>
+    </div>
+
+    <section class="updates" id="tab-updates" role="tabpanel" aria-labelledby="tb-updates" hidden>
+      <h1>Updates</h1>
       <ul id="updates-list"></ul>
       <p class="updates__empty" id="updates-empty">Nothing yet. Messages from Jitu bhaiya's team will show up here.</p>
     </section>
 
     <p class="note">Conceptualised by Jitendra Khimlani himself</p>
   </main>
+  <nav class="tabbar" role="tablist" aria-label="MAGIC 365">
+    <button role="tab" id="tb-home" data-tab="home" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      Home
+    </button>
+    <button role="tab" id="tb-updates" data-tab="updates" aria-selected="false">
+      <span class="tabbar__icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>
+        <span class="badge" id="badge" hidden></span>
+      </span>
+      Updates
+    </button>
+  </nav>
   <script src="/app/app.js" type="module"></script>
 </body>
 </html>

@@ -56,6 +56,7 @@ function card(r) {
         <a href="tel:${esc(r.phone)}">Call</a>
       </div>
     </div>
+    ${r.checked_in_at ? `<div class="reg__in">✓ Checked in at the session, ${when(r.checked_in_at)}</div>` : ''}
     <div class="reg__time">Started ${when(r.created_at)}${r.paid_at ? ` · Paid ${when(r.paid_at)}` : ''}${r.reviewed_at && !pending ? ` · Reviewed ${when(r.reviewed_at)}` : ''}${app ? ` · ${app}` : ''}</div>
   </article>`;
 }
@@ -77,6 +78,7 @@ async function load() {
   $('#s-approved').textContent = all.filter(TABS.approved.match).length;
   $('#s-pending').textContent = all.filter(TABS.pending.match).length;
   $('#s-incomplete').textContent = all.filter(TABS.incomplete.match).length;
+  $('#s-in').textContent = all.filter((r) => r.checked_in_at).length;
   $('#s-seats').textContent = Math.max(0, d.seats - d.taken);
   $('#s-price').textContent = rupees(d.amount);
   $('#s-price-label').textContent = d.early ? 'Early Bird now' : 'Price now';
