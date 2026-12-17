@@ -18,6 +18,8 @@ const state = {
   photo: null,
   focus: null, // null shows the sample line; a string is what the person typed
   focusEditing: false,
+  wins: [], // wins the person typed, newest first
+  winEditing: false,
   sheet: null, // quick | profile | pass
   just: null, // id of the row ticked a moment ago, for the tick animation
   data: sample(),
@@ -36,6 +38,7 @@ const PATHS = {
   lock: 'M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3',
   go: 'M5 12h14 M13 6l6 6-6 6',
   pencil: 'M4 20l1-4L16 5l3 3L8 19z',
+  check: 'M5 12.5l4.5 4.5L19 7',
   x: 'M6 6l12 12 M18 6 6 18',
   note: 'M5 3h10l4 4v14H5z M9 12h6 M9 16h6',
 };
@@ -122,7 +125,7 @@ function homeToday() {
 
   const priorities = data.priorities.map((x) => `
     <li><button type="button" class="row" data-act="pri" data-id="${x.id}" aria-pressed="${x.done}">
-      <span class="tick ${state.just === x.id ? 'just' : ''}">${spark()}</span><span class="row__text">${esc(x.text ?? t(x.key))}</span>
+      <span class="tick ${state.just === x.id ? 'just' : ''}">${icon('check')}</span><span class="row__text">${esc(x.text ?? t(x.key))}</span>
     </button></li>`).join('');
 
   const habits = data.habits.map((x) => {
@@ -132,7 +135,7 @@ function homeToday() {
     const days = x.week.slice(0, p.wd).filter(Boolean).length + (x.done ? 1 : 0);
     return `
       <li><button type="button" class="row row--habit" data-act="habit" data-id="${x.id}" aria-pressed="${x.done}">
-        <span class="tick ${state.just === x.id ? 'just' : ''}">${spark()}</span>
+        <span class="tick ${state.just === x.id ? 'just' : ''}">${icon('check')}</span>
         <span class="row__text">${esc(t(x.key))}<span class="row__sub">${esc(t('hab.week', { d: days }))}</span></span>
         <span class="week" aria-hidden="true">${marks}</span>
       </button></li>`;
@@ -146,9 +149,12 @@ function homeToday() {
       <p class="goal__foot"><span>${esc(t('map.next'))}: ${esc(t(g.nextKey))}</span><b>${g.progress}%</b></p>
     </article>`).join('');
 
-  const win = evening
-    ? `<section>${secHead(t('win.pm.title'))}<div class="card win">${spark()}<div class="win__col"><p>${esc(t('win.pm.text'))}</p><button type="button" class="btn btn--green btn--sm" data-act="tab" data-tab="day">${esc(t('win.pm.btn'))}</button></div></div></section>`
-    : `<section>${secHead(t('win.title'))}<div class="card win">${spark()}<p>${esc(t(data.winKey))}</p></div></section>`;
+  // Wins are added right on the card. Evening asks for today's; morning shows the latest.
+  const wins = state.wins.length ? state.wins.slice(0, 3) : evening ? [] : [t(data.winKey)];
+  const winForm = state.winEditing
+    ? `<form class="win__form" data-form="win"><input id="win-input" maxlength="140" placeholder="${esc(t('win.ph'))}" aria-label="${esc(t('win.add'))}" /><button class="btn btn--green btn--sm" type="submit">${esc(t('focus.save'))}</button></form>`
+    : `<button type="button" class="btn btn--green btn--sm" data-act="win-add">${icon('plus')}${esc(t(evening && !state.wins.length ? 'win.pm.btn' : 'win.add'))}</button>`;
+  const win = `<section>${secHead(t(evening ? 'win.pm.title' : 'win.title'))}<div class="card win">${spark()}<div class="win__col">${wins.length ? wins.map((w) => `<p>${esc(w)}</p>`).join('') : `<p>${esc(t('win.pm.text'))}</p>`}${winForm}</div></div></section>`;
 
   return `
     <header class="hero">
@@ -207,7 +213,7 @@ function homeBefore() {
   const doneCount = steps.filter((s) => s.done).length;
   const stepHtml = steps.map((s, i) => `
     <div class="step ${s.done ? 'is-done' : ''}">
-      <span class="step__n">${s.done ? spark() : i + 1}</span>
+      <span class="step__n">${s.done ? icon('check') : i + 1}</span>
       <div class="step__col">
         <h3>${esc(t(`ready.${s.id}.t`))}</h3>
         ${s.done ? '' : `<p>${esc(t(`ready.${s.id}.p`))}</p><button type="button" class="btn btn--sm" data-act="${s.id === 'photo' ? 'photo' : 'setup'}" data-id="${s.id}">${esc(t(`ready.${s.id}.b`))}</button>`}
@@ -419,6 +425,7 @@ function render() {
 
   renderDemo();
   if (state.focusEditing) { const i = $('#focus-input'); if (i && document.activeElement !== i) { i.focus(); i.select(); } }
+  if (state.winEditing) { const i = $('#win-input'); if (i && document.activeElement !== i) i.focus({ preventScroll: true }); }
 }
 
 function toast(msg) {
@@ -445,7 +452,7 @@ function renderDemo() {
 // ---------- actions ----------
 function act(el) {
   const a = el.dataset.act;
-  if (a === 'tab') { state.tab = el.dataset.tab; state.sheet = null; state.focusEditing = false; }
+  if (a === 'tab') { state.tab = el.dataset.tab; state.sheet = null; state.focusEditing = false; state.winEditing = false; }
   else if (a === 'sheet') state.sheet = el.dataset.sheet;
   else if (a === 'close') state.sheet = null;
   else if (a === 'lang') state.lang = el.dataset.lang;
@@ -456,6 +463,7 @@ function act(el) {
     item.done = !item.done;
     if (item.done) state.just = item.id;
   } else if (a === 'focus-edit') state.focusEditing = true;
+  else if (a === 'win-add') state.winEditing = true;
   else if (a === 'photo') { $('#photo-input').click(); return; }
   else if (a === 'setup') { state.setup[el.dataset.id] = true; toast(t('toast.preview')); }
   else if (a === 'gate') { state.gate.step = el.dataset.step; state.gate.err = ''; if (el.dataset.step === 'login') Object.assign(state.gate, { phone: '', name: '', city: '', why: '' }); }
@@ -465,7 +473,7 @@ function act(el) {
 document.addEventListener('click', (e) => {
   const demo = e.target.closest('[data-demo]');
   if (demo) {
-    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false });
+    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false });
     render();
     return;
   }
@@ -474,7 +482,7 @@ document.addEventListener('click', (e) => {
   if (e.target.id === 'sheet') { state.sheet = null; render(); }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && (state.sheet || state.focusEditing)) { state.sheet = null; state.focusEditing = false; render(); }
+  if (e.key === 'Escape' && (state.sheet || state.focusEditing || state.winEditing)) { state.sheet = null; state.focusEditing = false; state.winEditing = false; render(); }
 });
 document.addEventListener('input', (e) => {
   const f = e.target.dataset.field;
@@ -496,6 +504,10 @@ document.addEventListener('submit', (e) => {
     state.focus = $('#focus-input').value.trim();
     state.focusEditing = false;
     toast(t('toast.preview'));
+  } else if (form === 'win') {
+    const text = $('#win-input').value.trim();
+    if (text) { state.wins.unshift(text); toast(t('toast.preview')); }
+    state.winEditing = false;
   }
   render();
 });
@@ -521,7 +533,7 @@ $('#photo-input').addEventListener('change', async (e) => {
 });
 
 // Keep the preview's place if the page is republished while someone has it open.
-const snap = () => ({ lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus });
+const snap = () => ({ lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, wins: state.wins });
 const boot = (saved) => {
   if (saved && typeof saved === 'object') for (const k of Object.keys(snap())) if (saved[k] !== undefined) state[k] = saved[k];
   render();
