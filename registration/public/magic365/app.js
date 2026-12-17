@@ -14,6 +14,7 @@ let deferredPrompt = null;
 let cfg = { pushKey: null };
 let lastStatus = null;
 let lastSeenStatus = null;
+let allSet = false;
 
 // Home-screen copies keep the person's registration link (iOS gives them separate storage).
 if (token) {
@@ -38,7 +39,8 @@ function render() {
 
 function finishSetup() {
   $('#setup').hidden = true;
-  $('#done').hidden = !token;
+  allSet = true;
+  $('#done').hidden = !(token && lastStatus === 'verified');
   localStorage.setItem('m365.allset', '1');
   event('all_set');
 }
@@ -65,6 +67,7 @@ async function refreshSeat() {
   if (lastStatus && lastStatus !== 'verified' && r.status === 'verified') el.classList.add('just-confirmed');
   lastSeenStatus = lastStatus;
   lastStatus = r.status;
+  if (allSet) $('#done').hidden = r.status !== 'verified';
   $('#seat-title').textContent = s.title;
   $('#seat-text').textContent = s.text;
   // A confirmed seat is shown as the entry pass itself.
@@ -323,7 +326,7 @@ $('#login-form').addEventListener('submit', async (e) => {
 (async () => {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/magic365/sw.js', { scope: '/magic365/' }).catch(() => {});
-    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'update') refreshUpdates(); });
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'update') { refreshUpdates(); refreshSeat(); } });
   }
   cfg = await fetch('/api/config').then((r) => r.json()).catch(() => cfg);
   $('#join').hidden = Boolean(token);
@@ -340,6 +343,11 @@ $('#login-form').addEventListener('submit', async (e) => {
     render();
   }
   // Keep the seat and updates fresh while the app is open.
-  setInterval(() => { if (!document.hidden) { refreshSeat(); refreshUpdates(); } }, 30_000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshSeat(); refreshUpdates(); } });
+  // Check often while a payment is waiting, so the pass shows up within seconds of approval.
+  const tick = () => { if (!document.hidden) { refreshSeat(); refreshUpdates(); } };
+  setInterval(() => { if (lastStatus && lastStatus !== 'verified') tick(); }, 5_000);
+  setInterval(() => { if (!lastStatus || lastStatus === 'verified') tick(); }, 30_000);
+  document.addEventListener('visibilitychange', tick);
+  window.addEventListener('focus', tick);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) tick(); });
 })();
