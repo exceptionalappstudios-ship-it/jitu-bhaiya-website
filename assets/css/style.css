@@ -904,6 +904,8 @@ cite {
   z-index: -1;
   background: radial-gradient(ellipse at center, rgba(11,10,8,0.35), rgba(11,10,8,0.85));
 }
+.cta-band--photo::after { background: linear-gradient(180deg, rgba(11,10,8,0.72), rgba(11,10,8,0.6) 50%, rgba(11,10,8,0.85)); }
+.cta-band--photo .lead { color: rgba(251,248,242,0.88); }
 .cta-band h2 { max-width: 860px; margin-left: auto; margin-right: auto; }
 .cta-band .lead { margin: 0 auto 44px; }
 
