@@ -60,7 +60,9 @@ export default function Pricing() {
               <div className="pass__wide">
                 <dt>Venue</dt>
                 <dd>
-                  {EVENT.venue}, {EVENT.venueAddress}
+                  <a className="pass__map" href={EVENT.mapUrl} target="_blank" rel="noopener noreferrer">
+                    {EVENT.venue}, {EVENT.venueAddress}
+                  </a>
                 </dd>
               </div>
               <div>

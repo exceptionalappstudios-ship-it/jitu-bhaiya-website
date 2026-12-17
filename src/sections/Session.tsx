@@ -16,7 +16,7 @@ const POINTS = [
   { Icon: Users, text: `Open for all, ${EVENT.minAge} years and above.` },
   { Icon: CalendarDays, text: `${EVENT.dateLabel}, ${EVENT.timeLabel}.` },
   { Icon: Mic, text: `Led in person by ${EVENT.facilitator} (${EVENT.facilitatorNick}).` },
-  { Icon: MapPin, text: `${EVENT.venue}, ${EVENT.venueAddress}.` },
+  { Icon: MapPin, text: `${EVENT.venue}, ${EVENT.venueAddress}.`, href: EVENT.mapUrl },
 ]
 
 export default function Session() {
@@ -31,12 +31,18 @@ export default function Session() {
               mind.
             </SectionHead>
             <ul className="points">
-              {POINTS.map(({ Icon, text }, i) => (
+              {POINTS.map(({ Icon, text, href }: { Icon: typeof POINTS[number]['Icon']; text: string; href?: string }, i) => (
                 <Rise as="li" key={text} delay={i * 0.05}>
                   <span className="points__icon">
                     <Icon size={18} strokeWidth={2.5} aria-hidden="true" />
                   </span>
-                  <span>{text}</span>
+                  {href ? (
+                    <a className="points__link" href={href} target="_blank" rel="noopener noreferrer">
+                      {text}
+                    </a>
+                  ) : (
+                    <span>{text}</span>
+                  )}
                 </Rise>
               ))}
             </ul>

@@ -793,3 +793,7 @@ picture { display: block; }
   .nav { background: rgba(251, 248, 238, .97); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .sticky-cta { background: rgb(251, 248, 238); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+
+/* Venue links to Google Maps */
+.pass__map, .points__link { color: inherit; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: var(--gold-deep); }
+.pass__map:hover, .points__link:hover { text-decoration-color: currentColor; }

@@ -18,7 +18,7 @@ export const EVENT = {
   venue: 'Art of Living Main Centre',
   venueAddress: 'Sunpharma Rd., Vadodara',
   /** Map link: owner to confirm the exact pin. */
-  mapUrl: 'https://www.google.com/maps/search/?api=1&query=Art+of+Living+Main+Centre+Sunpharma+Road+Vadodara',
+  mapUrl: 'https://maps.app.goo.gl/rxPzckr1wyUfrrJ19',
   city: 'Vadodara',
   facilitator: 'Jitendra Khimlani',
   facilitatorNick: 'Jitu bhaiya',
