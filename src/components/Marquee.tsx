@@ -73,6 +73,30 @@ export default function Marquee({ children, seconds = 40, className = '', label 
       // A plain tap carries on at once; after a swipe the row waits a moment first.
       holdUntil = moved ? performance.now() + RESUME_MS : 0
     }
+    // Mouse: press and drag the row sideways, the way a finger swipes it.
+    let dragX: number | null = null
+    let dragFrom = 0
+    const mouseDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return
+      dragX = e.clientX
+      dragFrom = el.scrollLeft
+      down()
+      el.classList.add('is-dragging')
+      e.preventDefault()
+    }
+    const mouseMove = (e: PointerEvent) => {
+      if (dragX === null) return
+      const w = set.offsetWidth
+      let next = dragFrom - (e.clientX - dragX)
+      if (w > 0) next = ((next % w) + w) % w
+      el.scrollLeft = next
+    }
+    const mouseUp = () => {
+      if (dragX === null) return
+      dragX = null
+      el.classList.remove('is-dragging')
+      up()
+    }
     const onVisibility = () => (document.hidden ? stop() : start())
 
     const io = new IntersectionObserver(
@@ -87,8 +111,16 @@ export default function Marquee({ children, seconds = 40, className = '', label 
     el.addEventListener('touchstart', down, { passive: true })
     el.addEventListener('touchend', up, { passive: true })
     el.addEventListener('touchcancel', up, { passive: true })
+    el.addEventListener('pointerdown', mouseDown)
+    window.addEventListener('pointermove', mouseMove)
+    window.addEventListener('pointerup', mouseUp)
+    window.addEventListener('pointercancel', mouseUp)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
+      el.removeEventListener('pointerdown', mouseDown)
+      window.removeEventListener('pointermove', mouseMove)
+      window.removeEventListener('pointerup', mouseUp)
+      window.removeEventListener('pointercancel', mouseUp)
       stop()
       io.disconnect()
       el.removeEventListener('touchstart', down)

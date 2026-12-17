@@ -406,6 +406,9 @@ picture { display: block; }
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
 }
 .marquee::-webkit-scrollbar { display: none; }
+.marquee { cursor: grab; user-select: none; -webkit-user-select: none; }
+.marquee.is-dragging { cursor: grabbing; }
+.marquee img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
 .marquee:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
 .marquee__track { display: flex; width: max-content; }
 .marquee__set { list-style: none; margin: 0; padding: 0 16px 0 0; display: flex; gap: 16px; flex: none; }
