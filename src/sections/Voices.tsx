@@ -13,8 +13,8 @@ import SectionHead from '../components/SectionHead'
 type Story = { label: string; youtube?: string; file?: string }
 const STORIES: Story[] = [
   { label: 'The Turning Point', file: 'story-three' },
-  { label: 'Story one', youtube: 'nNZCT6hjQn0' },
-  { label: 'Story two', youtube: 'XHt1nXZAYS0' },
+  { label: 'Participant review', youtube: 'nNZCT6hjQn0' },
+  { label: 'Participant experience', youtube: 'XHt1nXZAYS0' },
 ]
 
 const YT_ORIGIN = 'https://www.youtube-nocookie.com'
@@ -125,8 +125,8 @@ export default function Voices() {
   return (
     <section id="voices" className="section" aria-labelledby="voices-title">
       <div className="wrap">
-        <SectionHead kicker="Voices" title="In their words." id="voices-title">
-          Stories and moments from past sessions. Tap one to watch.
+        <SectionHead kicker="Watch" title="Glimpses from past sessions." id="voices-title">
+          Hear it from the people who were there. Tap a video to watch.
         </SectionHead>
         <div className="voices">
           <Rise as="figure" className="frame">
