@@ -590,6 +590,21 @@ picture { display: block; }
 .story__play { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--emerald); color: var(--gold); padding-left: 3px; }
 .story__label { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: 22px; line-height: 1; }
 .story__soon { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); }
+.story { width: 100%; box-sizing: border-box; font: inherit; }
+.story--video {
+  position: relative; overflow: hidden; cursor: pointer; border: 3px solid var(--emerald); background-color: var(--emerald); background-image: none;
+  justify-content: flex-end; color: #fff; box-shadow: 6px 6px 0 var(--gold); transition: translate .18s ease, box-shadow .18s ease;
+}
+.story--video:hover { translate: -2px -2px; box-shadow: 8px 8px 0 var(--gold); }
+.story--video:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.story__thumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.story--video::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 51, 26, 0) 45%, rgba(6, 51, 26, .85)); }
+.story--video .story__play { position: absolute; z-index: 1; top: 50%; left: 50%; translate: -50% -50%; background: var(--gold); color: var(--emerald); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.story--video .story__label { position: relative; z-index: 1; padding-bottom: 4px; }
+.player { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 20px; background: rgba(6, 51, 26, .9); }
+.player__box { position: relative; height: min(82vh, calc((100vw - 40px) * 16 / 9)); aspect-ratio: 9 / 16; border-radius: 18px; background: #000; box-shadow: 0 0 0 3px var(--gold), 0 30px 80px rgba(0, 0, 0, .5); }
+.player__box iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 18px; }
+.player__close { position: absolute; top: -14px; right: -14px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--emerald); background: var(--gold); color: var(--emerald); cursor: pointer; }
 
 /* ------------------------------------------------------------------ */
 /* S13 FAQ                                                              */
