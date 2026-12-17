@@ -39,6 +39,7 @@ function fill(r) {
   if (r.name) $('#name').value = r.name;
   if (r.age) $('#age').value = r.age;
   if (r.notes) $('#notes').value = r.notes;
+  if (r.city) $('#city').value = r.city;
   $('#first-name').textContent = (r.name || 'friend').split(' ')[0];
   $('#to-app').href = `/app/?t=${encodeURIComponent(r.token)}`;
   document.querySelectorAll('.amt').forEach((el) => { el.textContent = r.amount; });
@@ -59,16 +60,52 @@ function handle(form, fn) {
   });
 }
 
+let codeSentTo = null;
+async function sendCode() {
+  const d = await api('/api/otp/send', { method: 'POST', body: JSON.stringify({ phone: $('#phone').value }) });
+  codeSentTo = d.phone;
+  $('#otp-to').textContent = d.phone.replace('+91', '+91 ');
+  $('#otp-field').hidden = false;
+  $('#phone').closest('.field').hidden = true;
+  $('#phone-btn').textContent = 'Verify';
+  $('#otp').value = '';
+  $('#otp').focus();
+}
+
 handle($('#f-phone'), async () => {
+  if (cfg?.authMode === 'otp') {
+    if (!codeSentTo) return sendCode();
+    const r = await api('/api/otp/verify', { method: 'POST', body: JSON.stringify({ phone: codeSentTo, code: $('#otp').value }) });
+    fill(r);
+    return show(stepFor(r));
+  }
   const r = await api('/api/start', { method: 'POST', body: JSON.stringify({ phone: $('#phone').value }) });
   fill(r);
   show(stepFor(r));
 });
 
+$('#otp').addEventListener('input', () => {
+  if (/^\d{4}$/.test($('#otp').value)) $('#f-phone').requestSubmit();
+});
+$('#otp-resend').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const err = $('#f-phone .error');
+  err.textContent = '';
+  try { codeSentTo = null; await sendCode(); err.textContent = 'New code sent.'; } catch (x) { err.textContent = x.message; }
+});
+$('#otp-edit').addEventListener('click', (e) => {
+  e.preventDefault();
+  codeSentTo = null;
+  $('#otp-field').hidden = true;
+  $('#phone').closest('.field').hidden = false;
+  $('#phone-btn').textContent = 'Continue with WhatsApp';
+  $('#phone').focus();
+});
+
 handle($('#f-details'), async () => {
   const r = await api(`/api/registration/${reg.token}/details`, {
     method: 'POST',
-    body: JSON.stringify({ name: $('#name').value, age: $('#age').value, notes: $('#notes').value }),
+    body: JSON.stringify({ name: $('#name').value, city: $('#city').value, age: $('#age').value, notes: $('#notes').value }),
   });
   fill(r);
   show('pay');
@@ -79,11 +116,17 @@ $('#change-phone').addEventListener('click', (e) => {
   localStorage.removeItem(KEY);
   reg = null;
   $('#phone').value = '';
+  $('#otp-edit').click();
   show('phone');
 });
 
 async function loadPayment() {
   const p = await api(`/api/registration/${reg.token}/payment`).catch(() => ({ ready: false }));
+  if (p.amount) {
+    $('#amount').textContent = `₹${p.amount.toLocaleString('en-IN')}`;
+    document.querySelectorAll('.amt').forEach((el) => { el.textContent = p.amount.toLocaleString('en-IN'); });
+    $('#price-label').textContent = p.earlyBird ? 'Early Bird' : 'Session fee';
+  }
   $('#pay-ready').hidden = !p.ready;
   $('#pay-wait').hidden = p.ready;
   $('#paid').hidden = !p.ready;
@@ -143,7 +186,7 @@ handle($('#f-upload'), async () => {
 (async () => {
   cfg = await api('/api/config').catch(() => null);
   if (cfg) {
-    $('#seats').textContent = cfg.seatsLeft > 0 ? `Only ${cfg.seats} seats in the hall.` : 'All seats are taken.';
+    $('#seats').textContent = cfg.seatsLeft > 0 ? `Only ${cfg.seats} seats for this session.` : 'All seats are taken.';
   }
   const token = new URLSearchParams(location.search).get('t') || localStorage.getItem(KEY);
   if (token) {

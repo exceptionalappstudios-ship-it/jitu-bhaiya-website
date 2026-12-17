@@ -4,7 +4,7 @@ Node (Express) + Postgres. Deployed on Railway from this folder.
 
 - `/` registration: WhatsApp number, details (name, age, notes), UPI QR, payment screenshot, congratulations.
 - `/app/` MAGIC 365 PWA: add to home screen, turn on notifications, "You're all set".
-- `/admin/` registrations list (Basic auth, any username + `ADMIN_PASSWORD`): view screenshots, verify or reject, CSV export.
+- `/admin/` admin console (Basic auth, any username + `ADMIN_PASSWORD`): approve or reject from screenshots, name/number/city, WhatsApp and call buttons, incomplete registrations, CSV export.
 
 ## Environment variables
 
@@ -12,11 +12,13 @@ Node (Express) + Postgres. Deployed on Railway from this folder.
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string (Railway Postgres reference) |
 | `UPI_ID`, `UPI_NAME` | Payee for the QR. Without `UPI_ID` the pay step says the QR is being set up |
-| `PRICE` | Rupees, default 800 |
+| `PRICE_EARLY`, `PRICE_REGULAR`, `EARLY_BIRD_ENDS` | ₹800 until `2026-12-28T00:00:00+05:30`, then ₹1,111. Unpaid registrations take the price in force when they reach the pay step |
 | `SEATS` | Default 150. Submitted and verified registrations take a seat |
 | `ADMIN_PASSWORD` | Password for `/admin/` |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push keys (`npx web-push generate-vapid-keys`) |
-| `AUTH_MODE` | `number` (default). WhatsApp OTP comes later |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Cloud API keys. When both are set, login switches to a 4-digit WhatsApp code; otherwise number only |
+| `WHATSAPP_OTP_TEMPLATE`, `WHATSAPP_OTP_LANGUAGE` | Approved Authentication template (default `login_code`, `en`) with a copy-code button |
+| `AUTH_MODE` | Set to `number` to force number-only login |
 
 Tables are created on start. Push subscriptions are saved in `push_subscriptions`; sending comes later.
 

@@ -24,6 +24,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 img { display: block; max-width: 100%; }
+a { color: var(--emerald); }
 :focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; border-radius: 6px; }
 [hidden] { display: none !important; }
 
@@ -129,3 +130,4 @@ textarea { min-height: 84px; resize: vertical; }
 .foot a { color: var(--emerald); font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.otp { font-size: 26px; letter-spacing: .5em; text-align: center; font-weight: 800; }

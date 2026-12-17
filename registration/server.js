@@ -14,16 +14,32 @@ const env = process.env;
 
 const config = {
   port: Number(env.PORT || 3000),
-  price: Number(env.PRICE || 800),
+  priceEarly: Number(env.PRICE_EARLY || env.PRICE || 800),
+  priceRegular: Number(env.PRICE_REGULAR || 1111),
+  // Early Bird runs through 27 Dec 2026 (IST); from 28 Dec the regular price applies.
+  earlyBirdEnds: new Date(env.EARLY_BIRD_ENDS || '2026-12-28T00:00:00+05:30'),
   seats: Number(env.SEATS || 150),
   upiId: env.UPI_ID || '',
   upiName: env.UPI_NAME || 'Jitendra Khimlani',
-  authMode: env.AUTH_MODE || 'number', // 'number' now; 'otp' later
+  waToken: env.WHATSAPP_TOKEN || '',
+  waPhoneId: env.WHATSAPP_PHONE_NUMBER_ID || '',
+  waTemplate: env.WHATSAPP_OTP_TEMPLATE || 'login_code',
+  waTemplateLang: env.WHATSAPP_OTP_LANGUAGE || 'en',
+  waApiBase: env.WHATSAPP_API_BASE || 'https://graph.facebook.com/v23.0',
   adminPassword: env.ADMIN_PASSWORD || '',
   vapidPublic: env.VAPID_PUBLIC_KEY || '',
   vapidPrivate: env.VAPID_PRIVATE_KEY || '',
   vapidSubject: env.VAPID_SUBJECT || 'https://exceptionalappstudios-ship-it.github.io/jitu-bhaiya-website/newyearsession/',
 };
+
+// WhatsApp OTP turns on by itself once both WhatsApp keys are set (AUTH_MODE=number forces it off).
+config.authMode = env.AUTH_MODE === 'number' ? 'number'
+  : (config.waToken && config.waPhoneId ? 'otp' : 'number');
+
+function pricing(now = new Date()) {
+  const early = now < config.earlyBirdEnds;
+  return { early, amount: early ? config.priceEarly : config.priceRegular };
+}
 
 if (config.vapidPublic && config.vapidPrivate) {
   webpush.setVapidDetails(config.vapidSubject, config.vapidPublic, config.vapidPrivate);
@@ -45,6 +61,7 @@ async function migrate() {
       name          TEXT,
       age           INTEGER,
       notes         TEXT,
+      city          TEXT,
       amount        INTEGER NOT NULL,
       status        TEXT NOT NULL DEFAULT 'started',
       screenshot    BYTEA,
@@ -52,6 +69,17 @@ async function migrate() {
       created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
       paid_at       TIMESTAMPTZ,
       reviewed_at   TIMESTAMPTZ
+    );
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS city TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verified_phone BOOLEAN NOT NULL DEFAULT false;
+    CREATE TABLE IF NOT EXISTS otp_codes (
+      phone         TEXT PRIMARY KEY,
+      code_hash     TEXT NOT NULL,
+      expires_at    TIMESTAMPTZ NOT NULL,
+      attempts      INTEGER NOT NULL DEFAULT 0,
+      sent_count    INTEGER NOT NULL DEFAULT 1,
+      window_start  TIMESTAMPTZ NOT NULL DEFAULT now(),
+      last_sent_at  TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id            SERIAL PRIMARY KEY,
@@ -112,14 +140,14 @@ async function seatsTaken() {
 async function byToken(token) {
   if (!token || typeof token !== 'string' || token.length > 64) return null;
   const { rows } = await pool.query(
-    `SELECT id, token, phone, name, age, notes, amount, status, created_at, paid_at
+    `SELECT id, token, phone, name, age, notes, city, amount, status, created_at, paid_at
        FROM registrations WHERE token = $1`, [token]);
   return rows[0] || null;
 }
 
 function publicView(r) {
   return {
-    token: r.token, phone: r.phone, name: r.name, age: r.age, notes: r.notes,
+    token: r.token, phone: r.phone, name: r.name, age: r.age, notes: r.notes, city: r.city,
     amount: r.amount, status: r.status,
   };
 }
@@ -140,28 +168,123 @@ app.get('/healthz', wrap(async (_req, res) => {
 
 app.get('/api/config', wrap(async (_req, res) => {
   const taken = await seatsTaken();
+  const p = pricing();
   res.json({
-    price: config.price, seats: config.seats, seatsLeft: Math.max(0, config.seats - taken),
+    price: p.amount, earlyBird: p.early, earlyBirdEnds: config.earlyBirdEnds.toISOString(),
+    priceEarly: config.priceEarly, priceRegular: config.priceRegular, seats: config.seats, seatsLeft: Math.max(0, config.seats - taken),
     authMode: config.authMode, upiReady: Boolean(config.upiId),
     pushKey: config.vapidPublic || null,
   });
 }));
 
-// Step 1: WhatsApp number. Returns an existing registration for the same number so people can resume.
-app.post('/api/start', wrap(async (req, res) => {
-  const phone = normalisePhone(req.body?.phone);
-  if (!phone) return res.status(400).json({ error: 'Please enter a valid 10-digit WhatsApp number.' });
+async function startRegistration(phone, verified, res) {
   const existing = await pool.query('SELECT * FROM registrations WHERE phone = $1', [phone]);
-  if (existing.rows[0]) return res.json(publicView(existing.rows[0]));
+  if (existing.rows[0]) {
+    if (verified) await pool.query('UPDATE registrations SET verified_phone = true WHERE id = $1', [existing.rows[0].id]);
+    return res.json(publicView(existing.rows[0]));
+  }
   if (await seatsTaken() >= config.seats) {
     return res.status(409).json({ error: 'All seats are taken. Message us on WhatsApp to join the waitlist.' });
   }
   const token = crypto.randomBytes(18).toString('base64url');
   const { rows } = await pool.query(
-    `INSERT INTO registrations (token, phone, amount) VALUES ($1, $2, $3)
+    `INSERT INTO registrations (token, phone, amount, verified_phone) VALUES ($1, $2, $3, $4)
      ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone RETURNING *`,
-    [token, phone, config.price]);
-  res.status(201).json(publicView(rows[0]));
+    [token, phone, pricing().amount, verified]);
+  return res.status(201).json(publicView(rows[0]));
+}
+
+// Step 1 (number-only mode): WhatsApp number, no code.
+app.post('/api/start', wrap(async (req, res) => {
+  if (config.authMode === 'otp') return res.status(400).json({ error: 'Please verify your number with the WhatsApp code.' });
+  const phone = normalisePhone(req.body?.phone);
+  if (!phone) return res.status(400).json({ error: 'Please enter a valid 10-digit WhatsApp number.' });
+  return startRegistration(phone, false, res);
+}));
+
+// Step 1 (OTP mode): send a 4-digit code on WhatsApp, then verify it.
+const hashCode = (phone, code) => crypto.createHash('sha256').update(`${phone}:${code}:${config.waToken}`).digest('hex');
+const ipHits = new Map();
+function ipLimited(ip) {
+  const now = Date.now();
+  const hits = (ipHits.get(ip) || []).filter((t) => now - t < 3600_000);
+  hits.push(now);
+  ipHits.set(ip, hits);
+  if (ipHits.size > 5000) ipHits.clear();
+  return hits.length > 15;
+}
+
+async function sendWhatsAppCode(phone, code) {
+  const res = await fetch(`${config.waApiBase}/${config.waPhoneId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${config.waToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: phone.replace('+', ''),
+      type: 'template',
+      template: {
+        name: config.waTemplate,
+        language: { code: config.waTemplateLang },
+        components: [
+          { type: 'body', parameters: [{ type: 'text', text: code }] },
+          { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },
+        ],
+      },
+    }),
+  });
+  if (!res.ok) {
+    console.error('WhatsApp send failed', res.status, (await res.text()).slice(0, 500));
+    throw Object.assign(new Error('wa'), { wa: true });
+  }
+}
+
+app.post('/api/otp/send', wrap(async (req, res) => {
+  if (config.authMode !== 'otp') return res.status(400).json({ error: 'Codes are not switched on yet.' });
+  const phone = normalisePhone(req.body?.phone);
+  if (!phone) return res.status(400).json({ error: 'Please enter a valid 10-digit WhatsApp number.' });
+  if (ipLimited(req.ip)) return res.status(429).json({ error: 'Too many tries. Please wait a while and try again.' });
+  const { rows } = await pool.query('SELECT * FROM otp_codes WHERE phone = $1', [phone]);
+  const prev = rows[0];
+  const now = Date.now();
+  if (prev && now - new Date(prev.last_sent_at).getTime() < 30_000) {
+    return res.status(429).json({ error: 'Please wait 30 seconds before asking for a new code.' });
+  }
+  const inWindow = prev && now - new Date(prev.window_start).getTime() < 3600_000;
+  if (inWindow && prev.sent_count >= 5) {
+    return res.status(429).json({ error: 'Too many codes for this number. Please try again in an hour.' });
+  }
+  const code = String(crypto.randomInt(0, 10000)).padStart(4, '0');
+  try { await sendWhatsAppCode(phone, code); } catch {
+    return res.status(502).json({ error: "We couldn't send the code on WhatsApp. Please check the number and try again." });
+  }
+  await pool.query(
+    `INSERT INTO otp_codes (phone, code_hash, expires_at, attempts, sent_count, window_start, last_sent_at)
+     VALUES ($1, $2, now() + interval '10 minutes', 0, 1, now(), now())
+     ON CONFLICT (phone) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, attempts = 0,
+       sent_count = CASE WHEN $3 THEN otp_codes.sent_count + 1 ELSE 1 END,
+       window_start = CASE WHEN $3 THEN otp_codes.window_start ELSE now() END,
+       last_sent_at = now()`,
+    [phone, hashCode(phone, code), Boolean(inWindow)]);
+  res.json({ ok: true, phone });
+}));
+
+app.post('/api/otp/verify', wrap(async (req, res) => {
+  if (config.authMode !== 'otp') return res.status(400).json({ error: 'Codes are not switched on yet.' });
+  const phone = normalisePhone(req.body?.phone);
+  const code = String(req.body?.code || '').replace(/\D/g, '');
+  if (!phone || code.length !== 4) return res.status(400).json({ error: 'Please enter the 4-digit code.' });
+  const { rows } = await pool.query(
+    `UPDATE otp_codes SET attempts = attempts + 1 WHERE phone = $1 RETURNING *`, [phone]);
+  const row = rows[0];
+  if (!row || new Date(row.expires_at) < new Date()) {
+    return res.status(400).json({ error: 'That code has expired. Please ask for a new one.' });
+  }
+  if (row.attempts > 5) return res.status(429).json({ error: 'Too many wrong tries. Please ask for a new code.' });
+  const a = Buffer.from(row.code_hash, 'hex');
+  const b = Buffer.from(hashCode(phone, code), 'hex');
+  if (!crypto.timingSafeEqual(a, b)) return res.status(400).json({ error: "That code doesn't match. Please check and try again." });
+  await pool.query('DELETE FROM otp_codes WHERE phone = $1', [phone]);
+  return startRegistration(phone, true, res);
 }));
 
 app.get('/api/registration/:token', wrap(async (req, res) => {
@@ -177,14 +300,16 @@ app.post('/api/registration/:token/details', wrap(async (req, res) => {
   const name = clean(req.body?.name, 80);
   const age = Number.parseInt(req.body?.age, 10);
   const notes = clean(req.body?.notes, 500);
+  const city = clean(req.body?.city, 60);
+  if (city.length < 2) return res.status(400).json({ error: 'Please enter your city.' });
   if (name.length < 2) return res.status(400).json({ error: 'Please enter your full name.' });
   if (!Number.isInteger(age) || age < 18 || age > 100) {
     return res.status(400).json({ error: 'The session is for ages 18 and above.' });
   }
   const status = r.status === 'started' ? 'details' : r.status;
   const { rows } = await pool.query(
-    `UPDATE registrations SET name = $2, age = $3, notes = $4, status = $5 WHERE id = $1 RETURNING *`,
-    [r.id, name, age, notes || null, status]);
+    `UPDATE registrations SET name = $2, age = $3, notes = $4, status = $5, city = $6 WHERE id = $1 RETURNING *`,
+    [r.id, name, age, notes || null, status, city]);
   res.json(publicView(rows[0]));
 }));
 
@@ -192,12 +317,17 @@ app.post('/api/registration/:token/details', wrap(async (req, res) => {
 app.get('/api/registration/:token/payment', wrap(async (req, res) => {
   const r = await byToken(req.params.token);
   if (!r) return res.status(404).json({ error: 'Registration not found.' });
-  if (!config.upiId) return res.json({ ready: false, amount: r.amount });
+  const p = pricing();
+  if (!['submitted', 'verified'].includes(r.status) && r.amount !== p.amount) {
+    await pool.query('UPDATE registrations SET amount = $2 WHERE id = $1', [r.id, p.amount]);
+    r.amount = p.amount;
+  }
+  if (!config.upiId) return res.json({ ready: false, amount: r.amount, earlyBird: p.early });
   const link = upiLink(r);
   const qr = await QRCode.toString(link, {
     type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#06331a', light: '#ffffff' },
   });
-  res.json({ ready: true, amount: r.amount, upiId: config.upiId, upiName: config.upiName, link, qr });
+  res.json({ ready: true, amount: r.amount, earlyBird: p.early, upiId: config.upiId, upiName: config.upiName, link, qr });
 }));
 
 // Step 4: payment screenshot.
@@ -260,12 +390,12 @@ app.use('/api/admin', requireAdmin, (req, res, next) => { res.set('Cache-Control
 
 app.get('/api/admin/registrations', wrap(async (_req, res) => {
   const { rows } = await pool.query(`
-    SELECT r.id, r.phone, r.name, r.age, r.notes, r.amount, r.status, r.created_at, r.paid_at, r.reviewed_at,
+    SELECT r.id, r.phone, r.name, r.age, r.notes, r.city, r.verified_phone, r.amount, r.status, r.created_at, r.paid_at, r.reviewed_at,
            (r.screenshot IS NOT NULL) AS has_screenshot,
            EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.registration_id = r.id) AS notifications,
            EXISTS (SELECT 1 FROM app_events e WHERE e.registration_id = r.id AND e.kind IN ('installed','opened_standalone')) AS installed
       FROM registrations r ORDER BY r.created_at DESC`);
-  res.json({ seats: config.seats, taken: await seatsTaken(), registrations: rows });
+  res.json({ seats: config.seats, taken: await seatsTaken(), ...pricing(), registrations: rows });
 }));
 
 app.get('/api/admin/registrations/:id/screenshot', wrap(async (req, res) => {
@@ -286,13 +416,13 @@ app.post('/api/admin/registrations/:id/status', wrap(async (req, res) => {
 
 app.get('/api/admin/registrations.csv', wrap(async (_req, res) => {
   const { rows } = await pool.query(
-    'SELECT id, name, phone, age, notes, amount, status, created_at, paid_at FROM registrations ORDER BY id');
+    'SELECT id, name, phone, city, age, notes, amount, status, created_at, paid_at FROM registrations ORDER BY id');
   const esc = (v) => {
     const s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
     const safe = /^[=+\-@]/.test(s) && !/^\+\d+$/.test(s) ? `'${s}` : s; // keep spreadsheets from running formulas
     return `"${safe.replace(/"/g, '""')}"`;
   };
-  const head = ['id', 'name', 'phone', 'age', 'notes', 'amount', 'status', 'created_at', 'paid_at'];
+  const head = ['id', 'name', 'phone', 'city', 'age', 'notes', 'amount', 'status', 'created_at', 'paid_at'];
   const csv = [head.join(','), ...rows.map((r) => head.map((k) => esc(r[k])).join(','))].join('\n');
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', 'attachment; filename="registrations-2027.csv"');
