@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b4a24" />
+  <title>MAGIC 365 home</title>
+  <meta name="claude:search" content="Preview of the MAGIC 365 home screen, a year-long goals and habits companion app shown at phone size. Switch between the locked screen, the countdown before the session, and the daily home with priorities, habits and goals, in English, Gujarati or Hindi. Emerald green, gold and ivory with bold condensed headlines. Runs on sample data." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Gujarati:wdth,wght@75,700;75,800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@75,700;75,800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body>
+  <div class="stage">
+    <!-- Preview controls. Only for reviewing the design; participants never see this panel. -->
+    <aside class="demo" id="demo" aria-label="Preview controls">
+      <div class="demo__head">
+        <p class="demo__eyebrow">MAGIC 365 · preview</p>
+        <h1 class="demo__title">Home screen</h1>
+        <p class="demo__text">Sample data. Nothing you tap here is saved or sent. Try ticking a priority, adding a photo, or the gold plus button.</p>
+      </div>
+      <div class="demo__group" role="group" aria-label="Screen">
+        <span class="demo__label">Screen</span>
+        <div class="demo__chips" id="demo-view"></div>
+      </div>
+      <div class="demo__group" role="group" aria-label="Language">
+        <span class="demo__label">Language</span>
+        <div class="demo__chips" id="demo-lang"></div>
+      </div>
+    </aside>
+
+    <div class="device" id="device">
+      <main class="screen" id="screen" tabindex="-1"></main>
+      <button class="fab" id="fab" type="button" hidden></button>
+      <nav class="tabbar" id="tabbar" hidden></nav>
+      <div class="sheet-wrap" id="sheet" hidden></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  <input type="file" id="photo-input" accept="image/*" hidden />
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
