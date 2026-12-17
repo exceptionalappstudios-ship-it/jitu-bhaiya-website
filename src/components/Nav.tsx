@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { EVENT } from '../config/event'
-import { bookLabel, currentPrice, money } from '../lib'
+import { bookLabel, currentPrice, money, registerHref } from '../lib'
 
 const LINKS = [
   { href: '#session', label: 'The Session' },
@@ -33,7 +33,8 @@ export default function Nav() {
             {l.label}
           </a>
         ))}
-        <a className="btn btn--gold btn--sm" href={EVENT.registerUrl}>
+        {/* The header button goes straight to the registration page (the ticket's own button does the same). */}
+        <a className="btn btn--gold btn--sm" href={registerHref()} target="_blank" rel="noopener">
           <span className="nav__book-full">{bookLabel()}</span>
           <span className="nav__book-short">Book · {money(currentPrice())}</span>
         </a>
