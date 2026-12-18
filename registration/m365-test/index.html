@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b4a24" />
+  <title>MAGIC 365 (test)</title>
+  <meta name="m365-mode" content="test" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="MAGIC 365" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Gujarati:wdth,wght@75,700;75,800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@75,700;75,800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./app.css?v=5d288e68" />
+</head>
+<body>
+  <div class="stage">
+    <!-- Preview controls. Only for reviewing the design; participants never see this panel. -->
+    <aside class="demo" id="demo" aria-label="Preview controls">
+      <div class="demo__head">
+        <p class="demo__eyebrow">MAGIC 365 · preview</p>
+        <h1 class="demo__title">App preview</h1>
+        <p class="demo__text">Sample data. Nothing you tap here is saved or sent. Try ticking a priority, opening Goals, Habits or My Day, or writing a message in Connect: pick what it is about, add a photo, send it and watch it go from sent to read. Language is under the profile picture. Splash replays the opening, and Loading shows how a screen waits for its content.</p>
+      </div>
+      <div class="demo__group" role="group" aria-label="Preview screen">
+        <span class="demo__label">Preview</span>
+        <div class="demo__chips" id="demo-view"></div>
+      </div>
+    </aside>
+
+    <div class="device" id="device">
+      <main class="screen" id="screen" tabindex="-1"></main>
+      <form class="composer" id="composer" data-form="reply" hidden></form>
+      <button class="fab" id="fab" type="button" hidden></button>
+      <nav class="tabbar" id="tabbar" hidden></nav>
+      <div class="sheet-wrap" id="sheet" hidden></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <!-- Opening screen. Plain HTML and CSS, so it shows before any script has loaded. -->
+      <div class="splash" id="splash" role="status" aria-label="MAGIC 365">
+        <div class="splash__in">
+          <svg class="splash__mark" viewBox="-200 -200 400 400" aria-hidden="true">
+            <g class="splash__ticks" stroke="#ffc41a" stroke-linecap="round" stroke-width="12"><line y1="-176" y2="-150" transform="rotate(0)" style="--i:0"/><line y1="-176" y2="-150" transform="rotate(30)" style="--i:1"/><line y1="-176" y2="-150" transform="rotate(60)" style="--i:2"/><line y1="-176" y2="-150" transform="rotate(90)" style="--i:3"/><line y1="-176" y2="-150" transform="rotate(120)" style="--i:4"/><line y1="-176" y2="-150" transform="rotate(150)" style="--i:5"/><line y1="-176" y2="-150" transform="rotate(180)" style="--i:6"/><line y1="-176" y2="-150" transform="rotate(210)" style="--i:7"/><line y1="-176" y2="-150" transform="rotate(240)" style="--i:8"/><line y1="-176" y2="-150" transform="rotate(270)" style="--i:9"/><line y1="-176" y2="-150" transform="rotate(300)" style="--i:10"/><line y1="-176" y2="-150" transform="rotate(330)" style="--i:11"/></g>
+            <g transform="scale(1.25)"><path class="splash__spark" fill="#ffc41a" d="M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z"/></g>
+          </svg>
+          <p class="splash__word" aria-hidden="true"><span><b>MAGIC</b></span> <span><b class="splash__n" id="splash-n">365</b></span></p>
+          <span class="sticker splash__tag" aria-hidden="true">Let's create magic</span>
+          <div class="loader splash__loader" aria-hidden="true"><span style="--i:0"></span><span style="--i:1"></span><span style="--i:2"></span><span style="--i:3"></span><span style="--i:4"></span><span style="--i:5"></span><span style="--i:6"></span><span style="--i:7"></span><span style="--i:8"></span><span style="--i:9"></span><span style="--i:10"></span><span style="--i:11"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <input type="file" id="photo-input" accept="image/*" hidden />
+  <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden />
+  <script type="module" src="./app.js?v=5d288e68"></script>
+</body>
+</html>
