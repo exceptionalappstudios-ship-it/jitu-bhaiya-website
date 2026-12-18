@@ -134,12 +134,6 @@ function noteCard() { // the newest announcement; before the session, the welcom
 }
 
 // Today's focus: one line, edited in place. Home and My Day's plan share it.
-function focusBox() {
-  const focus = state.focus ?? t(state.data.focusKey);
-  return state.focusEditing
-    ? `<form class="focus__row" data-form="focus"><input id="focus-input" maxlength="80" value="${esc(focus)}" placeholder="${esc(t('focus.ph'))}" aria-label="${esc(t('focus.label'))}" /><button class="btn btn--green btn--sm" type="submit">${esc(t('focus.save'))}</button></form>`
-    : `<div class="focus__row"><p class="focus__text ${focus ? '' : 'is-empty'}">${esc(focus || t('focus.ph'))}</p><button type="button" class="focus__edit" data-act="focus-edit" aria-label="${esc(t('focus.edit'))}">${icon('pencil')}</button></div>`;
-}
 
 // ---------- home: during the year ----------
 function homeToday() {
@@ -201,7 +195,7 @@ function homeToday() {
         </div>
         <div class="months" aria-hidden="true">${months}</div>
       </div>
-      <div class="focus"><p class="eyebrow">${esc(t('focus.label'))}</p>${focusBox()}</div>
+      <div class="focus"><p class="eyebrow">${esc(t('ptr.label'))}</p><div class="focus__row"><p class="focus__text">${esc(tx(data.pointers[(dayN - 1) % data.pointers.length]))}</p></div></div>
     </header>
     <div class="body">
       <section>
@@ -1226,10 +1220,6 @@ document.addEventListener('submit', (e) => {
   } else if (form === 'request') {
     if (g.name.trim().length < 2 || g.city.trim().length < 2) g.err = 'req.err';
     else { g.err = ''; g.step = 'sent'; }
-  } else if (form === 'focus') {
-    state.focus = $('#focus-input').value.trim();
-    state.focusEditing = false;
-    toast(t('toast.preview'));
   } else if (form === 'win') {
     const text = $('#win-input').value.trim();
     if (text) { refl(todayISO()).wins.push(text); toast(t('toast.preview')); }

@@ -23,13 +23,14 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 7;
+export const DATA_V = 8;
 
 export function sample() {
   return {
     v: DATA_V,
     user: { nameKey: 's.name', cityKey: 's.city', phone: '98XXX XX210' },
-    focusKey: 's.focus',
+    // Pointers from the session, shown one a day on Home. Only lines the team has given go here.
+    pointers: ['s.ptr1'],
     // Habits. logs: one entry per day, 'done' | 'partial' | 'skip'. No entry means not logged.
     // schedule: { type: 'daily' } | { type: 'days', days: [0..6] } (Monday is 0) | { type: 'weekly', times }.
     habits: [
