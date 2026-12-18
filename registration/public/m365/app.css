@@ -770,3 +770,14 @@ button.review { width: 100%; text-align: left; }
 
 .chat__pic { overflow: hidden; }
 .chat__pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ---------- to-do: pick the day while adding ---------- */
+.quickadd { flex-direction: column; align-items: stretch; }
+.quickadd__row { display: flex; gap: 8px; align-items: center; }
+.quickadd__when { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 2px; }
+.chipbtn { position: relative; min-height: 38px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--paper); font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.quickadd .chipbtn { width: auto; height: auto; display: inline-flex; background: var(--paper); color: var(--ink); border-radius: 10px; }
+.quickadd .chipbtn .ic { stroke-width: 2; }
+.chipbtn .ic { width: 16px; height: 16px; stroke-width: 2; }
+.quickadd .chipbtn[aria-pressed="true"], .quickadd .chipbtn.is-on { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+.chipbtn--date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; padding: 0; border: 0; }
