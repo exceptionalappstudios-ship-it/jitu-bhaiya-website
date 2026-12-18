@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=c251b813';
-import { event, sample, DATA_V } from './data.js?v=c251b813';
+import { LANGS, makeT } from './i18n.js?v=d21434ce';
+import { event, sample, DATA_V } from './data.js?v=d21434ce';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
