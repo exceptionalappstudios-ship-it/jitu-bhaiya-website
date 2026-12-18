@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=b1f8be97';
-import { event, sample, DATA_V } from './data.js?v=b1f8be97';
+import { LANGS, makeT } from './i18n.js?v=5335ac55';
+import { event, sample, DATA_V } from './data.js?v=5335ac55';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -965,11 +965,14 @@ async function addFiles(list) {
   target.err = '';
   for (const file of list) {
     if (target.files.length >= FILE_COUNT) { target.err = 'msg.file.max'; break; }
-    if (!FILE_TYPES.includes(file.type)) { target.err = 'msg.file.type'; continue; }
+    // iPhone photos are often HEIC. Some pickers give them no type, so the name is checked too.
+    const heic = /^image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name);
+    if (!FILE_TYPES.includes(file.type) && !heic) { target.err = 'msg.file.type'; continue; }
     if (file.size > FILE_MAX) { target.err = 'msg.file.size'; continue; }
     const kind = file.type === 'application/pdf' ? 'doc' : 'image';
     let pic = null;
-    if (kind === 'image') { try { pic = await shrink(file, 480); } catch { target.err = 'msg.file.type'; continue; } }
+    // A browser that cannot draw HEIC (Chrome on Android) still attaches it, shown by name; the server converts it.
+    if (kind === 'image') { try { pic = await shrink(file, 480); } catch { if (!heic) { target.err = 'msg.file.type'; continue; } } }
     target.files.push({ name: file.name, size: file.size, kind, thumb: pic?.url || null, w: pic?.w, h: pic?.h });
   }
   render();
