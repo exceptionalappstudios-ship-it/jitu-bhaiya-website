@@ -13,8 +13,8 @@ import SectionHead from '../components/SectionHead'
 type Story = { label: string; youtube?: string; file?: string }
 const STORIES: Story[] = [
   { label: 'The Turning Point', file: 'story-three' },
-  { label: 'Participant review', youtube: 'nNZCT6hjQn0' },
-  { label: 'Participant experience', youtube: 'XHt1nXZAYS0' },
+  { label: 'Participant review', file: 'story-four' },
+  { label: 'Participant experience', file: 'story-five' },
 ]
 
 const YT_ORIGIN = 'https://www.youtube-nocookie.com'
