@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 9;
+export const DATA_V = 10;
 
 export function sample() {
   return {
@@ -38,8 +38,6 @@ export function sample() {
         logs: fill('ddd-ddddpdd-ddd', { 16: 'done' }), notes: {} },
       { id: 'h2', nameKey: 's.h2', area: 'personal', schedule: { type: 'daily' }, start: '2027-01-01', remind: '21:30', remindOn: false, paused: false, archived: false,
         logs: fill('d-dd-dpd-ddd-d-'), notes: {} },
-      { id: 'h3', nameKey: 's.h3', area: 'personal', schedule: { type: 'days', days: [0, 1, 2, 3, 4] }, start: '2027-01-01', remind: null, remindOn: false, paused: false, archived: false,
-        logs: fill('d--dd-dd--dpddd'), notes: {} },
       { id: 'h4', nameKey: 's.h4', area: 'health', schedule: { type: 'weekly', times: 5 }, start: '2027-01-01', remind: '18:00', remindOn: true, paused: false, archived: false,
         logs: fill('dd-dd-dds-dd-dd', { 16: 'done' }), notes: {} },
       { id: 'h5', nameKey: 's.h5', area: 'health', schedule: { type: 'daily' }, start: '2027-01-01', remind: null, remindOn: false, paused: true, archived: false,
@@ -75,6 +73,7 @@ export function sample() {
       { id: 't5', title: 's.t5', due: '2027-01-20', pri: 'high', repeat: null, done: false },
       { id: 't6', title: 's.t6', due: '2027-01-16', pri: 'normal', repeat: null, done: true },
     ],
+    gratitude: {}, // gratitude journal by day: a list of lines, private
     reviews: {}, // weekly reflections by the week's Monday: { worked, next }
     // Achievements by day. Added on Home and in Connect.
     reflections: {
