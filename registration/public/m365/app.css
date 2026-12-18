@@ -46,7 +46,7 @@ svg { display: block; }
 html[lang="gu"] .display, html[lang="hi"] .display { line-height: 1.22; letter-spacing: 0; }
 
 /* ---------- stage and preview controls ---------- */
-.stage { height: 100%; display: flex; flex-direction: column; }
+.stage { height: 100%; height: 100dvh; display: flex; flex-direction: column; }
 .demo {
   flex: none; background: var(--emerald-900); color: #fff;
   padding: calc(8px + env(safe-area-inset-top)) 14px 8px; display: flex; flex-direction: column; gap: 6px;
@@ -723,3 +723,11 @@ html[lang="gu"] .thread__day, html[lang="hi"] .thread__day { letter-spacing: 0; 
 .body--thread .private { align-items: flex-start; font-size: 12.5px; }
 .sheet .private { margin-top: 0; color: var(--ink-soft); opacity: 1; }
 .sheet .private .ic { color: var(--gold-deep); }
+
+/* ---------- test build: the review panel is tucked away, the app fills the screen ---------- */
+.is-test:not(.show-controls) .demo { display: none; }
+.is-test .device::before { /* keeps the phone's clock readable when the app is opened from the home screen */
+  content: ''; position: absolute; top: 0; left: 0; right: 0; z-index: 4; height: env(safe-area-inset-top); background: var(--emerald);
+}
+.testbox { padding: 12px 14px; border: 1.5px dashed var(--gold-deep); border-radius: 12px; font-size: 13.5px; color: var(--ink-soft); }
+.testbox__row { display: flex; flex-wrap: wrap; gap: 0 18px; }

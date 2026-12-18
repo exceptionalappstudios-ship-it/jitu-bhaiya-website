@@ -7,6 +7,11 @@ import { event, sample, DATA_V } from './data.js';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const IST = 'Asia/Kolkata';
+// The test build (a hidden web address for testers) marks itself with a meta tag. There the review
+// panel is tucked away and what a tester adds is kept on their own phone, nowhere else.
+const TEST = document.querySelector('meta[name="m365-mode"]')?.content === 'test';
+const TEST_KEY = 'm365-test';
+if (TEST) document.documentElement.classList.add('is-test');
 
 const state = {
   lang: 'en',
@@ -1137,7 +1142,9 @@ function sheetHtml() {
       <dl class="kv">
         <div><dt>${esc(t('prof.whatsapp'))}</dt><dd>+91 ${esc(u.phone)}</dd></div>
         <div><dt>${esc(t('prof.access'))}</dt><dd>${esc(t('prof.accessVal'))}</dd></div>
-      </dl>`;
+      </dl>
+      ${TEST ? `<div class="testbox"><p><b>Test build.</b> Riya is a sample person. What you add stays on this phone only and is never sent to anyone.</p>
+        <div class="testbox__row"><button type="button" class="link" data-act="test-controls">${document.documentElement.classList.contains('show-controls') ? 'Hide' : 'Show'} screen switcher</button><button type="button" class="link" data-act="test-reset">Reset test data</button></div></div>` : ''}`;
   }
   if (state.sheet === 'goal-form' && state.goalForm) return `${head(t(state.goalForm.id ? 'goal.edit' : 'form.new'))}${goalFormHtml()}`;
   if (state.sheet === 'habit-form' && state.habForm) return `${head(t(state.habForm.id ? 'hab.edit' : 'hform.new'))}${habitFormHtml()}`;
@@ -1161,7 +1168,8 @@ function sheetHtml() {
 let lastKey = '';
 let lastSheet = null;
 function render() {
-  t = makeT(state.lang);
+  const words = makeT(state.lang);
+  t = TEST ? (k, v) => words(k === 'toast.preview' ? 'toast.test' : k, v) : words; // the test build keeps entries on the phone
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
   const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'day' ? `${dayPart()}/${state.noteId}/${state.planDay}` : state.tab === 'connect' ? `${state.connPart}/${state.convId}` : ''}`;
@@ -1253,6 +1261,8 @@ function act(el) {
   }
   else if (a === 'sheet') state.sheet = el.dataset.sheet;
   else if (a === 'close') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; }
+  else if (a === 'test-controls') { document.documentElement.classList.toggle('show-controls'); state.sheet = null; }
+  else if (a === 'test-reset') { try { localStorage.removeItem(TEST_KEY); } catch { /* storage is off */ } location.reload(); return; }
   else if (a === 'conn-part') state.connPart = el.dataset.part;
   else if (a === 'conv-open') {
     state.convId = el.dataset.id;
@@ -1598,7 +1608,7 @@ async function playSplash(again = true) {
 }
 
 // Keep the preview's place if the page is republished while someone has it open.
-const snap = () => ({ lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, goalId: state.goalId, dayPart: state.dayPart, planDay: state.planDay, noteId: state.noteId, connPart: state.connPart, convId: state.convId, data: state.data });
+const snap = () => ({ photo: state.photo, lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, goalId: state.goalId, dayPart: state.dayPart, planDay: state.planDay, noteId: state.noteId, connPart: state.connPart, convId: state.convId, data: state.data });
 const boot = (saved) => {
   // A copy saved by an older build has a different shape, so only its place in the app is kept.
   if (saved && typeof saved === 'object') {
@@ -1609,5 +1619,16 @@ const boot = (saved) => {
 };
 const hot = window.claude?.hot;
 hot?.snapshot?.(snap);
-if (hot?.ready) { render(); hot.ready(boot); } else boot(hot?.data);
+// Test build: the tester's own entries are kept in this browser, and the app reopens on Home.
+let saveTimer;
+const stash = () => {
+  if (!TEST) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(TEST_KEY, JSON.stringify({ photo: state.photo, lang: state.lang, setup: state.setup, focus: state.focus, data: state.data })); } catch { /* full or off: testing still works */ }
+  }, 300);
+};
+const kept = () => { try { return JSON.parse(localStorage.getItem(TEST_KEY)); } catch { return null; } };
+if (TEST) { for (const ev of ['input', 'click', 'submit', 'change']) document.addEventListener(ev, stash); }
+if (hot?.ready) { render(); hot.ready(boot); } else boot(TEST ? kept() : hot?.data);
 playSplash(false);
