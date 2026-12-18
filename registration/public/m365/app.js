@@ -250,6 +250,10 @@ function homeToday() {
 
 // ---------- goals: the Life Map ----------
 const AREAS = ['personal', 'career', 'health', 'social'];
+// The person's own categories sit after the four fixed ones: { id, name }.
+const ownAreas = () => (state.data.customAreas ||= []);
+const allAreas = () => [...AREAS, ...ownAreas().map((c) => c.id)];
+const areaName = (a) => (AREAS.includes(a) ? t(`area.${a}`) : ownAreas().find((c) => c.id === a)?.name || t('area.personal'));
 const MAX_GOALS = 10;
 // Sample text is stored as a key; anything the person typed is stored as plain text.
 const gt = (o, f) => o[f] ?? (o[`${f}Key`] ? t(o[`${f}Key`]) : '');
@@ -264,7 +268,7 @@ const nextLine = (g) => { const n = nextMs(g); return n ? `${t('map.next')}: ${g
 function goalCard(g) { // the small card on Home
   return `
     <button type="button" class="card goal" data-act="goal-open" data-id="${g.id}">
-      <span class="goal__area ${g.moved ? 'moved' : ''}">${esc(t(`area.${g.area}`))}</span>
+      <span class="goal__area ${g.moved ? 'moved' : ''}">${esc(areaName(g.area))}</span>
       <span class="goal__title">${esc(gt(g, 'title'))}</span>
       ${bar(g)}
       <span class="goal__foot"><span>${esc(nextLine(g))}</span>${g.milestones.length ? `<b>${pct(g)}%</b>` : ''}</span>
@@ -274,7 +278,7 @@ function goalCard(g) { // the small card on Home
 function goalsList() {
   const active = activeGoals();
   const archived = state.data.goals.filter((g) => g.archived);
-  const used = AREAS.filter((a) => active.some((g) => g.area === a));
+  const used = allAreas().filter((a) => !AREAS.includes(a) || active.some((g) => g.area === a));
   if (state.goalFilter !== 'all' && !used.includes(state.goalFilter)) state.goalFilter = 'all';
   const shown = state.goalFilter === 'all' ? active : active.filter((g) => g.area === state.goalFilter);
   const slots = Array.from({ length: MAX_GOALS }, (_, i) => `<span class="${i < active.length ? 'on' : ''}"></span>`).join('');
@@ -284,7 +288,7 @@ function goalsList() {
       <span class="gcard__n">${String(active.indexOf(g) + 1).padStart(2, '0')}</span>
       <span class="gcard__col">
         <span class="gcard__top">
-          <span class="goal__area ${g.moved ? 'moved' : ''}">${esc(t(`area.${g.area}`))}</span>
+          <span class="goal__area ${g.moved ? 'moved' : ''}">${esc(areaName(g.area))}</span>
           <span class="gcard__vis ${g.shared ? 'is-shared' : ''}">${icon(g.shared ? 'eye' : 'lock')}${esc(t(g.shared ? 'goal.sharedShort' : 'goal.private'))}</span>
         </span>
         <span class="goal__title">${esc(gt(g, 'title'))}</span>
@@ -308,7 +312,7 @@ function goalsList() {
       <p class="slots__text">${esc(t('goals.set', { n: active.length }))}</p>
     </header>
     <div class="body">
-      ${used.length > 1 ? `<div class="chips">${chip('all', t('goals.all'))}${used.map((a) => chip(a, t(`area.${a}`))).join('')}</div>` : ''}
+      <div class="chips">${chip('all', t('goals.all'))}${used.map((a) => chip(a, areaName(a))).join('')}<button type="button" class="chips__add" data-act="area-add" aria-label="${esc(t('area.add'))}">${icon('plus')}</button></div>
       <section><ul class="glist">${cards}</ul></section>
       ${add}
       ${arch}
@@ -331,7 +335,7 @@ function goalDetail(g) {
   return `
     <header class="hero">
       <button type="button" class="back" data-act="goal-back">${icon('back')}${esc(t('goals.title'))}</button>
-      <div><span class="sticker">${esc(t(`area.${g.area}`))}</span></div>
+      <div><span class="sticker">${esc(areaName(g.area))}</span></div>
       <h1 class="gd__title">${esc(gt(g, 'title'))}</h1>
       <div class="gd__prog">
         <p class="day__num day__num--md"><b>${pct(g)}</b><i>%</i></p>
@@ -381,7 +385,7 @@ function goalFormHtml() {
     <form class="gform" data-form="goal" novalidate>
       <div class="field"><label for="gf-title">${esc(t('form.title'))}</label><input id="gf-title" data-gfield="title" maxlength="90" value="${esc(f.title)}" placeholder="${esc(t('form.title.ph'))}" /></div>
       <div class="field"><span class="field__label" id="gf-area">${esc(t('form.area'))}</span>
-        <div class="areas" role="group" aria-labelledby="gf-area">${AREAS.map((a) => `<button type="button" data-act="form-area" data-area="${a}" aria-pressed="${f.area === a}">${esc(t(`area.${a}`))}</button>`).join('')}</div></div>
+        <div class="areas" role="group" aria-labelledby="gf-area">${allAreas().map((a) => `<button type="button" data-act="form-area" data-area="${a}" aria-pressed="${f.area === a}">${esc(areaName(a))}</button>`).join('')}</div></div>
       <div class="field"><label for="gf-why">${esc(t('form.why'))}</label><textarea id="gf-why" data-gfield="why" maxlength="240" placeholder="${esc(t('form.why.ph'))}">${esc(f.why)}</textarea></div>
       <div class="field"><label for="gf-date">${esc(t('form.date'))}</label><input id="gf-date" data-gfield="date" type="date" min="2027-01-01" max="2027-12-31" value="${esc(f.date)}" /></div>
       ${f.err ? `<p class="err" role="alert">${esc(t(f.err))}</p>` : ''}
@@ -503,7 +507,7 @@ function habitDetail(h) {
   return `
     <header class="hero">
       <button type="button" class="back" data-act="hab-back">${icon('back')}${esc(t('tab.habits'))}</button>
-      <div><span class="sticker">${esc(t(`area.${h.area}`))}</span></div>
+      <div><span class="sticker">${esc(areaName(h.area))}</span></div>
       <h1 class="gd__title">${esc(gt(h, 'name'))}</h1>
       <div class="gd__prog">
         <p class="day__num day__num--md"><b>${monthPct(h, today)}</b><i>%</i></p>
@@ -556,7 +560,7 @@ function habitFormHtml() {
       <div class="field"><span class="field__label">${esc(t('hform.schedule'))}</span>
         <div class="areas areas--often">${types.map(([k, label]) => `<button type="button" data-act="hform-type" data-type="${k}" aria-pressed="${f.type === k}">${esc(label)}</button>`).join('')}</div>${extra}</div>
       <div class="field"><span class="field__label">${esc(t('form.area'))}</span>
-        <div class="areas">${AREAS.map((a) => `<button type="button" data-act="hform-area" data-area="${a}" aria-pressed="${f.area === a}">${esc(t(`area.${a}`))}</button>`).join('')}</div></div>
+        <div class="areas">${allAreas().map((a) => `<button type="button" data-act="hform-area" data-area="${a}" aria-pressed="${f.area === a}">${esc(areaName(a))}</button>`).join('')}</div></div>
       <div class="field"><span class="field__label">${esc(t('hform.time'))}</span>
         <div class="remind">
           <button type="button" class="chipbtn" data-act="hform-remind" data-time="" aria-pressed="${!f.remind}">${esc(t('hform.noremind'))}</button>
@@ -1090,6 +1094,13 @@ function sheetHtml() {
   if (state.sheet === 'goal-form' && state.goalForm) return `${head(t(state.goalForm.id ? 'goal.edit' : 'form.new'))}${goalFormHtml()}`;
   if (state.sheet === 'habit-form' && state.habForm) return `${head(t(state.habForm.id ? 'hab.edit' : 'hform.new'))}${habitFormHtml()}`;
   if (state.sheet === 'msg-form' && state.msgForm) return `${head(t('share.title'))}${msgFormHtml()}`;
+  if (state.sheet === 'area-form') return `${head(t('area.add'))}
+    <form class="gform" data-form="area" novalidate>
+      <div class="field"><label for="af-name">${esc(t('area.name'))}</label><input id="af-name" maxlength="24" placeholder="${esc(t('area.name.ph'))}" autocomplete="off" /></div>
+      ${ownAreas().length ? `<div class="field"><span class="field__label">${esc(t('area.yours'))}</span><div class="areas">${ownAreas().map((c) => `<button type="button" class="is-own" data-act="area-del" data-id="${c.id}" aria-label="${esc(t('tform.del'))}: ${esc(c.name)}">${esc(c.name)}${icon('x')}</button>`).join('')}</div></div>` : ''}
+      <p class="hint hint--sm">${esc(t('area.hint'))}</p>
+      <button class="btn" type="submit">${esc(t('area.save'))}</button>
+    </form>`;
   if (state.sheet === 'task-form' && state.taskForm) return `${head(t(state.taskForm.id ? 'tform.edit' : 'tform.new'))}${taskFormHtml()}`;
   if (state.sheet === 'pass') {
     const starts = new Date(event.startsAt);
@@ -1291,6 +1302,12 @@ function act(el) {
   else if (a === 'goal-open') { state.tab = 'goals'; state.goalId = el.dataset.id; state.adding = null; }
   else if (a === 'goal-back') { state.goalId = null; state.adding = null; }
   else if (a === 'goal-filter') state.goalFilter = el.dataset.area;
+  else if (a === 'area-add') state.sheet = 'area-form';
+  else if (a === 'area-del') { // goals and habits in it move back to Personal
+    const id = el.dataset.id;
+    state.data.customAreas = ownAreas().filter((c) => c.id !== id);
+    [...state.data.goals, ...state.data.habits].forEach((x) => { if (x.area === id) x.area = 'personal'; });
+  }
   else if (a === 'add-open') state.adding = el.dataset.kind;
   else if (a === 'ms') {
     const g = openGoal();
@@ -1393,6 +1410,15 @@ document.addEventListener('submit', (e) => {
   } else if (form === 'review') {
     if (state.reviewWeek) state.reviewWeek = null; else state.review = false;
     toast(t('toast.preview'));
+  } else if (form === 'area') {
+    const name = $('#af-name').value.trim().replace(/\s+/g, ' ');
+    const taken = allAreas().some((a) => areaName(a).toLowerCase() === name.toLowerCase());
+    if (name.length >= 2 && !taken && ownAreas().length < 6) {
+      const id = `c${Date.now()}`;
+      ownAreas().push({ id, name });
+      state.goalFilter = id; state.sheet = null;
+      toast(t('area.added'));
+    } else if (taken) toast(t('area.taken'));
   } else if (form === 'gratitude') {
     const text = $('#gr-input').value.trim();
     if (text) { (state.data.gratitude[todayISO()] ||= []).push(text); toast(t('toast.preview')); }
