@@ -797,3 +797,11 @@ button.review { width: 100%; text-align: left; }
 .gr__private { padding: 0 4px 2px; font-size: 12.5px; }
 
 .row__sub .subic { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; stroke-width: 2.5; color: var(--gold-deep); }
+
+/* the day and time boxes are real, visible inputs: they open the picker on phones and can be typed in on a computer */
+.chipbtn--field { padding-right: 6px; }
+.chipbtn--field .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.chipbtn--field input { height: 34px; min-width: 0; border: 0; background: none; padding: 0 2px; font: inherit; font-size: 14px; font-weight: 800; color: inherit; }
+.chipbtn--field input:focus { outline: none; }
+.quickadd .chipbtn--field.is-on input { color-scheme: dark; }
+.chipbtn--field:focus-within { border-color: var(--emerald); }
