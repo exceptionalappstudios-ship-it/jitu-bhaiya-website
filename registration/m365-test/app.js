@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=bd63ad37';
-import { event, sample, DATA_V } from './data.js?v=bd63ad37';
+import { LANGS, makeT } from './i18n.js?v=d95ed34b';
+import { event, sample, DATA_V } from './data.js?v=d95ed34b';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,7 +33,7 @@ const state = {
   habForm: null, // { id?, name, area, type, days, times, remind, err } while the habit sheet is open
   taskForm: null, // { id?, title, due, pri, repeat, err } while the task sheet is open
   focusTask: false, // put the cursor in the quick task box after the next render
-  convId: null, // the chat open in Connect: jitu | community | team
+  convId: null, // the chat open in Connect: jitu | community
   msgForm: null, // { to, text, files, err } while the share-a-win sheet is open
   draft: { text: '', files: [], err: '' }, // what is being written in the open conversation
   toBottom: false, // scroll the conversation to its newest message after the next render
@@ -49,8 +49,8 @@ let t = makeT(state.lang);
 const PATHS = {
   home: 'M3 11 12 3l9 8v10h-6v-6H9v6H3z',
   goals: 'M3 20 10 8l4 6 2-3 5 9z M10 8V3l4 2-4 2',
-  habits: 'M4 4h16v16H4z M8 12l3 3 5-6',
-  day: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M12 1v3 M12 20v3 M1 12h3 M20 12h3 M4.2 4.2l2.1 2.1 M17.7 17.7l2.1 2.1 M4.2 19.8l2.1-2.1 M17.7 6.3l2.1-2.1',
+  habits: 'M4 12a8 8 0 0 1 13.7-5.7L20 8.5 M20 4v4.5h-4.5 M20 12a8 8 0 0 1-13.7 5.7L4 15.5 M4 20v-4.5h4.5',
+  day: 'M4 4h16v16H4z M8 12l3 3 5-6',
   connect: 'M4 4h16v12H10l-5 4v-4H4z',
   bell: 'M6 17v-6a6 6 0 0 1 12 0v6l2 2H4z M10 21h4',
   plus: 'M12 5v14 M5 12h14',
@@ -71,7 +71,6 @@ const PATHS = {
   people: 'M3 20v-3l4-3h4l4 3v3z M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M16 5a3 3 0 0 1 0 6 M17 14l4 3v3h-3',
   heart: 'M12 20 4 12a4.6 4.6 0 0 1 8-4.4A4.6 4.6 0 0 1 20 12z',
   share: 'M12 15V3 M7 8l5-5 5 5 M5 12v8h14v-8',
-  help: 'M4 4h16v12H10l-5 4v-4H4z M10 8.5a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1.1 M12 13.5h.01',
   flag: 'M6 21V4 M6 4h11l-2.5 4.5L17 13H6',
 };
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
@@ -341,7 +340,7 @@ function goalDetail(g) {
       <section>
         <div class="card share">
           <div class="share__col"><h3>${esc(t('goal.share.t'))}</h3><p>${esc(t(g.shared ? 'goal.share.on' : 'goal.share.off'))}</p></div>
-          <button type="button" class="switch" role="switch" aria-checked="${g.shared}" aria-label="${esc(t('goal.share.t'))}" data-act="goal-share"></button>
+          <button type="button" class="btn btn--green btn--sm" data-act="goal-share">${icon('send')}${esc(t(g.shared ? 'goal.share.again' : 'goal.share.send'))}</button>
         </div>
       </section>
       <div class="actions">
@@ -751,11 +750,11 @@ function gate() {
     </div>`;
 }
 
-// ---------- connect: three chats, like a messages app ----------
-// Jitu bhaiya (private), Community (everyone in MAGIC 365) and the team (help).
+// ---------- connect: two chats, like a messages app ----------
+// Jitu bhaiya (private) and Community (everyone in MAGIC 365).
 // Every place something is written says who will see it. No categories and no statuses.
-const CHATS = ['jitu', 'community', 'team'];
-const CHAT_ICON = { jitu: 'connect', community: 'people', team: 'help' };
+const CHATS = ['jitu', 'community'];
+const CHAT_ICON = { jitu: 'connect', community: 'people' };
 const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const FILE_MAX = 5 * 1024 * 1024;
 const FILE_COUNT = 3;
@@ -764,7 +763,7 @@ const openConv = () => chat(state.convId);
 const lastMsg = (c) => c.messages[c.messages.length - 1];
 const unreadCount = () => state.data.conversations.filter((c) => c.unread).length;
 const chatName = (id) => t(id === 'community' ? 'cn.community' : `cn.${id}`);
-const whoName = (from) => (from === 'me' ? t('cn.you') : from === 'jitu' || from === 'team' ? t(`cn.${from}`) : tx(state.data.people[from]?.name || ''));
+const whoName = (from) => (from === 'me' ? t('cn.you') : from === 'jitu' ? t('cn.jitu') : tx(state.data.people[from]?.name || ''));
 const announcements = () => chat('community').messages.filter((m) => m.announce);
 const isoDay = (at) => isoOf(dayStamp(istParts(new Date(at))));
 const clock = (at) => fmt(new Date(at), { hour: 'numeric', minute: '2-digit' });
@@ -819,6 +818,7 @@ function bubble(m, c) {
     <li class="bub ${mine ? 'bub--me' : 'bub--them'}" data-mid="${m.id}">
       ${mine ? '' : `<span class="bub__who">${esc(whoName(m.from))}${m.sample ? `<span class="note__tag">${esc(t(c.id === 'community' ? 'msg.sample.post' : 'msg.sample'))}</span>` : ''}</span>`}
       ${m.win ? `<span class="bub__ref">${spark()}${esc(t('share.tag'))}</span>` : ''}
+      ${m.goalId && state.data.goals.find((g) => g.id === m.goalId) ? `<span class="bub__ref">${icon('goals')}${esc(gt(state.data.goals.find((g) => g.id === m.goalId), 'title'))}</span>` : ''}
       ${m.body ? `<p>${esc(tx(m.body))}</p>` : ''}
       ${files}
       <span class="bub__meta">${cheer}<time>${esc(clock(m.at))}</time></span>
@@ -935,7 +935,7 @@ function skeleton() {
 }
 
 function tabbar() {
-  return ['home', 'goals', 'habits', 'day', 'connect'].map((id) => `
+  return ['home', 'goals', 'day', 'habits', 'connect'].map((id) => `
     <button type="button" data-act="tab" data-tab="${id}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(id)}${id === 'connect' && unreadCount() ? '<i class="tabdot"></i>' : ''}<span>${esc(t(`tab.${id}`))}</span></button>`).join('');
 }
 
@@ -943,7 +943,7 @@ function tabbar() {
 function sheetHtml() {
   const head = (title) => `<span class="sheet__grip"></span><div class="sheet__head"><h2 class="display sheet__title">${esc(title)}</h2><button type="button" class="sheet__x" data-act="close" aria-label="${esc(t('close'))}">${icon('x')}</button></div>`;
   if (state.sheet === 'quick') {
-    const items = [['task', 'habits', 'day'], ['habit', 'plus', 'habits'], ['goal', 'goals', 'goals'], ['msg', 'connect', 'connect']];
+    const items = [['task', 'day', 'day'], ['habit', 'habits', 'habits'], ['goal', 'goals', 'goals'], ['msg', 'connect', 'connect']];
     return `${head(t('quick.title'))}<ul class="quick">${items.map(([k, ic, tab]) => `
       <li><button type="button" data-act="quick" data-k="${k}" data-tab="${tab}">${icon(ic)}<span>${esc(t(`quick.${k}`))}</span>${icon('go', 'go')}</button></li>`).join('')}</ul>`;
   }
@@ -1157,7 +1157,14 @@ function act(el) {
     const m = g.milestones.find((x) => x.id === el.dataset.id);
     m.done = !m.done;
     if (m.done) { state.just = m.id; g.moved = true; }
-  } else if (a === 'goal-share') { const g = openGoal(); g.shared = !g.shared; }
+  } else if (a === 'goal-share') { // the goal goes to Jitu bhaiya as a message in his chat
+    const g = openGoal();
+    const m = sendMessage(chat('jitu'), [g.milestones.length ? t('goal.share.msg', { p: pct(g) }) : '', gt(g, 'why')].filter(Boolean).join(' · '), []);
+    m.goalId = g.id; g.shared = true;
+    Object.assign(state, { tab: 'connect', goalId: null, adding: null });
+    openChat('jitu');
+    toast(t('msg.sentToast'));
+  }
   else if (a === 'goal-archive') { openGoal().archived = true; state.goalId = null; toast(t('goal.archivedToast')); }
   else if (a === 'goal-restore') {
     if (activeGoals().length >= MAX_GOALS) toast(t('goals.full'));

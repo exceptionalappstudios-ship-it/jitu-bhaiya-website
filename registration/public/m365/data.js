@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 6;
+export const DATA_V = 7;
 
 export function sample() {
   return {
@@ -79,8 +79,8 @@ export function sample() {
       '2027-01-15': { wins: ['s.r1w', 's.win'] },
       '2027-01-14': { wins: ['s.g1u'] },
     },
-    // Connect: three chats. "jitu" is private, "community" is read by everyone in MAGIC 365,
-    // "team" is help. Announcements are messages in the community chat with announce: true.
+    // Connect: two chats. "jitu" is private, "community" is read by everyone in MAGIC 365.
+    // Announcements are messages in the community chat with announce: true.
     people: { p1: { name: 's.m1' }, p2: { name: 's.m2' }, p3: { name: 's.m3' } },
     conversations: [
       { id: 'jitu', unread: true, messages: [
@@ -94,11 +94,6 @@ export function sample() {
         { id: 'u2', from: 'p2', body: 's.u2', at: '2027-01-14T20:40:00+05:30', sample: true, win: true, cheers: 9, files: [] },
         { id: 'a2', from: 'jitu', announce: true, title: 's.a2t', body: 's.a2b', at: '2027-01-15T18:00:00+05:30', sample: true },
         { id: 'u3', from: 'p3', body: 's.u3', at: '2027-01-16T07:05:00+05:30', sample: true, win: true, cheers: 3, files: [] },
-      ] },
-      { id: 'team', unread: false, messages: [
-        { id: 'm3', from: 'me', body: 's.c2', at: '2027-01-05T09:02:00+05:30', files: [] },
-        { id: 'm4', from: 'team', body: 's.c2r', at: '2027-01-05T11:40:00+05:30', sample: true, files: [] },
-        { id: 'm6', from: 'me', body: 's.c2b', at: '2027-01-06T06:45:00+05:30', files: [] },
       ] },
     ],
   };
