@@ -86,6 +86,7 @@ function draw() {
 
 async function load() {
   const res = await fetch('/api/admin/registrations');
+  if (res.status === 401) { location.replace(`/admin-login?next=${encodeURIComponent(location.pathname)}`); return; }
   if (!res.ok) return;
   const d = await res.json();
   all = d.registrations;
@@ -196,4 +197,9 @@ $('#sent').addEventListener('click', async (e) => {
   if (!b || !confirm('Remove this message from Updates in the app? Phones that already got it keep it.')) return;
   await fetch(`/api/admin/notifications/${b.dataset.del}`, { method: 'DELETE' });
   loadSent();
+});
+
+document.getElementById('signout')?.addEventListener('click', async () => {
+  await fetch('/api/admin-logout', { method: 'POST' }).catch(() => {});
+  location.replace('/admin-login');
 });

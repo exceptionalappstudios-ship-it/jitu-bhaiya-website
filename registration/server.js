@@ -477,18 +477,52 @@ async function checkScreenshot(id) {
 }
 
 // ---------- admin ----------
+// Sign-in: a login form sets a signed cookie for 30 days. Basic auth still works for scripts.
+const ADMIN_DAYS = 30;
+const adminKey = () => crypto.createHash('sha256').update(`admin:${config.adminUser}:${config.adminPassword}`).digest();
+const signAdmin = (exp) => `${exp}.${crypto.createHmac('sha256', adminKey()).update(String(exp)).digest('base64url')}`;
+function adminCookieOk(req) {
+  const v = /(?:^|;\s*)rsadmin=([0-9]+\.[A-Za-z0-9_-]+)/.exec(req.headers.cookie || '')?.[1];
+  if (!v) return false;
+  const exp = Number(v.split('.')[0]);
+  if (!(exp > Date.now())) return false;
+  const a = Buffer.from(v), b = Buffer.from(signAdmin(exp));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function adminCredsOk(user, pass) {
+  const h = (x) => crypto.createHash('sha256').update(String(x)).digest();
+  const okUser = crypto.timingSafeEqual(h(user), h(config.adminUser));
+  const okPass = crypto.timingSafeEqual(h(pass), h(config.adminPassword));
+  return okUser && okPass;
+}
 function requireAdmin(req, res, next) {
   if (!config.adminPassword) return res.status(503).send('Set ADMIN_PASSWORD to use the admin page.');
+  if (adminCookieOk(req)) return next();
   const [scheme, value] = String(req.headers.authorization || '').split(' ');
   if (scheme === 'Basic' && value) {
     const [user, ...rest] = Buffer.from(value, 'base64').toString().split(':');
-    const h = (x) => crypto.createHash('sha256').update(x).digest();
-    const okUser = crypto.timingSafeEqual(h(user), h(config.adminUser));
-    const okPass = crypto.timingSafeEqual(h(rest.join(':')), h(config.adminPassword));
-    if (okUser && okPass) return next();
+    if (adminCredsOk(user, rest.join(':'))) return next();
   }
-  res.set('WWW-Authenticate', 'Basic realm="MAGIC 365 admin"').status(401).send('Login required.');
+  if (req.baseUrl === '/api/admin') return res.status(401).json({ error: 'Please sign in again.' });
+  res.redirect(302, `/admin-login?next=${encodeURIComponent(req.originalUrl)}`);
 }
+const loginHits = new Map();
+app.post('/api/admin-login', wrap(async (req, res) => {
+  const now = Date.now();
+  const hits = (loginHits.get(req.ip) || []).filter((t) => now - t < 15 * 60_000);
+  if (hits.length >= 10) return res.status(429).json({ error: 'Too many tries. Please wait 15 minutes.' });
+  if (!config.adminPassword || !adminCredsOk(String(req.body?.user || '').trim(), String(req.body?.password || ''))) {
+    hits.push(now); loginHits.set(req.ip, hits);
+    if (loginHits.size > 5000) loginHits.clear();
+    return res.status(401).json({ error: 'Wrong username or password.' });
+  }
+  loginHits.delete(req.ip);
+  const exp = now + ADMIN_DAYS * 864e5;
+  res.cookie('rsadmin', signAdmin(exp), { maxAge: ADMIN_DAYS * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure || req.headers['x-forwarded-proto'] === 'https', path: '/' });
+  res.json({ ok: true });
+}));
+app.post('/api/admin-logout', (_req, res) => { res.clearCookie('rsadmin', { path: '/' }); res.json({ ok: true }); });
+app.get('/admin-login', (_req, res) => { res.set('Cache-Control', 'no-store'); res.sendFile(path.join(__dirname, 'public/admin-login.html')); });
 
 app.use('/admin', requireAdmin, (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 app.use('/api/admin', requireAdmin, (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
