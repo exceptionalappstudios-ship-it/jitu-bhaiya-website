@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 11;
+export const DATA_V = 12;
 
 export function sample() {
   return {
@@ -86,12 +86,12 @@ export function sample() {
     // Announcements are messages in the community chat with announce: true.
     people: { p1: { name: 's.m1' }, p2: { name: 's.m2' }, p3: { name: 's.m3' } },
     conversations: [
-      { id: 'jitu', unread: true, messages: [
+      { id: 'jitu', unread: 1, messages: [
         { id: 'm5', from: 'me', body: 's.c3', at: '2027-01-14T07:15:00+05:30', win: true, files: [{ name: 'morning-run.jpg', kind: 'image', size: 412000 }] },
         { id: 'm1', from: 'me', body: 's.c1', at: '2027-01-14T21:10:00+05:30', files: [] },
         { id: 'm2', from: 'jitu', body: 's.c1r', at: '2027-01-15T08:20:00+05:30', sample: true, files: [] },
       ] },
-      { id: 'community', unread: true, messages: [
+      { id: 'community', unread: 3, messages: [
         { id: 'a1', from: 'jitu', announce: true, title: 's.a1t', body: 's.note', at: '2027-01-03T21:30:00+05:30', sample: true },
         { id: 'u1', from: 'p1', body: 's.u1', at: '2027-01-12T06:10:00+05:30', sample: true, win: true, cheers: 14, files: [] },
         { id: 'u2', from: 'p2', body: 's.u2', at: '2027-01-14T20:40:00+05:30', sample: true, win: true, cheers: 9, files: [] },
