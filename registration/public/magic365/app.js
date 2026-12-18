@@ -9,6 +9,10 @@ const ua = navigator.userAgent;
 const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/.test(ua);
 const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// Opened from a home-screen icon but showing the browser: an old icon (the app moved). Ask to re-add.
+const staleIcon = !(window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)
+  && new URLSearchParams(location.search).get('source') === 'homescreen';
+if (staleIcon) localStorage.removeItem('m365.installed');
 const state = { installed: standalone || localStorage.getItem('m365.installed') === '1', notify: false };
 let deferredPrompt = null;
 let cfg = { pushKey: null };
@@ -25,6 +29,19 @@ if (token) {
     history.replaceState(null, '', `${location.pathname}?${params}${location.hash}`);
   }
 }
+
+// Splash: shows while the seat loads, at least long enough for the animation to land.
+const splashStart = performance.now();
+const firstOpen = !sessionStorage.getItem('m365.splash');
+sessionStorage.setItem('m365.splash', '1');
+if (!firstOpen) $('#splash').remove();
+function hideSplash() {
+  const el = $('#splash');
+  if (!el) return;
+  const wait = Math.max(0, 1600 - (performance.now() - splashStart));
+  setTimeout(() => { el.classList.add('is-out'); setTimeout(() => el.remove(), 600); }, wait);
+}
+setTimeout(hideSplash, 4000); // never hold the app back on a slow network
 
 function event(kind) {
   if (!token) return;
@@ -330,11 +347,15 @@ $('#login-form').addEventListener('submit', async (e) => {
   }
   cfg = await fetch('/api/config').then((r) => r.json()).catch(() => cfg);
   $('#join').hidden = Boolean(token);
+  $('#stale').hidden = !staleIcon;
+  if (!token) $('#skeleton').hidden = true;
   $('#login').hidden = Boolean(token);
   if (cfg.authMode === 'otp') $('#login-btn').textContent = 'Send me a code';
   if (location.hash === '#updates') showTab('updates');
   if (standalone) event('opened_standalone');
   await Promise.all([refreshSeat(), refreshUpdates()]);
+  $('#skeleton').hidden = true;
+  hideSplash();
   if (localStorage.getItem('m365.allset') === '1' && (standalone || state.installed)) {
     finishSetup();
   } else {

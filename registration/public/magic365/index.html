@@ -20,6 +20,18 @@
   <link rel="stylesheet" href="/magic365/app.css" />
 </head>
 <body>
+  <div class="splash" id="splash" aria-hidden="true">
+    <svg class="splash__logo" viewBox="-160 -170 320 320">
+      <defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe07a"/><stop offset=".55" stop-color="#ffc41a"/><stop offset="1" stop-color="#e09a00"/></linearGradient></defs>
+      <circle class="splash__glow" r="150" fill="#ffc41a"/>
+      <g class="splash__ticks" stroke="#ffc41a" stroke-linecap="round" stroke-width="10"><line y1="-128" y2="-108" transform="rotate(30)" style="--i:0"/><line y1="-128" y2="-108" transform="rotate(60)" style="--i:1"/><line y1="-128" y2="-108" transform="rotate(90)" style="--i:2"/><line y1="-128" y2="-108" transform="rotate(120)" style="--i:3"/><line y1="-128" y2="-108" transform="rotate(150)" style="--i:4"/><line y1="-128" y2="-108" transform="rotate(180)" style="--i:5"/><line y1="-128" y2="-108" transform="rotate(210)" style="--i:6"/><line y1="-128" y2="-108" transform="rotate(240)" style="--i:7"/><line y1="-128" y2="-108" transform="rotate(270)" style="--i:8"/><line y1="-128" y2="-108" transform="rotate(300)" style="--i:9"/><line y1="-128" y2="-108" transform="rotate(330)" style="--i:10"/></g>
+      <path class="splash__star" d="M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z" fill="url(#sg)"/>
+      <path class="splash__mini" d="M0 -142 C3 -126 6 -123 20 -120 C6 -117 3 -114 0 -98 C-3 -114 -6 -117 -20 -120 C-6 -123 -3 -126 0 -142 Z" fill="#fff"/>
+    </svg>
+    <p class="splash__name">MAGIC 365</p>
+    <p class="splash__tag">Your companion for 2027</p>
+    <span class="splash__bar"><i></i></span>
+  </div>
   <main class="app">
     <div class="brand">
       <img src="/img/icon.svg" alt="" width="48" height="48" />
@@ -45,6 +57,12 @@
         <p class="login__err" id="login-err" role="alert" hidden></p>
         <button class="btn btn--ghost" type="submit" id="login-btn">Open my pass</button>
       </form>
+    </section>
+
+    <section class="panel skeleton" id="skeleton" aria-label="Loading your seat"><i></i><i></i><i></i></section>
+    <section class="panel stale" id="stale" hidden>
+      <h2>Please add MAGIC 365 again</h2>
+      <p>The app moved to a new address, so this home-screen icon opens in the browser. Delete the old icon (press and hold it, then Remove App), then follow the steps below to add it again.</p>
     </section>
 
     <!-- Registered: live seat status -->
