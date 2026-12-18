@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=d21434ce';
-import { event, sample, DATA_V } from './data.js?v=d21434ce';
+import { LANGS, makeT } from './i18n.js?v=80133a98';
+import { event, sample, DATA_V } from './data.js?v=80133a98';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -530,6 +530,7 @@ function habitDetail(h) {
 }
 
 const IDEAS = ['meditate', 'kriya', 'walk', 'read', 'gratitude', 'water', 'journal'];
+const REMIND = ['07:00', '13:00', '21:00'];
 function habitFormHtml() {
   const f = state.habForm;
   const types = [['daily', t('sch.daily')], ['days', t('sch.days')], ['weekly', t('sch.weekly.short')]];
@@ -541,12 +542,17 @@ function habitFormHtml() {
   return `
     <form class="gform" data-form="habit" novalidate>
       <div class="field"><label for="hf-name">${esc(t('hform.name'))}</label><input id="hf-name" data-hfield="name" maxlength="60" value="${esc(f.name)}" placeholder="${esc(t('hform.name.ph'))}" /></div>
-      ${f.id ? '' : `<div class="field"><span class="field__label">${esc(t('hform.ideas'))}</span><div class="areas">${IDEAS.map((k) => `<button type="button" data-act="hform-idea" data-idea="${k}" aria-pressed="${f.name === t(`idea.${k}`)}">${esc(t(`idea.${k}`))}</button>`).join('')}</div></div>`}
+      ${f.id ? '' : `<div class="field"><span class="field__label">${esc(t('hform.ideas'))}</span><div class="areas areas--ideas">${IDEAS.map((k) => `<button type="button" data-act="hform-idea" data-idea="${k}" aria-pressed="${f.name === t(`idea.${k}`)}">${esc(t(`idea.${k}`))}</button>`).join('')}</div></div>`}
       <div class="field"><span class="field__label">${esc(t('hform.schedule'))}</span>
-        <div class="areas">${types.map(([k, label]) => `<button type="button" data-act="hform-type" data-type="${k}" aria-pressed="${f.type === k}">${esc(label)}</button>`).join('')}</div>${extra}</div>
+        <div class="areas areas--often">${types.map(([k, label]) => `<button type="button" data-act="hform-type" data-type="${k}" aria-pressed="${f.type === k}">${esc(label)}</button>`).join('')}</div>${extra}</div>
       <div class="field"><span class="field__label">${esc(t('form.area'))}</span>
         <div class="areas">${AREAS.map((a) => `<button type="button" data-act="hform-area" data-area="${a}" aria-pressed="${f.area === a}">${esc(t(`area.${a}`))}</button>`).join('')}</div></div>
-      <div class="field"><label for="hf-time">${esc(t('hform.time'))}</label><input id="hf-time" data-hfield="remind" type="time" value="${esc(f.remind)}" /></div>
+      <div class="field"><span class="field__label">${esc(t('hform.time'))}</span>
+        <div class="remind">
+          <button type="button" class="chipbtn" data-act="hform-remind" data-time="" aria-pressed="${!f.remind}">${esc(t('hform.noremind'))}</button>
+          ${REMIND.map((x) => `<button type="button" class="chipbtn" data-act="hform-remind" data-time="${x}" aria-pressed="${f.remind === x}">${esc(clock(`2027-01-04T${x}:00+05:30`))}</button>`).join('')}
+          <label class="chipbtn chipbtn--field ${f.remind && !REMIND.includes(f.remind) ? 'is-on' : ''}">${icon('bell')}<span>${esc(t('hform.picktime'))}</span><input id="hf-time" data-hfield="remind" type="time" value="${esc(f.remind)}" aria-label="${esc(t('hform.picktime'))}" /></label>
+        </div></div>
       ${f.err ? `<p class="err" role="alert">${esc(t(f.err))}</p>` : ''}
       <button class="btn" type="submit">${esc(t('hform.save'))}</button>
     </form>`;
@@ -1240,6 +1246,7 @@ function act(el) {
     state.sheet = 'habit-form';
   } else if (a === 'hform-area') state.habForm.area = el.dataset.area;
   else if (a === 'hform-type') state.habForm.type = el.dataset.type;
+  else if (a === 'hform-remind') state.habForm.remind = el.dataset.time;
   else if (a === 'hform-idea') state.habForm.name = t(`idea.${el.dataset.idea}`);
   else if (a === 'hform-day') {
     const f = state.habForm; const d = Number(el.dataset.day);
@@ -1319,6 +1326,12 @@ document.addEventListener('click', (e) => {
   if (box && e.target !== box) { e.preventDefault(); box.focus(); try { box.showPicker(); } catch { /* typed in instead */ } }
 });
 document.addEventListener('change', (e) => { // the date box changes which "when" chip is lit
+  if (e.target.id === 'hf-time' && state.habForm) {
+    state.habForm.remind = e.target.value;
+    document.querySelectorAll('.remind [data-act="hform-remind"]').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.time === e.target.value)));
+    e.target.closest('label').classList.toggle('is-on', Boolean(e.target.value) && !REMIND.includes(e.target.value));
+    return;
+  }
   // The day and time boxes update in place where they can: a redraw here would swallow the tap on "+" that follows.
   if (e.target.dataset.addtime) { state.addTime = e.target.value; e.target.closest('label').classList.toggle('is-on', Boolean(e.target.value)); return; }
   if (e.target.dataset.adddue) {
