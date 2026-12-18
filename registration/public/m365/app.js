@@ -617,8 +617,8 @@ function todoPart(today) {
         <button type="button" class="chipbtn" data-act="add-due" data-due="" aria-pressed="${!addDue}">${esc(t('todo.any'))}</button>
         <button type="button" class="chipbtn" data-act="add-due" data-due="${today}" aria-pressed="${addDue === today}">${esc(t('hab.today'))}</button>
         <button type="button" class="chipbtn" data-act="add-due" data-due="${tomorrowISO()}" aria-pressed="${addDue === tomorrowISO()}">${esc(t('plan.tomorrow'))}</button>
-        <label class="chipbtn chipbtn--date ${custom ? 'is-on' : ''}">${icon('cal')}<span>${esc(custom ? shortDay(addDue) : t('todo.pick'))}</span><input type="date" data-adddue="1" min="${today}" value="${esc(addDue)}" aria-label="${esc(t('todo.pick'))}" /></label>
-        ${addDue ? `<label class="chipbtn chipbtn--date ${state.addTime ? 'is-on' : ''}">${icon('bell')}<span>${esc(state.addTime ? clock(`${addDue}T${state.addTime}:00+05:30`) : t('todo.time'))}</span><input type="time" data-addtime="1" value="${esc(state.addTime)}" aria-label="${esc(t('todo.time'))}" /></label>` : ''}
+        <label class="chipbtn chipbtn--field ${custom ? 'is-on' : ''}">${icon('cal')}<span class="sr">${esc(t('todo.pick'))}</span><input type="date" data-adddue="1" min="${today}" value="${esc(addDue)}" aria-label="${esc(t('todo.pick'))}" /></label>
+        ${addDue ? `<label class="chipbtn chipbtn--field ${state.addTime ? 'is-on' : ''}">${icon('bell')}<span>${esc(t('todo.time'))}</span><input type="time" data-addtime="1" value="${esc(state.addTime)}" aria-label="${esc(t('todo.time'))}" /></label>` : ''}
       </div>
     </form>
     <section>
@@ -1314,9 +1314,21 @@ document.addEventListener('input', (e) => {
   if (f === 'phone') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
   state.gate[f] = e.target.value;
 });
+document.addEventListener('click', (e) => {
+  const box = e.target.closest('.chipbtn--field')?.querySelector('input');
+  if (box && e.target !== box) { e.preventDefault(); box.focus(); try { box.showPicker(); } catch { /* typed in instead */ } }
+});
 document.addEventListener('change', (e) => { // the date box changes which "when" chip is lit
-  if (e.target.dataset.adddue) { state.addText = $('#task-input')?.value || ''; state.addDue = e.target.value; state.focusTask = true; render(); return; }
-  if (e.target.dataset.addtime) { state.addText = $('#task-input')?.value || ''; state.addTime = e.target.value; state.focusTask = true; render(); return; }
+  // The day and time boxes update in place where they can: a redraw here would swallow the tap on "+" that follows.
+  if (e.target.dataset.addtime) { state.addTime = e.target.value; e.target.closest('label').classList.toggle('is-on', Boolean(e.target.value)); return; }
+  if (e.target.dataset.adddue) {
+    const had = Boolean(state.addDue);
+    state.addText = $('#task-input')?.value || ''; state.addDue = e.target.value;
+    if (had !== Boolean(state.addDue)) { state.focusTask = true; render(); return; }
+    document.querySelectorAll('.quickadd [data-act="add-due"]').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.due === state.addDue)));
+    e.target.closest('label').classList.toggle('is-on', ![todayISO(), tomorrowISO()].includes(state.addDue));
+    return;
+  }
   if (e.target.dataset.tfield === 'due' && state.taskForm) render();
 });
 document.addEventListener('submit', (e) => {
