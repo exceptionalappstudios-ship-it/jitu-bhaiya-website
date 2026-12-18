@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=80133a98';
-import { event, sample, DATA_V } from './data.js?v=80133a98';
+import { LANGS, makeT } from './i18n.js?v=624fca60';
+import { event, sample, DATA_V } from './data.js?v=624fca60';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,6 +26,7 @@ const state = {
   winEditing: false,
   addDue: '', // the day chosen for the next quick task: '' is anytime, or an ISO date
   addTime: '', // its time, 'HH:MM', when a day is chosen
+  addGoal: '', // the goal the next quick task belongs to, if any
   addText: '', // what is typed in the quick task box, kept while the day is changed
   review: false, // the weekly reflection is open on Home
   goalId: null, // the goal open in the Goals tab
@@ -325,6 +326,7 @@ function goalDetail(g) {
     : `<button type="button" class="addline" data-act="add-open" data-kind="${kind}">${icon('plus')}${esc(label)}</button>`);
   const ups = g.updates.map((u) => `<li><time>${esc(fmt(new Date(u.at), { day: 'numeric', month: 'short' }))}</time><p>${esc(gt(u, 'text'))}</p></li>`).join('');
   const why = gt(g, 'why');
+  const gtasks = state.data.tasks.filter((x) => x.goalId === g.id).sort((a, b) => Number(a.done) - Number(b.done));
   return `
     <header class="hero">
       <button type="button" class="back" data-act="goal-back">${icon('back')}${esc(t('goals.title'))}</button>
@@ -343,6 +345,13 @@ function goalDetail(g) {
         <div class="card">
           ${g.milestones.length ? `<ul class="rows">${ms}</ul>` : `<p class="empty">${esc(t('goal.ms.empty'))}</p>`}
           ${addBox('ms', t('goal.ms.add'), t('goal.ms.ph'))}
+        </div>
+      </section>
+      <section>
+        ${secHead(t('goal.todos'), gtasks.length ? t('count', { d: gtasks.filter((x) => x.done).length, n: gtasks.length }) : '')}
+        <div class="card">
+          ${gtasks.length ? `<ul class="rows rows--clip">${gtasks.map((x) => taskRow(x, todayISO(), true)).join('')}</ul>` : `<p class="empty">${esc(t('goal.todos.empty'))}</p>`}
+          <button type="button" class="addline" data-act="task-open" data-goal="${g.id}">${icon('plus')}${esc(t('goal.todos.add'))}</button>
         </div>
       </section>
       <section>
@@ -587,13 +596,15 @@ function myDay() {
 
 // ----- to-do: tasks with a day, a high priority mark and an optional repeat -----
 const timeOf = (x) => (x.due && x.time ? clock(`${x.due}T${x.time}:00+05:30`) : '');
-function taskRow(x, today) {
+function taskRow(x, today, hideGoal) {
   const bits = [];
   if (x.due && !x.done && x.due < today) bits.push(t('todo.carried', { date: shortDay(x.due) }));
   else if (x.due > today) bits.push(shortDay(x.due));
   if (timeOf(x)) bits.push(timeOf(x));
   if (x.pri === 'high') bits.push(t('todo.high'));
   if (x.repeat) bits.push(t(`todo.rep.${x.repeat}`));
+  const goal = !hideGoal && x.goalId ? state.data.goals.find((g) => g.id === x.goalId && !g.archived) : null;
+  if (goal) bits.push(gt(goal, 'title'));
   return `
     <li class="hrow ${x.pri === 'high' && !x.done ? 'hrow--high' : ''}">
       <button type="button" class="hrow__tick" data-act="task-toggle" data-id="${x.id}" aria-pressed="${x.done}" aria-label="${esc(t('aria.done'))}: ${esc(tx(x.title))}"><span class="tick ${x.done ? 'is-done' : ''} ${state.just === x.id ? 'just' : ''}">${icon('check')}</span></button>
@@ -624,6 +635,7 @@ function todoPart(today) {
         <button type="button" class="chipbtn" data-act="add-due" data-due="${today}" aria-pressed="${addDue === today}">${esc(t('hab.today'))}</button>
         <button type="button" class="chipbtn" data-act="add-due" data-due="${tomorrowISO()}" aria-pressed="${addDue === tomorrowISO()}">${esc(t('plan.tomorrow'))}</button>
         <label class="chipbtn chipbtn--field ${custom ? 'is-on' : ''}">${icon('cal')}<span class="sr">${esc(t('todo.pick'))}</span><input type="date" data-adddue="1" min="${today}" value="${esc(addDue)}" aria-label="${esc(t('todo.pick'))}" /></label>
+        ${activeGoals().length ? `<label class="chipbtn chipbtn--field chipbtn--goal ${state.addGoal ? 'is-on' : ''}">${icon('goals')}<select data-addgoal="1" aria-label="${esc(t('tform.goal'))}"><option value="">${esc(t('todo.goal'))}</option>${activeGoals().map((g) => `<option value="${g.id}" ${state.addGoal === g.id ? 'selected' : ''}>${esc(gt(g, 'title'))}</option>`).join('')}</select></label>` : ''}
         ${addDue ? `<label class="chipbtn chipbtn--field ${state.addTime ? 'is-on' : ''}">${icon('bell')}<span>${esc(t('todo.time'))}</span><input type="time" data-addtime="1" value="${esc(state.addTime)}" aria-label="${esc(t('todo.time'))}" /></label>` : ''}
       </div>
     </form>
@@ -649,6 +661,8 @@ function taskFormHtml() {
       <button type="button" class="switchrow" data-act="tform-pri" aria-pressed="${f.pri === 'high'}">${icon('flag')}<span>${esc(t('todo.high'))}</span><i class="switch"></i></button>
       ${f.due ? `<div class="field"><span class="field__label">${esc(t('tform.rep'))}</span>
         <div class="areas">${[['', 'none'], ['daily', 'daily'], ['weekly', 'weekly']].map(([v, k]) => pick('tform-rep', 'rep', v, t(`todo.rep.${k}`), f.repeat === v)).join('')}</div></div>` : ''}
+      ${activeGoals().length ? `<div class="field"><span class="field__label">${esc(t('tform.goal'))}</span>
+        <div class="areas areas--goal">${pick('tform-goal', 'goal', '', t('tform.nogoal'), !f.goalId)}${activeGoals().map((g) => pick('tform-goal', 'goal', g.id, gt(g, 'title'), f.goalId === g.id)).join('')}</div></div>` : ''}
       ${f.err ? `<p class="err" role="alert">${esc(t(f.err))}</p>` : ''}
       <button class="btn" type="submit">${esc(t('tform.save'))}</button>
       ${f.id ? `<div class="actions"><button type="button" class="link" data-act="task-del">${esc(t('tform.del'))}</button></div>` : ''}
@@ -1212,10 +1226,11 @@ function act(el) {
   } else if (a === 'task-open') {
     const x = el.dataset.id ? state.data.tasks.find((k) => k.id === el.dataset.id) : null;
     state.taskForm = x
-      ? { id: x.id, title: tx(x.title), due: x.due || '', time: x.time || '', pri: x.pri, repeat: x.repeat || '', err: '' }
-      : { title: '', due: '', time: '', pri: 'normal', repeat: '', err: '' };
+      ? { id: x.id, title: tx(x.title), due: x.due || '', time: x.time || '', pri: x.pri, repeat: x.repeat || '', goalId: x.goalId || '', err: '' }
+      : { title: '', due: '', time: '', pri: 'normal', repeat: '', goalId: el.dataset.goal || '', err: '' };
     state.sheet = 'task-form';
   } else if (a === 'tform-due') state.taskForm.due = el.dataset.due;
+  else if (a === 'tform-goal') state.taskForm.goalId = el.dataset.goal;
   else if (a === 'add-due') { state.addText = $('#task-input')?.value || ''; state.addDue = el.dataset.due; state.focusTask = true; }
   else if (a === 'tform-pri') state.taskForm.pri = state.taskForm.pri === 'high' ? 'normal' : 'high';
   else if (a === 'tform-rep') state.taskForm.repeat = el.dataset.rep;
@@ -1333,6 +1348,7 @@ document.addEventListener('change', (e) => { // the date box changes which "when
     return;
   }
   // The day and time boxes update in place where they can: a redraw here would swallow the tap on "+" that follows.
+  if (e.target.dataset.addgoal) { state.addGoal = e.target.value; e.target.closest('label').classList.toggle('is-on', Boolean(e.target.value)); return; }
   if (e.target.dataset.addtime) { state.addTime = e.target.value; e.target.closest('label').classList.toggle('is-on', Boolean(e.target.value)); return; }
   if (e.target.dataset.adddue) {
     const had = Boolean(state.addDue);
@@ -1385,8 +1401,8 @@ document.addEventListener('submit', (e) => {
   } else if (form === 'task-quick') {
     const title = $('#task-input').value.trim();
     if (title) {
-      state.data.tasks.push({ id: `t${Date.now()}`, title, due: state.addDue >= todayISO() ? state.addDue : null, time: state.addDue >= todayISO() && state.addTime ? state.addTime : null, pri: 'normal', repeat: null, done: false });
-      state.addTime = '';
+      state.data.tasks.push({ id: `t${Date.now()}`, title, due: state.addDue >= todayISO() ? state.addDue : null, time: state.addDue >= todayISO() && state.addTime ? state.addTime : null, pri: 'normal', repeat: null, goalId: state.addGoal || null, done: false });
+      state.addTime = ''; state.addGoal = '';
       state.addText = '';
       toast(t('toast.preview'));
     }
@@ -1397,7 +1413,7 @@ document.addEventListener('submit', (e) => {
     if (title.length < 2) f.err = 'tform.err';
     else {
       const due = /^\d{4}-\d\d-\d\d$/.test(f.due) ? f.due : null;
-      const fields = { title, due, time: due && /^\d\d:\d\d$/.test(f.time) ? f.time : null, pri: f.pri, repeat: due ? f.repeat || null : null };
+      const fields = { title, due, time: due && /^\d\d:\d\d$/.test(f.time) ? f.time : null, pri: f.pri, repeat: due ? f.repeat || null : null, goalId: f.goalId || null };
       const x = f.id && state.data.tasks.find((k) => k.id === f.id);
       if (x) Object.assign(x, fields);
       else state.data.tasks.push({ id: `t${Date.now()}`, ...fields, done: false });
