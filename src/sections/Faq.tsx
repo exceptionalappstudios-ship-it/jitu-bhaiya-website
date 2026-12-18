@@ -27,8 +27,8 @@ const QA: { q: string; a: ReactNode }[] = [
   {
     q: 'What does it cost?',
     a: isEarlyBird()
-      ? `Early Bird is ${money(EVENT.earlyBirdPrice)} till ${EVENT.earlyBirdLastDay}. After that, a seat is ${money(EVENT.regularPrice)}.`
-      : `A seat is ${money(EVENT.regularPrice)}.`,
+      ? `The Early Bird rate is ${money(EVENT.earlyBirdPrice)} per person until ${EVENT.earlyBirdLastDay}, after which the registration fee will be ${money(EVENT.regularPrice)} per person.`
+      : `The registration fee is ${money(EVENT.regularPrice)} per person.`,
   },
   {
     q: 'How many seats are there?',
