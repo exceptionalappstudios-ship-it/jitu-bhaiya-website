@@ -30,6 +30,7 @@ function YouTubeFrame({ id, label }: { id: string; label: string }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [state, setState] = useState<'loading' | 'playing' | 'paused'>('loading')
   const [direct, setDirect] = useState(false)
+  const [blocked, setBlocked] = useState(false)
   const started = useRef(false)
 
   const send = (func: string) =>
@@ -40,6 +41,12 @@ function YouTubeFrame({ id, label }: { id: string; label: string }) {
       if (e.origin !== YT_ORIGIN || e.source !== frame.current?.contentWindow || typeof e.data !== 'string') return
       try {
         const data = JSON.parse(e.data)
+        // The video's owner can switch off playing it on other sites (errors 101 and 150), and some videos are
+        // limited by age or region. Then offer to watch it on YouTube instead of showing a dead frame.
+        if (data?.event === 'onError') {
+          setBlocked(true)
+          return
+        }
         const ps = data?.info?.playerState
         if (ps === 1) {
           started.current = true
@@ -62,10 +69,19 @@ function YouTubeFrame({ id, label }: { id: string; label: string }) {
 
   const origin = typeof window !== 'undefined' ? encodeURIComponent(window.location.origin) : ''
   const src = `${YT_ORIGIN}/embed/${id}?autoplay=1&controls=0&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1&loop=1&playlist=${id}&enablejsapi=1&origin=${origin}`
+  const watchUrl = `https://www.youtube.com/shorts/${id}`
   return (
     <>
+      {blocked && (
+        <div className="player__blocked">
+          <p>This video plays on YouTube.</p>
+          <a className="btn btn--gold" href={watchUrl} target="_blank" rel="noopener noreferrer">
+            Watch on YouTube
+          </a>
+        </div>
+      )}
       <iframe ref={frame} src={src} title={`${label}, video`} allow="autoplay; encrypted-media; picture-in-picture" onLoad={listen} />
-      {!direct && (
+      {!direct && !blocked && (
         <button
           type="button"
           className={`player__tap ${state === 'paused' ? 'is-paused' : ''}`}
