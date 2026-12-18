@@ -69,6 +69,10 @@ export default function Pricing() {
                 <dt>Seats</dt>
                 <dd>Only {EVENT.capacity}</dd>
               </div>
+              <div className="pass__wide">
+                <dt>Entry closes</dt>
+                <dd>{EVENT.entryClosesLabel} sharp. No entry after that.</dd>
+              </div>
             </dl>
             <ul className="pass__incl">
               {INCLUDED.map((t) => (

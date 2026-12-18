@@ -19,7 +19,8 @@ const QA: { q: string; a: ReactNode }[] = [
         <a href={EVENT.mapUrl} target="_blank" rel="noopener noreferrer">
           Open in Google Maps
         </a>
-        .
+        . Please arrive on time: entry closes at {EVENT.entryClosesLabel}, 15 minutes after the start, and late entry is not
+        allowed.
       </>
     ),
   },

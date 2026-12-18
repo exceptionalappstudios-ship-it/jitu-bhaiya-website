@@ -1,4 +1,4 @@
-import { CalendarDays, MapPin, Mic, Users } from 'lucide-react'
+import { CalendarDays, DoorClosed, MapPin, Mic, Users } from 'lucide-react'
 import { EVENT } from '../config/event'
 import Photo from '../components/Photo'
 import Rise from '../components/Rise'
@@ -15,6 +15,7 @@ const MOMENTS = [
 const POINTS = [
   { Icon: Users, text: `Open for all, ${EVENT.minAge} years and above.` },
   { Icon: CalendarDays, text: `${EVENT.dateLabel}, ${EVENT.timeLabel}.` },
+  { Icon: DoorClosed, text: `Entry closes at ${EVENT.entryClosesLabel}, 15 minutes after the start. Late entry is not allowed.` },
   { Icon: Mic, text: `Led in person by ${EVENT.facilitator} (${EVENT.facilitatorNick}).` },
   { Icon: MapPin, text: `${EVENT.venue}, ${EVENT.venueAddress}.`, href: EVENT.mapUrl },
 ]

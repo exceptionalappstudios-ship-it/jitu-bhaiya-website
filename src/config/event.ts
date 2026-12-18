@@ -15,6 +15,8 @@ export const EVENT = {
   dateLabel: '3rd January 2027',
   dateShort: '3 Jan 2027',
   timeLabel: '5:00 PM to 9:30 PM',
+  /** Owner rule (18 Dec 2026): no entry more than 15 minutes after the start. */
+  entryClosesLabel: '5:15 PM',
   venue: 'Art of Living Main Centre',
   venueAddress: 'Sunpharma Rd., Vadodara',
   /** Map link: owner to confirm the exact pin. */
