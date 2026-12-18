@@ -32,7 +32,7 @@ for f in ("i18n.js", "data.js"):
 
 head = """  <meta name="m365-mode" content="test" />
   <meta name="robots" content="noindex, nofollow" />
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -50,7 +50,7 @@ assert f"app.js?v={v}" in html and "m365-mode" in html
 
 for f in ("icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"):
     shutil.copy(IMG / f, out / f)
-(out / "manifest.webmanifest").write_text(json.dumps({
+(out / "manifest.json").write_text(json.dumps({
     "name": "MAGIC 365 (test)", "short_name": "MAGIC 365",
     "description": "Test build of the MAGIC 365 app. Sample data only.",
     "id": "./", "start_url": "./", "scope": "./",
