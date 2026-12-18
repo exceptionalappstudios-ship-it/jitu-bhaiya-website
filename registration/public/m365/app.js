@@ -35,6 +35,7 @@ const state = {
   noteTag: 'all',
   focusTask: false, // put the cursor in the quick task box after the next render
   sheet: null, // quick | profile | pass | goal-form | habit-form | task-form
+  loading: false, // true while a screen waits for its content: shows the skeleton
   just: null, // id of the row ticked a moment ago, for the tick animation
   data: sample(),
 };
@@ -99,12 +100,10 @@ function avatar(cls = '') {
   return `<span class="avatar ${cls}">${inner}${state.photo || cls ? '' : `<span class="avatar__add">${icon('plus')}</span>`}</span>`;
 }
 function top(greet, name) {
-  const short = LANGS.find((l) => l.code === state.lang).short;
   return `
     <div class="top">
       <button type="button" data-act="sheet" data-sheet="profile" aria-label="${esc(t('aria.profile'))}">${avatar()}</button>
       <div class="top__who">${greet ? `<p class="top__greet">${esc(greet)}</p>` : ''}<p class="top__name">${esc(name)}</p></div>
-      <button type="button" class="top__btn top__btn--lang" data-act="cycle-lang" aria-label="${esc(t('prof.lang'))}">${esc(short)}</button>
       ${state.view === 'today' ? `<button type="button" class="top__btn" data-act="tab" data-tab="connect" aria-label="${esc(t('aria.updates'))}">${icon('bell')}<span class="top__dot"></span></button>` : ''}
     </div>`;
 }
@@ -891,6 +890,7 @@ function gate() {
       <p class="gate__lead">${esc(t('gate.lead'))}</p>
       ${panel}
       <p class="gate__private">${icon('lock')}<span>${esc(t('gate.private'))}</span></p>
+      <p class="gate__langs">${LANGS.map((l) => `<button type="button" data-act="lang" data-lang="${l.code}" aria-pressed="${state.lang === l.code}">${esc(l.label)}</button>`).join('')}</p>
     </div>`;
 }
 
@@ -906,6 +906,24 @@ function soon(tab) {
         <p class="lede">${esc(t(`mod.${tab}.d`))}</p>
         <p>${esc(t('soon.text'))}</p>
         <button type="button" class="btn btn--quiet btn--sm" data-act="tab" data-tab="home">${esc(t('soon.back'))}</button>
+      </div>
+    </div>`;
+}
+
+// ---------- waiting for content ----------
+// The shape of the screen in soft blocks, with the twelve months running as the loader.
+function skeleton() {
+  const card = (n) => `<div class="card skc">${Array.from({ length: n }, (_, i) => `<span class="skrow"><i class="sk sk--box"></i><i class="sk sk--line" style="width:${[62, 48, 70][i % 3]}%"></i></span>`).join('')}</div>`;
+  return `
+    <div class="skel" aria-busy="true" aria-label="${esc(t('loading'))}">
+      <header class="hero">
+        <div class="top"><i class="sk sk--av"></i><div class="top__who"><i class="sk sk--line" style="width:34%"></i><i class="sk sk--line sk--lg" style="width:52%"></i></div></div>
+        <div class="day"><i class="sk sk--num"></i><div class="loader">${Array.from({ length: 12 }, (_, i) => `<span style="--i:${i}"></span>`).join('')}</div></div>
+        <i class="sk sk--card"></i>
+      </header>
+      <div class="body">
+        <section><i class="sk sk--title"></i>${card(3)}</section>
+        <section><i class="sk sk--title"></i>${card(3)}</section>
       </div>
     </div>`;
 }
@@ -959,10 +977,13 @@ function render() {
   t = makeT(state.lang);
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
-  const key = `${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'day' ? `${dayPart()}/${state.noteId}/${state.planDay}` : ''}`;
+  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'day' ? `${dayPart()}/${state.noteId}/${state.planDay}` : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
-  scr.innerHTML = state.view === 'gate' ? gate()
+  const entering = key !== lastKey; // a new screen arrives piece by piece; a redraw of the same one does not move
+  scr.classList.toggle('enter', entering);
+  scr.innerHTML = state.loading && inApp ? skeleton()
+    : state.view === 'gate' ? gate()
     : state.view === 'before' ? homeBefore()
       : state.tab === 'home' ? homeToday()
         : state.tab === 'goals' ? (openGoal() ? goalDetail(openGoal()) : goalsList())
@@ -971,12 +992,13 @@ function render() {
               : soon(state.tab);
   scr.scrollTop = keep;
   lastKey = key;
+  if (entering && !calm) scr.querySelectorAll('.day__num b').forEach((b) => { const n = Number(b.textContent); if (n > 3) countTo(b, n, 650); });
   state.just = null;
 
   $('#tabbar').hidden = !inApp;
   $('#tabbar').innerHTML = inApp ? tabbar() : '';
   const fab = $('#fab');
-  fab.hidden = !(inApp && state.tab === 'home');
+  fab.hidden = !(inApp && state.tab === 'home' && !state.loading);
   fab.innerHTML = icon('plus');
   fab.setAttribute('aria-label', t('aria.quick'));
   fab.dataset.act = 'sheet';
@@ -1013,16 +1035,19 @@ const DEMO_VIEWS = [
   { id: 'pm', label: 'Evening', set: { view: 'today', part: 'pm' } },
   { id: 'before', label: 'Before 3 Jan', set: { view: 'before' } },
   { id: 'gate', label: 'Locked', set: { view: 'gate' } },
+  { id: 'load', label: 'Loading', set: { view: 'today', part: 'am' } },
+  { id: 'splash', label: 'Splash' },
 ];
+let loadTimer;
 function renderDemo() {
-  const current = state.view === 'today' ? state.part : state.view;
+  const current = state.loading ? 'load' : state.view === 'today' ? state.part : state.view;
   $('#demo-view').innerHTML = DEMO_VIEWS.map((v) => `<button type="button" data-demo="${v.id}" aria-pressed="${current === v.id}">${v.label}</button>`).join('');
-  $('#demo-lang').innerHTML = LANGS.map((l) => `<button type="button" data-act="lang" data-lang="${l.code}" aria-pressed="${state.lang === l.code}">${esc(l.label)}</button>`).join('');
 }
 
 // ---------- actions ----------
 function act(el) {
   const a = el.dataset.act;
+  state.loading = false;
   if (a === 'tab' || a === 'quick') {
     closeNote();
     Object.assign(state, { tab: el.dataset.tab, sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, edit: null });
@@ -1080,7 +1105,6 @@ function act(el) {
   } else if (a === 'note-filter') state.noteTag = el.dataset.tag;
   else if (a === 'win-del') refl(todayISO()).wins.splice(Number(el.dataset.i), 1);
   else if (a === 'lang') state.lang = el.dataset.lang;
-  else if (a === 'cycle-lang') state.lang = LANGS[(LANGS.findIndex((l) => l.code === state.lang) + 1) % LANGS.length].code;
   else if (a === 'pri') {
     const item = state.data.priorities.find((x) => x.id === el.dataset.id);
     item.done = !item.done;
@@ -1143,6 +1167,10 @@ function act(el) {
 document.addEventListener('click', (e) => {
   const demo = e.target.closest('[data-demo]');
   if (demo) {
+    clearTimeout(loadTimer);
+    if (demo.dataset.demo === 'splash') { playSplash(); return; }
+    state.loading = demo.dataset.demo === 'load';
+    if (state.loading) loadTimer = setTimeout(() => { state.loading = false; render(); }, 2600); // then the content arrives
     Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, dayPart: null, planDay: 'today', edit: null, taskForm: null, noteId: null, noteQ: '', noteTag: 'all' });
     render();
     return;
@@ -1298,6 +1326,38 @@ $('#photo-input').addEventListener('change', async (e) => {
   } catch { toast(t('toast.photoErr')); }
 });
 
+// ---------- opening screen ----------
+// The mark draws itself, the name rises, 365 counts up, twelve months fill, then the
+// screen lifts along the same diagonal the app uses everywhere. Shown once per opening.
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+function countTo(el, n, ms, pad = 0) {
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ms);
+    el.textContent = String(Math.round(n * (1 - (1 - k) ** 3))).padStart(pad, '0');
+    if (k < 1 && el.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+let splashRun = 0;
+async function playSplash(again = true) {
+  const el = $('#splash');
+  const run = ++splashRun;
+  if (again) { el.hidden = true; el.className = 'splash'; void el.offsetWidth; el.hidden = false; } // a replay starts from the top
+  const fonts = Promise.race([document.fonts.load('800 72px "Barlow Condensed"'), wait(1500)]).catch(() => {});
+  await Promise.all([fonts, wait(calm ? 0 : 480)]);
+  if (run !== splashRun) return;
+  el.classList.add('is-word');
+  if (!calm) { await wait(120); countTo($('#splash-n'), 365, 900, 3); }
+  await wait(calm ? 700 : 1450);
+  if (run !== splashRun) return;
+  lastKey = ''; render(); // the first screen arrives as the splash lifts
+  el.classList.add('is-out');
+  await wait(calm ? 0 : 700);
+  if (run === splashRun) el.hidden = true;
+}
+
 // Keep the preview's place if the page is republished while someone has it open.
 const snap = () => ({ lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, goalId: state.goalId, dayPart: state.dayPart, planDay: state.planDay, noteId: state.noteId, data: state.data });
 const boot = (saved) => {
@@ -1311,3 +1371,4 @@ const boot = (saved) => {
 const hot = window.claude?.hot;
 hot?.snapshot?.(snap);
 if (hot?.ready) { render(); hot.ready(boot); } else boot(hot?.data);
+playSplash(false);
