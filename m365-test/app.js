@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=5335ac55';
-import { event, sample, DATA_V } from './data.js?v=5335ac55';
+import { LANGS, makeT } from './i18n.js?v=eb5dbe3e';
+import { event, sample, DATA_V } from './data.js?v=eb5dbe3e';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -140,6 +140,20 @@ function noteCard() { // the newest announcement; before the session, the welcom
 
 // Today's focus: one line, edited in place. Home and My Day's plan share it.
 
+// Gratitude journal: a line or two a day, private, written on Home.
+function gratitudeCard(today) {
+  const list = (state.data.gratitude[today] ||= []);
+  return `
+    <section>
+      ${secHead(t('gr.title'), list.length ? String(list.length) : '')}
+      <div class="card gr">
+        ${list.length ? `<ul class="gr__list">${list.map((g, i) => `<li><p>${esc(tx(g))}</p><button type="button" data-act="gr-del" data-i="${i}" aria-label="${esc(t('gr.remove'))}">${icon('x')}</button></li>`).join('')}</ul>` : ''}
+        <form class="gr__form" data-form="gratitude"><input id="gr-input" maxlength="140" placeholder="${esc(t('gr.ph'))}" aria-label="${esc(t('gr.ph'))}" autocomplete="off" /><button type="submit" aria-label="${esc(t('gr.add'))}">${icon('plus')}</button></form>
+        <p class="private gr__private">${icon('lock')}<span>${esc(t('gr.private'))}</span></p>
+      </div>
+    </section>`;
+}
+
 // ---------- home: during the year ----------
 function homeToday() {
   const d = now();
@@ -221,6 +235,7 @@ function homeToday() {
         </div>
       </section>
       ${win}
+      ${gratitudeCard(today)}
       ${noteCard()}
       <section>
         <button type="button" class="card review" data-act="review-open">
@@ -453,7 +468,6 @@ function habitsList() {
         <div class="card">${planned.length ? `<ul class="rows">${planned.map((h) => row(h, true)).join('')}</ul>` : `<p class="empty">${esc(t('hab.none'))}</p>`}</div>
       </section>
       <button type="button" class="card gadd" data-act="hform-open">${icon('plus')}<span><b>${esc(t('hab.add'))}</b><small>${esc(t('hab.add.sub'))}</small></span></button>
-      ${other.length ? `<section>${secHead(t('hab.other'))}<div class="card"><ul class="rows">${other.map((h) => row(h, false)).join('')}</ul></div></section>` : ''}
       ${paused.length ? `<section>${secHead(t('hab.paused'))}<div class="card"><ul class="rows">${paused.map((h) => row(h, false)).join('')}</ul></div></section>` : ''}
       ${archived.length ? `<section>${secHead(t('goals.archived'))}<ul class="card arch">${archived.map((h) => `<li><span>${esc(gt(h, 'name'))}</span><button type="button" class="link" data-act="hab-restore" data-id="${h.id}">${esc(t('goal.restore'))}</button></li>`).join('')}</ul></section>` : ''}
     </div>`;
@@ -1143,6 +1157,7 @@ function act(el) {
     openChat('jitu');
     toast(t('msg.sentToast'));
   }
+  else if (a === 'gr-del') state.data.gratitude[todayISO()].splice(Number(el.dataset.i), 1);
   else if (a === 'conv-open') openChat(el.dataset.id);
   else if (a === 'chat') { Object.assign(state, { tab: 'connect', sheet: null, goalId: null, habId: null }); openChat(el.dataset.id); }
   else if (a === 'conv-back') state.convId = null;
@@ -1304,6 +1319,9 @@ document.addEventListener('submit', (e) => {
     else { g.err = ''; g.step = 'sent'; }
   } else if (form === 'review') {
     state.review = false; toast(t('toast.preview'));
+  } else if (form === 'gratitude') {
+    const text = $('#gr-input').value.trim();
+    if (text) { (state.data.gratitude[todayISO()] ||= []).push(text); toast(t('toast.preview')); }
   } else if (form === 'win') {
     const text = $('#win-input').value.trim();
     if (text) { refl(todayISO()).wins.push(text); toast(t('toast.preview')); }
