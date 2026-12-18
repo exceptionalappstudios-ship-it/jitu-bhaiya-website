@@ -26,7 +26,7 @@ export const EVENT = {
   capacity: 150,
   minAge: 18,
   currency: '₹',
-  earlyBirdPrice: 800,
+  earlyBirdPrice: 801,
   /** Owner, 17 Dec 2026: the price after Early Bird is 1,111. */
   regularPrice: 1111,
   /** Early Bird applies to the first N confirmed seats. null = not seat-based. */
