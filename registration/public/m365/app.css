@@ -865,3 +865,14 @@ button.review { width: 100%; text-align: left; }
 .rmonth[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); }
 .rmonth[aria-pressed="true"] span { color: var(--emerald); }
 .rmonth__list { margin-top: 12px; }
+
+/* ---------- notifications ---------- */
+.ntlist { border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; }
+.nt { gap: 12px; align-items: center; }
+.nt__ic { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--ivory); display: grid; place-items: center; color: var(--emerald); }
+.nt__ic .ic { width: 20px; height: 20px; }
+.nt.is-new .nt__ic { background: var(--gold); }
+.nt__top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.nt__top b { font-weight: 800; }
+.nt__top time { flex: none; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+.nt.is-new .nt__top b::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: var(--gold-deep, #e0a800); vertical-align: 1px; }
