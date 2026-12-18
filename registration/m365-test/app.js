@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=5d288e68';
-import { event, sample, DATA_V } from './data.js?v=5d288e68';
+import { LANGS, makeT } from './i18n.js?v=294a462a';
+import { event, sample, DATA_V } from './data.js?v=294a462a';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39,9 +39,8 @@ const state = {
   noteQ: '', // scratchpad search text
   noteTag: 'all',
   focusTask: false, // put the cursor in the quick task box after the next render
-  connPart: null, // messages | updates
-  convId: null, // the conversation open in Connect
-  msgForm: null, // { cat, text, files, goalId, err } while the new-message sheet is open
+  convId: null, // the chat open in Connect: jitu | community | team
+  msgForm: null, // { to, text, files, err } while the share-a-win sheet is open
   draft: { text: '', files: [], err: '' }, // what is being written in the open conversation
   toBottom: false, // scroll the conversation to its newest message after the next render
   focusReply: false,
@@ -75,7 +74,10 @@ const PATHS = {
   clip: 'M21.4 11 12.2 20.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5',
   send: 'M3 11.5 21 3l-6.5 18-3.2-7.3z M11.3 13.7 21 3',
   image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15 9h.01',
-  checks: 'M2 12.5l4.5 4.5L16 7 M11.5 15.5 13 17l9.5-10',
+  people: 'M3 20v-3l4-3h4l4 3v3z M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M16 5a3 3 0 0 1 0 6 M17 14l4 3v3h-3',
+  heart: 'M12 20 4 12a4.6 4.6 0 0 1 8-4.4A4.6 4.6 0 0 1 20 12z',
+  share: 'M12 15V3 M7 8l5-5 5 5 M5 12v8h14v-8',
+  help: 'M4 4h16v12H10l-5 4v-4H4z M10 8.5a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1.1 M12 13.5h.01',
 };
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 const SPARK = 'M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z';
@@ -119,12 +121,12 @@ function top(greet, name) {
     <div class="top">
       <button type="button" data-act="sheet" data-sheet="profile" aria-label="${esc(t('aria.profile'))}">${avatar()}</button>
       <div class="top__who">${greet ? `<p class="top__greet">${esc(greet)}</p>` : ''}<p class="top__name">${esc(name)}</p></div>
-      ${state.view === 'today' ? `<button type="button" class="top__btn" data-act="tab" data-tab="connect" data-part="${state.data.announcements.some((a) => !a.read) || !unreadCount() ? 'updates' : 'messages'}" aria-label="${esc(t('aria.updates'))}">${icon('bell')}${unreadCount() ? '<span class="top__dot"></span>' : ''}</button>` : ''}
+      ${state.view === 'today' ? `<button type="button" class="top__btn" data-act="tab" data-tab="connect" aria-label="${esc(t('aria.updates'))}">${icon('bell')}${unreadCount() ? '<span class="top__dot"></span>' : ''}</button>` : ''}
     </div>`;
 }
 const secHead = (title, meta = '') => `<div class="sec__head"><h2 class="sec__title">${esc(title)}</h2>${meta ? `<span class="sec__meta">${esc(meta)}</span>` : ''}</div>`;
 function noteCard() { // the newest announcement; before the session, the welcome
-  const all = [...state.data.announcements].sort((a, b) => new Date(b.at) - new Date(a.at));
+  const all = [...announcements()].sort((a, b) => new Date(b.at) - new Date(a.at));
   const a = state.view === 'today' ? all[0] : all[all.length - 1];
   return `
     <section>
@@ -132,7 +134,7 @@ function noteCard() { // the newest announcement; before the session, the welcom
       <div class="card note">
         <span class="note__tag">${esc(t('note.sample'))}</span>
         ${a ? `<h3 class="note__title">${esc(tx(a.title))}</h3><p class="note__text">${esc(tx(a.body))}</p>` : `<p class="note__text">${esc(t('up.none'))}</p>`}
-        ${state.view === 'today' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="msg-new">${icon('connect')}${esc(t('note.msg'))}</button>` : ''}
+        ${state.view === 'today' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="chat" data-id="jitu">${icon('connect')}${esc(t('note.msg'))}</button>` : ''}
       </div>
     </section>`;
 }
@@ -185,7 +187,7 @@ function homeToday() {
   const winForm = state.winEditing
     ? `<form class="win__form" data-form="win"><input id="win-input" maxlength="140" placeholder="${esc(t('win.ph'))}" aria-label="${esc(t('win.add'))}" /><button class="btn btn--green btn--sm" type="submit">${esc(t('focus.save'))}</button></form>`
     : `<button type="button" class="btn btn--green btn--sm" data-act="win-add">${icon('plus')}${esc(t(evening && !mine.length ? 'win.pm.btn' : 'win.add'))}</button>`;
-  const win = `<section>${secHead(t(evening ? 'win.pm.title' : 'win.title'))}<div class="card win">${spark()}<div class="win__col">${wins.length ? wins.map((w) => `<p>${esc(w)}</p>`).join('') : `<p>${esc(t('win.pm.text'))}</p>`}${winForm}</div></div></section>`;
+  const win = `<section>${secHead(t(evening ? 'win.pm.title' : 'win.title'))}<div class="card win">${spark()}<div class="win__col">${wins.length ? wins.map((w) => `<p>${esc(w)}</p>`).join('') : `<p>${esc(t('win.pm.text'))}</p>`}<div class="win__btns">${winForm}${wins.length && !state.winEditing ? `<button type="button" class="btn btn--quiet btn--sm" data-act="share-win" data-text="${esc(wins[wins.length - 1])}">${icon('share')}${esc(t('share.short'))}</button>` : ''}</div></div></div></section>`;
 
   return `
     <header class="hero">
@@ -751,7 +753,7 @@ function noteEditor(n) {
 const REFL = ['learn', 'grateful', 'improve'];
 function winsPart(today) {
   const r = refl(today);
-  const wins = r.wins.map((w, i) => `<li><p>${esc(tx(w))}</p><button type="button" data-act="win-del" data-i="${i}" aria-label="${esc(t('wins.remove'))}">${icon('x')}</button></li>`).join('');
+  const wins = r.wins.map((w, i) => `<li><p>${esc(tx(w))}</p><button type="button" data-act="share-win" data-text="${esc(tx(w))}" aria-label="${esc(t('share.win'))}">${icon('share')}</button><button type="button" data-act="win-del" data-i="${i}" aria-label="${esc(t('wins.remove'))}">${icon('x')}</button></li>`).join('');
   const fields = REFL.map((k) => `
     <div class="field"><label for="rf-${k}">${esc(t(`wins.${k}`))}</label><textarea id="rf-${k}" data-rfield="${k}" maxlength="280" rows="2" placeholder="${esc(t(`wins.${k}.ph`))}">${esc(tx(r[k]))}</textarea></div>`).join('');
   const past = pastDays(today).map((k) => {
@@ -911,22 +913,21 @@ function gate() {
     </div>`;
 }
 
-// ---------- connect: messages to the facilitator and the team, and their announcements ----------
-// A message is the one thing here that someone else reads, so every place it is written says who.
-const CATS = ['guidance', 'goal', 'breakthrough', 'challenge', 'general', 'support'];
+// ---------- connect: three chats, like a messages app ----------
+// Jitu bhaiya (private), Community (everyone in MAGIC 365) and the team (help).
+// Every place something is written says who will see it. No categories and no statuses.
+const CHATS = ['jitu', 'community', 'team'];
+const CHAT_ICON = { jitu: 'connect', community: 'people', team: 'help' };
 const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const FILE_MAX = 5 * 1024 * 1024;
 const FILE_COUNT = 3;
-const whoFor = (cat) => t(cat === 'support' ? 'cn.team' : 'cn.jitu');
-const openConv = () => state.data.conversations.find((c) => c.id === state.convId);
+const chat = (id) => state.data.conversations.find((c) => c.id === id);
+const openConv = () => chat(state.convId);
 const lastMsg = (c) => c.messages[c.messages.length - 1];
-const unreadCount = () => state.data.conversations.filter((c) => c.unread).length + state.data.announcements.filter((a) => !a.read).length;
-function convState(c) { // one word for where a conversation stands
-  if (c.status === 'resolved') return 'resolved';
-  const m = lastMsg(c);
-  return m.from === 'me' ? m.state : c.unread ? 'new' : 'replied';
-}
-const stateMark = (st) => `${icon(st === 'sent' ? 'check' : st === 'new' || st === 'replied' ? 'connect' : 'checks')}${esc(t(`st.${st}`))}`;
+const unreadCount = () => state.data.conversations.filter((c) => c.unread).length;
+const chatName = (id) => t(id === 'community' ? 'cn.community' : `cn.${id}`);
+const whoName = (from) => (from === 'me' ? t('cn.you') : from === 'jitu' || from === 'team' ? t(`cn.${from}`) : tx(state.data.people[from]?.name || ''));
+const announcements = () => chat('community').messages.filter((m) => m.announce);
 const isoDay = (at) => isoOf(dayStamp(istParts(new Date(at))));
 const clock = (at) => fmt(new Date(at), { hour: 'numeric', minute: '2-digit' });
 const when = (at) => (isoDay(at) === todayISO() ? clock(at) : fmt(new Date(at), { day: 'numeric', month: 'short' }));
@@ -934,65 +935,55 @@ const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Ma
 const fileChip = (f, i = -1) => `<span class="filechip">${icon(f.kind === 'image' ? 'image' : 'note')}<span>${esc(f.name)}</span><small>${fileSize(f.size)}</small>${i >= 0 ? `<button type="button" data-act="msg-file-del" data-i="${i}" aria-label="${esc(t('msg.file.remove'))}">${icon('x')}</button>` : ''}</span>`;
 const pendingFiles = (files) => (files.length ? `<div class="files">${files.map((f, i) => fileChip(f, i)).join('')}</div>` : '');
 
+function chatRow(c) {
+  const last = lastMsg(c);
+  const text = last ? `${last.from === 'me' || c.id === 'community' ? `${whoName(last.from)}: ` : ''}${tx(last.announce ? last.title : last.body) || (last.files?.[0]?.name ?? '')}` : t(`cn.${c.id}.sub`);
+  return `
+    <button type="button" class="card chat ${c.unread ? 'is-unread' : ''}" data-act="conv-open" data-id="${c.id}">
+      <span class="chat__pic chat__pic--${c.id}">${icon(CHAT_ICON[c.id])}</span>
+      <span class="chat__main">
+        <span class="chat__top"><b>${esc(chatName(c.id))}</b>${last ? `<time>${esc(when(last.at))}</time>` : ''}</span>
+        <span class="chat__last">${esc(text)}</span>
+      </span>
+      ${c.unread ? '<i class="pdot"></i>' : ''}
+    </button>`;
+}
 function connect() {
-  const part = state.connPart || 'messages';
-  const { conversations, announcements } = state.data;
-  const dot = (n) => (n ? '<i class="pdot"></i>' : '');
-  const nav = [['messages', conversations.filter((c) => c.unread).length], ['updates', announcements.filter((a) => !a.read).length]]
-    .map(([k, n]) => `<button type="button" data-act="conn-part" data-part="${k}" ${part === k ? 'aria-current="true"' : ''}>${esc(t(`cn.${k}`))}${dot(n)}</button>`).join('');
   return `
     <header class="hero">
       ${top('MAGIC 365', userName())}
       <h1 class="display soon__title">${esc(t('tab.connect'))}</h1>
       <p class="slots__text">${esc(t('cn.lead'))}</p>
-      <nav class="parts parts--2" aria-label="${esc(t('tab.connect'))}">${nav}</nav>
     </header>
-    <div class="body">${part === 'updates' ? updatesPart() : messagesPart()}</div>`;
+    <div class="body">
+      <div class="nlist nlist--flat">${CHATS.map((id) => chatRow(chat(id))).join('')}</div>
+      <button type="button" class="card gadd gadd--flush" data-act="share-new">${icon('share')}<span><b>${esc(t('share.title'))}</b><small>${esc(t('share.sub'))}</small></span></button>
+    </div>`;
 }
 
-function convCard(c) {
-  const st = convState(c);
-  const last = lastMsg(c);
-  const reply = last.from !== 'me' ? `${t(last.from === 'team' ? 'cn.team' : 'cn.jitu')}: ${tx(last.body)}` : c.messages.length > 1 ? `${t('cn.you')}: ${tx(last.body)}` : '';
-  return `
-    <button type="button" class="card ccard ${c.unread ? 'is-unread' : ''}" data-act="conv-open" data-id="${c.id}">
-      <span class="ccard__top"><span class="goal__area">${esc(t(`cat.${c.cat}`))}</span><time>${esc(when(last.at))}</time></span>
-      <b>${esc(tx(c.messages[0].body))}</b>
-      <span class="ccard__foot"><span class="ccard__last">${esc(reply)}</span><span class="state state--${st}">${stateMark(st)}</span></span>
-    </button>`;
-}
-function messagesPart() {
-  const byNewest = (a, b) => new Date(lastMsg(b).at) - new Date(lastMsg(a).at);
-  const open = state.data.conversations.filter((c) => c.status !== 'resolved').sort(byNewest);
-  const done = state.data.conversations.filter((c) => c.status === 'resolved').sort(byNewest);
-  return `
-    <button type="button" class="card gadd gadd--flush" data-act="msg-new">${icon('plus')}<span><b>${esc(t('cn.new'))}</b><small>${esc(t('cn.new.sub'))}</small></span></button>
-    ${open.length ? `<section>${secHead(t('cn.open'))}<div class="nlist nlist--flat">${open.map(convCard).join('')}</div></section>` : done.length ? '' : `<p class="card empty">${esc(t('cn.none'))}</p>`}
-    ${done.length ? `<section>${secHead(t('cn.resolved'))}<div class="nlist nlist--flat">${done.map(convCard).join('')}</div></section>` : ''}`;
-}
-function updatesPart() {
-  const items = [...state.data.announcements].sort((a, b) => new Date(b.at) - new Date(a.at));
-  if (!items.length) return `<p class="card empty">${esc(t('up.none'))}</p>`;
-  return `<div class="nlist nlist--flat">${items.map((a) => `
-    <article class="card ucard ${a.read ? '' : 'is-new'}">
-      <div class="ucard__top"><span class="note__tag">${esc(t('note.sample'))}</span><time>${a.read ? '' : `<b class="newtag">${esc(t('up.new'))}</b>`}${esc(when(a.at))}</time></div>
-      <h3>${esc(tx(a.title))}</h3>
-      <p>${esc(tx(a.body))}</p>
-    </article>`).join('')}</div>`;
-}
-
-// One conversation, oldest message first, with the writing box docked under it.
-function bubble(m) {
-  const mine = m.from === 'me';
-  const goal = m.goalId && state.data.goals.find((g) => g.id === m.goalId);
+// One chat, oldest message first, with the writing box docked under it.
+function bubble(m, c) {
   const files = m.files?.length ? `<div class="bub__files">${m.files.map((f) => (f.thumb ? `<img class="bub__img" src="${f.thumb}" width="${f.w}" height="${f.h}" alt="${esc(f.name)}" />` : fileChip(f))).join('')}</div>` : '';
+  if (m.announce) {
+    return `
+    <li class="card announce" data-mid="${m.id}">
+      <span class="announce__top"><span class="sticker">${esc(t('msg.announce'))}</span>${m.sample ? `<span class="note__tag">${esc(t('note.sample'))}</span>` : ''}</span>
+      <h3>${esc(tx(m.title))}</h3>
+      <p>${esc(tx(m.body))}</p>
+      <span class="bub__meta">${esc(t('cn.jitu'))} · <time>${esc(clock(m.at))}</time></span>
+    </li>`;
+  }
+  const mine = m.from === 'me';
+  const cheer = c.id === 'community' && !mine
+    ? `<button type="button" class="cheer" data-act="cheer" data-id="${m.id}" aria-pressed="${Boolean(m.cheered)}" aria-label="${esc(t('cheer'))}">${icon('heart')}${m.cheers ? `<b>${m.cheers}</b>` : ''}</button>`
+    : '';
   return `
     <li class="bub ${mine ? 'bub--me' : 'bub--them'}" data-mid="${m.id}">
-      ${mine ? '' : `<span class="bub__who">${esc(t(m.from === 'team' ? 'cn.team' : 'cn.jitu'))}${m.sample ? `<span class="note__tag">${esc(t('msg.sample'))}</span>` : ''}</span>`}
-      ${goal ? `<span class="bub__ref">${icon('goals')}${esc(gt(goal, 'title'))}</span>` : ''}
-      <p>${esc(tx(m.body))}</p>
+      ${mine ? '' : `<span class="bub__who">${esc(whoName(m.from))}${m.sample ? `<span class="note__tag">${esc(t(c.id === 'community' ? 'msg.sample.post' : 'msg.sample'))}</span>` : ''}</span>`}
+      ${m.win ? `<span class="bub__ref">${spark()}${esc(t('share.tag'))}</span>` : ''}
+      ${m.body ? `<p>${esc(tx(m.body))}</p>` : ''}
       ${files}
-      <span class="bub__meta"><time>${esc(clock(m.at))}</time>${mine ? `<span class="bub__state ${m.state === 'read' ? 'is-read' : ''}">${stateMark(m.state)}</span>` : ''}</span>
+      <span class="bub__meta">${cheer}<time>${esc(clock(m.at))}</time></span>
     </li>`;
 }
 function convView(c) {
@@ -1001,77 +992,63 @@ function convView(c) {
     const d = isoDay(m.at);
     const head = d !== day ? `<li class="thread__day">${esc(d === todayISO() ? t('hab.today') : shortDay(d))}</li>` : '';
     day = d;
-    return head + bubble(m);
+    return head + bubble(m, c);
   }).join('');
   return `
     <header class="hero hero--slim">
-      <div class="nbar">
-        <button type="button" class="back" data-act="conv-back">${icon('back')}${esc(t('cn.messages'))}</button>
-        <span class="nstatus" id="conv-status">${esc(t(`st.${convState(c) === 'new' ? 'replied' : convState(c)}`))}</span>
-      </div>
-      <div class="conv__head"><span class="sticker">${esc(t(`cat.${c.cat}`))}</span><span class="conv__to">${esc(t('msg.to', { who: whoFor(c.cat) }))}</span></div>
+      <div class="nbar"><button type="button" class="back" data-act="conv-back">${icon('back')}${esc(t('tab.connect'))}</button></div>
+      <div class="conv__head"><span class="chat__pic chat__pic--${c.id}">${icon(CHAT_ICON[c.id])}</span><div><h1 class="conv__name">${esc(chatName(c.id))}</h1><p class="conv__to">${esc(t(`cn.${c.id}.sub`))}</p></div></div>
     </header>
     <div class="body body--thread">
-      <ol class="thread">${items}</ol>
-      ${c.status === 'resolved' ? `<p class="card empty">${esc(t('msg.resolved'))}</p>` : ''}
-      <p class="private">${icon('eye')}<span>${esc(t('msg.privacy'))}</span></p>
+      ${c.messages.length ? `<ol class="thread">${items}</ol>` : `<p class="card empty">${esc(t('cn.empty'))}</p>`}
+      <p class="private">${icon('eye')}<span>${esc(t(`msg.privacy.${c.id}`))}</span></p>
     </div>`;
 }
 function composer() {
   const d = state.draft;
+  const ph = t(state.convId === 'community' ? 'msg.ph.community' : 'msg.reply.ph');
   return `
     ${d.err ? `<p class="err" role="alert">${esc(t(d.err))}</p>` : ''}
     ${pendingFiles(d.files)}
     <div class="composer__row">
       <button type="button" class="composer__clip" data-act="msg-attach" aria-label="${esc(t('msg.attach'))}">${icon('clip')}</button>
-      <textarea id="reply-input" data-dfield="text" rows="1" maxlength="2000" placeholder="${esc(t('msg.reply.ph'))}" aria-label="${esc(t('msg.reply.ph'))}">${esc(d.text)}</textarea>
+      <textarea id="reply-input" data-dfield="text" rows="1" maxlength="2000" placeholder="${esc(ph)}" aria-label="${esc(ph)}">${esc(d.text)}</textarea>
       <button type="submit" class="composer__send" aria-label="${esc(t('msg.send.short'))}">${icon('send')}</button>
     </div>`;
 }
 
-// New message: first what it is about, then the words.
-function openMsgForm(cat = '') {
-  state.msgForm = { cat, text: '', files: [], goalId: null, err: '' };
+// Share a win: Jitu bhaiya unless the person chooses the whole community.
+function openMsgForm(text = '') {
+  state.msgForm = { to: 'jitu', text, files: [], err: '' };
   state.sheet = 'msg-form';
 }
 function msgFormHtml() {
   const f = state.msgForm;
-  if (!f.cat) {
-    return `<ul class="quick cats">${CATS.map((k) => `
-      <li><button type="button" data-act="mform-cat" data-cat="${k}"><span><b>${esc(t(`cat.${k}`))}</b><small>${esc(t(`cat.${k}.d`))}</small></span>${icon('go', 'go')}</button></li>`).join('')}</ul>`;
-  }
-  const goals = f.cat === 'goal' && activeGoals().length
-    ? `<div class="field"><span class="field__label">${esc(t('msg.goal'))}</span><div class="areas">${activeGoals().map((g) => `<button type="button" data-act="mform-goal" data-id="${g.id}" aria-pressed="${f.goalId === g.id}">${esc(gt(g, 'title'))}</button>`).join('')}</div></div>`
-    : '';
+  const to = (id, label) => `<button type="button" data-act="share-to" data-to="${id}" aria-pressed="${f.to === id}">${icon(CHAT_ICON[id])}<span>${esc(label)}</span></button>`;
   return `
     <form class="gform" data-form="msg" novalidate>
-      <div class="mcat"><span class="goal__area">${esc(t(`cat.${f.cat}`))}</span><span class="hint">${esc(t('msg.to', { who: whoFor(f.cat) }))}</span><button type="button" class="link" data-act="mform-cat" data-cat="">${esc(t('msg.change'))}</button></div>
-      ${goals}
-      <div class="field"><textarea id="mf-text" data-mfield="text" maxlength="2000" rows="5" placeholder="${esc(t('msg.ph'))}" aria-label="${esc(t('msg.ph'))}">${esc(f.text)}</textarea></div>
+      <div class="field"><textarea id="mf-text" data-mfield="text" maxlength="2000" rows="4" placeholder="${esc(t('share.ph'))}" aria-label="${esc(t('share.ph'))}">${esc(f.text)}</textarea></div>
       ${pendingFiles(f.files)}
-      <div><button type="button" class="btn btn--quiet btn--sm" data-act="msg-attach">${icon('clip')}${esc(t('msg.attach'))}</button><p class="hint hint--sm">${esc(t('msg.attach.hint'))}</p></div>
-      <p class="private">${icon('eye')}<span>${esc(t('msg.privacy'))}</span></p>
+      <div><button type="button" class="btn btn--quiet btn--sm" data-act="msg-attach">${icon('clip')}${esc(t('msg.attach'))}</button></div>
+      <div class="field"><span class="field__label">${esc(t('share.with'))}</span>
+        <div class="shareto">${to('jitu', t('cn.jitu'))}${to('community', t('share.all'))}</div>
+        <p class="hint hint--sm" id="share-hint">${esc(t(`share.${f.to}.d`))}</p></div>
       ${f.err ? `<p class="err" role="alert">${esc(t(f.err))}</p>` : ''}
-      <button class="btn" type="submit">${icon('send')}${esc(t('msg.send'))}</button>
+      <button class="btn" type="submit">${icon('send')}${esc(t('share.send'))}</button>
     </form>`;
 }
 
-// Sending. In this preview nothing leaves the phone, so the states are acted out:
-// sent, then delivered, then read. The real ones come from the server and are never guessed.
-function sendMessage(c, text, files, goalId) {
-  const m = { id: `m${Date.now()}`, from: 'me', body: text, at: now().toISOString(), state: 'sent', files, goalId: goalId || null };
+// In this preview nothing leaves the phone. Real delivery comes with the server.
+function sendMessage(c, text, files, win = false) {
+  const m = { id: `m${Date.now()}`, from: 'me', body: text, at: now().toISOString(), files, win };
   c.messages.push(m);
-  c.status = 'open';
-  setTimeout(() => { m.state = 'delivered'; paintState(c, m); }, 1100);
-  setTimeout(() => { m.state = 'read'; paintState(c, m); }, 3600);
   return m;
 }
-function paintState(c, m) { // update one message's mark without redrawing, so typing is never interrupted
-  const el = document.querySelector(`[data-mid="${m.id}"] .bub__state`);
-  if (el) { el.innerHTML = stateMark(m.state); el.classList.toggle('is-read', m.state === 'read'); }
-  const head = $('#conv-status');
-  if (head && state.convId === c.id && lastMsg(c) === m) head.textContent = t(`st.${m.state}`);
-  if (!el && state.tab === 'connect' && !state.convId && !state.sheet) render(); // the list shows it too
+function openChat(id) {
+  state.convId = id;
+  state.draft = { text: '', files: [], err: '' };
+  state.toBottom = true;
+  chat(id).unread = false; // opening a chat reads it
 }
 // Photos are shrunk in the browser before they are attached; documents keep their name and size only.
 async function shrink(file, max) {
@@ -1148,7 +1125,7 @@ function sheetHtml() {
   }
   if (state.sheet === 'goal-form' && state.goalForm) return `${head(t(state.goalForm.id ? 'goal.edit' : 'form.new'))}${goalFormHtml()}`;
   if (state.sheet === 'habit-form' && state.habForm) return `${head(t(state.habForm.id ? 'hab.edit' : 'hform.new'))}${habitFormHtml()}`;
-  if (state.sheet === 'msg-form' && state.msgForm) return `${head(t(state.msgForm.cat ? 'cn.new' : 'msg.pick'))}${msgFormHtml()}`;
+  if (state.sheet === 'msg-form' && state.msgForm) return `${head(t('share.title'))}${msgFormHtml()}`;
   if (state.sheet === 'task-form' && state.taskForm) return `${head(t(state.taskForm.id ? 'tform.edit' : 'tform.new'))}${taskFormHtml()}`;
   if (state.sheet === 'pass') {
     const starts = new Date(event.startsAt);
@@ -1172,7 +1149,7 @@ function render() {
   t = TEST ? (k, v) => words(k === 'toast.preview' ? 'toast.test' : k, v) : words; // the test build keeps entries on the phone
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
-  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'day' ? `${dayPart()}/${state.noteId}/${state.planDay}` : state.tab === 'connect' ? `${state.connPart}/${state.convId}` : ''}`;
+  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'day' ? `${dayPart()}/${state.noteId}/${state.planDay}` : state.tab === 'connect' ? state.convId : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   const entering = key !== lastKey; // a new screen arrives piece by piece; a redraw of the same one does not move
@@ -1191,8 +1168,6 @@ function render() {
   comp.innerHTML = inThread ? composer() : '';
   scr.scrollTop = inThread && (entering || state.toBottom) ? scr.scrollHeight : keep;
   state.toBottom = false;
-  // Seeing the updates is reading them: the "new" marks show once, then clear.
-  if (inApp && state.tab === 'connect' && !inThread && state.connPart === 'updates' && !state.loading) state.data.announcements.forEach((a) => { a.read = true; });
   lastKey = key;
   if (entering && !calm) scr.querySelectorAll('.day__num b').forEach((b) => { const n = Number(b.textContent); if (n > 3) countTo(b, n, 650); });
   state.just = null;
@@ -1254,8 +1229,7 @@ function act(el) {
   if (a === 'tab' || a === 'quick') {
     closeNote();
     Object.assign(state, { tab: el.dataset.tab, sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, edit: null, convId: null, msgForm: null });
-    if (el.dataset.part) state.connPart = el.dataset.part;
-    if (el.dataset.k === 'msg') openMsgForm();
+    if (el.dataset.k === 'msg') openChat('jitu');
     if (el.dataset.k === 'task') { state.dayPart = 'todo'; state.focusTask = true; }
     if (el.dataset.k === 'note') { state.dayPart = 'notes'; newNote(); }
   }
@@ -1263,15 +1237,16 @@ function act(el) {
   else if (a === 'close') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; }
   else if (a === 'test-controls') { document.documentElement.classList.toggle('show-controls'); state.sheet = null; }
   else if (a === 'test-reset') { try { localStorage.removeItem(TEST_KEY); } catch { /* storage is off */ } location.reload(); return; }
-  else if (a === 'conn-part') state.connPart = el.dataset.part;
-  else if (a === 'conv-open') {
-    state.convId = el.dataset.id;
-    state.draft = { text: '', files: [], err: '' };
-    openConv().unread = false; // opening a conversation reads its replies
-  } else if (a === 'conv-back') state.convId = null;
-  else if (a === 'msg-new') openMsgForm();
-  else if (a === 'mform-cat') { state.msgForm.cat = el.dataset.cat; state.msgForm.err = ''; }
-  else if (a === 'mform-goal') state.msgForm.goalId = state.msgForm.goalId === el.dataset.id ? null : el.dataset.id;
+  else if (a === 'conv-open') openChat(el.dataset.id);
+  else if (a === 'chat') { closeNote(); Object.assign(state, { tab: 'connect', sheet: null, goalId: null, habId: null, edit: null }); openChat(el.dataset.id); }
+  else if (a === 'conv-back') state.convId = null;
+  else if (a === 'share-new') openMsgForm();
+  else if (a === 'share-win') openMsgForm(el.dataset.text || '');
+  else if (a === 'share-to') { state.msgForm.to = el.dataset.to; state.msgForm.err = ''; }
+  else if (a === 'cheer') {
+    const m = chat('community').messages.find((x) => x.id === el.dataset.id);
+    if (m) { m.cheered = !m.cheered; m.cheers = Math.max(0, (m.cheers || 0) + (m.cheered ? 1 : -1)); }
+  }
   else if (a === 'msg-attach') { $('#file-input').click(); return; }
   else if (a === 'msg-file-del') {
     const target = state.sheet === 'msg-form' && state.msgForm ? state.msgForm : state.draft;
@@ -1392,7 +1367,7 @@ document.addEventListener('click', (e) => {
     if (demo.dataset.demo === 'splash') { playSplash(); return; }
     state.loading = demo.dataset.demo === 'load';
     if (state.loading) loadTimer = setTimeout(() => { state.loading = false; render(); }, 2600); // then the content arrives
-    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, dayPart: null, planDay: 'today', edit: null, taskForm: null, noteId: null, noteQ: '', noteTag: 'all', connPart: null, convId: null, msgForm: null });
+    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, dayPart: null, planDay: 'today', edit: null, taskForm: null, noteId: null, noteQ: '', noteTag: 'all', convId: null, msgForm: null });
     render();
     return;
   }
@@ -1465,16 +1440,15 @@ document.addEventListener('submit', (e) => {
     }
     if (!stay) state.edit = null;
     if (text) toast(t('toast.preview'));
-  } else if (form === 'msg') { // a new conversation
+  } else if (form === 'msg') { // share a win with Jitu bhaiya or the whole community
     const f = state.msgForm;
     const text = f.text.trim();
-    if (text.length < 2) f.err = 'msg.err';
+    if (text.length < 2 && !f.files.length) f.err = 'msg.err';
     else {
-      const c = { id: `c${Date.now()}`, cat: f.cat, status: 'open', unread: false, messages: [] };
-      state.data.conversations.push(c);
-      sendMessage(c, text, f.files, f.cat === 'goal' ? f.goalId : null);
+      sendMessage(chat(f.to), text, f.files, true);
       closeNote();
-      Object.assign(state, { tab: 'connect', connPart: 'messages', convId: c.id, sheet: null, msgForm: null, draft: { text: '', files: [], err: '' }, goalId: null, habId: null });
+      Object.assign(state, { tab: 'connect', sheet: null, msgForm: null, goalId: null, habId: null, edit: null });
+      openChat(f.to);
       toast(t('msg.sentToast'));
     }
   } else if (form === 'reply') { // one more message in the open conversation
@@ -1608,7 +1582,7 @@ async function playSplash(again = true) {
 }
 
 // Keep the preview's place if the page is republished while someone has it open.
-const snap = () => ({ photo: state.photo, lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, goalId: state.goalId, dayPart: state.dayPart, planDay: state.planDay, noteId: state.noteId, connPart: state.connPart, convId: state.convId, data: state.data });
+const snap = () => ({ photo: state.photo, lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, goalId: state.goalId, dayPart: state.dayPart, planDay: state.planDay, noteId: state.noteId, convId: state.convId, data: state.data });
 const boot = (saved) => {
   // A copy saved by an older build has a different shape, so only its place in the app is kept.
   if (saved && typeof saved === 'object') {
