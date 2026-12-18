@@ -39,7 +39,7 @@ const QA: { q: string; a: ReactNode }[] = [
     a: `${EVENT.appName} is your personal companion app for the year, bringing together your goals, daily habits and progress reviews in one place. Currently in development, the app will be available exclusively to all registered participants throughout ${EVENT.year}. Details on how to access and get started will be shared with participants.`,
   },
   {
-    q: `Is what I write in ${EVENT.appName} private?`,
+    q: `Is the information I share on ${EVENT.appName} private and confidential?`,
     a: `Yes. ${EVENT.appName} is private by default.`,
   },
   {
