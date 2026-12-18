@@ -804,6 +804,8 @@ const CHAT_ICON = { jitu: 'connect', community: 'people' };
 const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const FILE_MAX = 5 * 1024 * 1024;
 const FILE_COUNT = 3;
+// Jitu bhaiya's chat shows his real photo (jitu.jpg, cropped from the session portrait).
+const chatPic = (id) => `<span class="chat__pic chat__pic--${id}">${id === 'jitu' ? '<img src="./jitu.jpg" alt="" width="48" height="48" />' : icon(CHAT_ICON[id])}</span>`;
 const chat = (id) => state.data.conversations.find((c) => c.id === id);
 const openConv = () => chat(state.convId);
 const lastMsg = (c) => c.messages[c.messages.length - 1];
@@ -823,7 +825,7 @@ function chatRow(c) {
   const text = last ? `${last.from === 'me' || c.id === 'community' ? `${whoName(last.from)}: ` : ''}${tx(last.announce ? last.title : last.body) || (last.files?.[0]?.name ?? '')}` : t(`cn.${c.id}.sub`);
   return `
     <button type="button" class="card chat ${c.unread ? 'is-unread' : ''}" data-act="conv-open" data-id="${c.id}">
-      <span class="chat__pic chat__pic--${c.id}">${icon(CHAT_ICON[c.id])}</span>
+      ${chatPic(c.id)}
       <span class="chat__main">
         <span class="chat__top"><b>${esc(chatName(c.id))}</b>${last ? `<time>${esc(when(last.at))}</time>` : ''}</span>
         <span class="chat__last">${esc(text)}</span>
@@ -881,7 +883,7 @@ function convView(c) {
   return `
     <header class="hero hero--slim">
       <div class="nbar"><button type="button" class="back" data-act="conv-back">${icon('back')}${esc(t('tab.connect'))}</button></div>
-      <div class="conv__head"><span class="chat__pic chat__pic--${c.id}">${icon(CHAT_ICON[c.id])}</span><div><h1 class="conv__name">${esc(chatName(c.id))}</h1><p class="conv__to">${esc(t(`cn.${c.id}.sub`))}</p></div></div>
+      <div class="conv__head">${chatPic(c.id)}<div><h1 class="conv__name">${esc(chatName(c.id))}</h1><p class="conv__to">${esc(t(`cn.${c.id}.sub`))}</p></div></div>
     </header>
     <div class="body body--thread">
       ${c.messages.length ? `<ol class="thread">${items}</ol>` : `<p class="card empty">${esc(t('cn.empty'))}</p>`}
