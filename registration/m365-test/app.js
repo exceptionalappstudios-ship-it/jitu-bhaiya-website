@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=f655dd00';
-import { event, sample, DATA_V } from './data.js?v=f655dd00';
+import { LANGS, makeT } from './i18n.js?v=12a440e8';
+import { event, sample, DATA_V } from './data.js?v=12a440e8';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -289,7 +289,6 @@ function goalsList() {
       <span class="gcard__col">
         <span class="gcard__top">
           <span class="goal__area ${g.moved ? 'moved' : ''}">${esc(areaName(g.area))}</span>
-          <span class="gcard__vis ${g.shared ? 'is-shared' : ''}">${icon(g.shared ? 'eye' : 'lock')}${esc(t(g.shared ? 'goal.sharedShort' : 'goal.private'))}</span>
         </span>
         <span class="goal__title">${esc(gt(g, 'title'))}</span>
         ${g.milestones.length ? bar(g) : ''}
@@ -366,12 +365,7 @@ function goalDetail(g) {
           ${addBox('up', t('goal.up.add'), t('goal.up.ph'))}
         </div>
       </section>
-      <section>
-        <div class="card share">
-          <div class="share__col"><h3>${esc(t('goal.share.t'))}</h3><p>${esc(t(g.shared ? 'goal.share.on' : 'goal.share.off'))}</p></div>
-          <button type="button" class="btn btn--green btn--sm" data-act="goal-share">${icon('send')}${esc(t(g.shared ? 'goal.share.again' : 'goal.share.send'))}</button>
-        </div>
-      </section>
+      <p class="lockline">${icon('lock')}${esc(t('goal.onlyyou'))}</p>
       <div class="actions">
         <button type="button" class="btn btn--quiet" data-act="form-open" data-id="${g.id}">${icon('pencil')}${esc(t('goal.edit'))}</button>
         <button type="button" class="link" data-act="goal-archive">${esc(t('goal.archive'))}</button>
@@ -909,7 +903,7 @@ function chatRow(c) {
         <span class="chat__top"><b>${esc(chatName(c.id))}</b>${last ? `<time>${esc(when(last.at))}</time>` : ''}</span>
         <span class="chat__last">${esc(text)}</span>
       </span>
-      ${c.unread ? '<i class="pdot"></i>' : ''}
+      ${c.unread ? `<i class="ucount">${Number(c.unread) > 9 ? '9+' : Number(c.unread)}</i>` : ''}
     </button>`;
 }
 function connect() {

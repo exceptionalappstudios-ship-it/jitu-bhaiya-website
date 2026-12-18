@@ -850,3 +850,8 @@ button.review { width: 100%; text-align: left; }
 .areas button.is-own { display: inline-flex; align-items: center; gap: 6px; }
 .areas button.is-own .ic { width: 14px; height: 14px; opacity: .6; }
 .areas button[data-area^="c"]:not([data-area="career"]) { --ac: #0f8a7e; }
+
+/* ---------- unread count on a chat, private line on a goal ---------- */
+.ucount { flex: none; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; background: var(--gold); color: var(--emerald); font-style: normal; font-size: 13px; font-weight: 800; display: grid; place-items: center; }
+.lockline { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.lockline .ic { width: 15px; height: 15px; }
