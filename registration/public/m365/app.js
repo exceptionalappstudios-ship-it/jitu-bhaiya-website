@@ -26,6 +26,7 @@ const state = {
   winEditing: false,
   addDue: '', // the day chosen for the next quick task: '' is anytime, or an ISO date
   addTime: '', // its time, 'HH:MM', when a day is chosen
+  reviewMonth: null, // the month open under "Earlier weeks", 'YYYY-MM'
   reviewWeek: null, // Monday of an earlier week open in the reflection, or null for this week
   addGoal: '', // the goal the next quick task belongs to, if any
   addText: '', // what is typed in the quick task box, kept while the day is changed
@@ -725,14 +726,28 @@ function reviewView() {
           ${past ? '' : `<button type="button" class="btn btn--quiet" data-act="review-send">${icon('send')}${esc(t('rv.send'))}</button>`}
         </form>
       </section>
-      ${past || !pastWeeks().length ? '' : `<section>
-        ${secHead(t('rv.past'))}
-        <div class="card"><ul class="rows rows--clip">${pastWeeks().map((mon) => {
+      ${past || !pastWeeks().length ? '' : (() => {
+        // Earlier weeks are kept by month: a grid of the year's months, then that month's weeks.
+        const monthOf = (mon) => isoOf(stampOf(mon) + 6).slice(0, 7); // a week belongs to the month it ends in
+        const weeks = pastWeeks();
+        const year = todayISO().slice(0, 4);
+        const open = state.reviewMonth && weeks.some((w) => monthOf(w) === state.reviewMonth) ? state.reviewMonth : null;
+        const tiles = Array.from({ length: 12 }, (_, i) => {
+          const m = `${year}-${String(i + 1).padStart(2, '0')}`;
+          const n = weeks.filter((w) => monthOf(w) === m).length;
+          return `<button type="button" class="rmonth" data-act="review-month" data-month="${m}" aria-pressed="${open === m}" ${n ? '' : 'disabled'}><b>${esc(dayLabel(`${m}-01`, { month: 'short' }))}</b><span>${n ? esc(t('rv.weeks', { n })) : '–'}</span></button>`;
+        }).join('');
+        const rows = open ? weeks.filter((w) => monthOf(w) === open).map((mon) => {
           const w = weekFacts(isoOf(stampOf(mon) + 6)); const saved = state.data.reviews[mon];
           const line = saved && (saved.worked.trim() || saved.next.trim());
           return `<li><button type="button" class="row rpast" data-act="review-week" data-week="${mon}"><span class="row__text">${esc(weekName(w.week))}<span class="row__sub">${esc(line || t('rv.past.sub', { h: w.habits, t: w.tasks }))}</span></span>${icon('chev')}</button></li>`;
-        }).join('')}</ul></div>
-      </section>`}
+        }).join('') : '';
+        return `<section>
+        ${secHead(t('rv.past'))}
+        <div class="rmonths">${tiles}</div>
+        ${open ? `<div class="card rmonth__list"><ul class="rows rows--clip">${rows}</ul></div>` : `<p class="hint hint--sm">${esc(t('rv.month.hint'))}</p>`}
+      </section>`;
+      })()}
     </div>`;
 }
 
@@ -1205,6 +1220,7 @@ function act(el) {
   else if (a === 'test-reset') { try { localStorage.removeItem(TEST_KEY); } catch { /* storage is off */ } location.reload(); return; }
   else if (a === 'review-open') { state.review = true; state.reviewWeek = null; }
   else if (a === 'review-back') { if (state.reviewWeek) state.reviewWeek = null; else state.review = false; }
+  else if (a === 'review-month') state.reviewMonth = state.reviewMonth === el.dataset.month ? null : el.dataset.month;
   else if (a === 'review-week') { state.reviewWeek = el.dataset.week; }
   else if (a === 'review-send') { // the week goes to Jitu bhaiya as a message
     const f = weekFacts(todayISO()); const r = reviewOf(f.week);

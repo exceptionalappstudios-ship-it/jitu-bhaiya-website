@@ -855,3 +855,13 @@ button.review { width: 100%; text-align: left; }
 .ucount { flex: none; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; background: var(--gold); color: var(--emerald); font-style: normal; font-size: 13px; font-weight: 800; display: grid; place-items: center; }
 .lockline { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
 .lockline .ic { width: 15px; height: 15px; }
+
+/* ---------- weekly reflection: months grid ---------- */
+.rmonths { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rmonth { min-height: 62px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--emerald); }
+.rmonth b { font-size: 15px; font-weight: 800; }
+.rmonth span { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); }
+.rmonth:disabled { opacity: .45; background: none; border-style: dashed; }
+.rmonth[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); }
+.rmonth[aria-pressed="true"] span { color: var(--emerald); }
+.rmonth__list { margin-top: 12px; }
