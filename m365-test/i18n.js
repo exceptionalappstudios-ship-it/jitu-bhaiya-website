@@ -225,6 +225,10 @@ const en = {
   'md.private': "Only you can see this. Not Jitu bhaiya, not the team.",
   'plan.tomorrow': "Tomorrow",
   'todo.ph': "Add a task",
+  'todo.any': "Anytime",
+  'todo.time': "Add time",
+  'tform.time': "Time (optional)",
+  'tform.time.hint': "You get a reminder at this time.",
   'todo.pick': "Pick a date",
   'todo.add': "Add task",
   'todo.upcoming': "Coming up",
@@ -337,6 +341,8 @@ const en = {
   's.u2': "Finished the first chapter of my book tonight.",
   's.u3': "Ten days of evening walks with my father.",
   's.ptr1': "Every little step gets you closer to your goal.",
+  's.t7': "Meet Shivam",
+  's.t8': "Collect my shoes from the shop",
   's.note': 'Announcements from Jitu bhaiya and the team appear here.',
 };
 
@@ -556,6 +562,10 @@ const gu = {
   'md.private': "આ ફક્ત તમે જ જોઈ શકો છો. જીતુ ભૈયા કે ટીમ નહીં.",
   'plan.tomorrow': "આવતીકાલ",
   'todo.ph': "કામ ઉમેરો",
+  'todo.any': "ગમે ત્યારે",
+  'todo.time': "સમય ઉમેરો",
+  'tform.time': "સમય (વૈકલ્પિક)",
+  'tform.time.hint': "આ સમયે તમને રિમાઇન્ડર મળશે.",
   'todo.pick': "તારીખ પસંદ કરો",
   'todo.add': "કામ ઉમેરો",
   'todo.upcoming': "આગળના દિવસો",
@@ -665,6 +675,8 @@ const gu = {
   's.u2': "આજે રાત્રે મારા પુસ્તકનું પહેલું પ્રકરણ પૂરું કર્યું.",
   's.u3': "પપ્પા સાથે સાંજની ચાલના દસ દિવસ પૂરા.",
   's.ptr1': "દરેક નાનું પગલું તમને તમારા લક્ષ્યની નજીક લઈ જાય છે.",
+  's.t7': "શિવમને મળવું",
+  's.t8': "દુકાનેથી મારા જૂતા લેવા",
   's.note': 'જીતુ ભૈયા અને ટીમની જાહેરાતો અહીં દેખાશે.',
 };
 
@@ -884,6 +896,10 @@ const hi = {
   'md.private': "यह सिर्फ़ आप देख सकते हैं। जीतू भैया या टीम नहीं।",
   'plan.tomorrow': "कल",
   'todo.ph': "काम जोड़ें",
+  'todo.any': "कभी भी",
+  'todo.time': "समय जोड़ें",
+  'tform.time': "समय (वैकल्पिक)",
+  'tform.time.hint': "इस समय आपको रिमाइंडर मिलेगा।",
   'todo.pick': "तारीख़ चुनें",
   'todo.add': "काम जोड़ें",
   'todo.upcoming': "आने वाले दिन",
@@ -993,6 +1009,8 @@ const hi = {
   's.u2': "आज रात अपनी किताब का पहला अध्याय पूरा किया।",
   's.u3': "पापा के साथ शाम की सैर के दस दिन पूरे।",
   's.ptr1': "हर छोटा कदम आपको अपने लक्ष्य के क़रीब ले जाता है।",
+  's.t7': "शिवम से मिलना",
+  's.t8': "दुकान से अपने जूते लेना",
   's.note': 'जीतू भैया और टीम की घोषणाएँ यहाँ दिखेंगी।',
 };
 

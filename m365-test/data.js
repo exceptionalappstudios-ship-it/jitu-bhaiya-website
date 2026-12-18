@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 10;
+export const DATA_V = 11;
 
 export function sample() {
   return {
@@ -63,14 +63,16 @@ export function sample() {
     ],
     // My Day. Everything here is private to the participant: it never reaches the team's screens.
     // Sample text is a key (s.* or tag.*); what the person types is stored as plain text.
-    // Tasks. pri: 'high' | 'normal'. High priority tasks due today show on Home. repeat: null | 'daily' | 'weekly'. An unfinished task
+    // Tasks. pri: 'high' | 'normal'. High priority tasks due today show on Home. due: a day, or null for "anytime". time: 'HH:MM' or none; a reminder goes out at that time. repeat: null | 'daily' | 'weekly'. An unfinished task
     // with a past due date is carried over to today automatically.
     tasks: [
       { id: 't1', title: 's.t1', due: '2027-01-14', pri: 'normal', repeat: null, done: false },
       { id: 't2', title: 's.t2', due: '2027-01-16', pri: 'high', repeat: null, done: false },
       { id: 't3', title: 's.t3', due: '2027-01-16', pri: 'normal', repeat: 'weekly', done: false },
-      { id: 't4', title: 's.t4', due: '2027-01-16', pri: 'normal', repeat: null, done: false },
+      { id: 't4', title: 's.t4', due: null, pri: 'normal', repeat: null, done: false },
       { id: 't5', title: 's.t5', due: '2027-01-20', pri: 'high', repeat: null, done: false },
+      { id: 't7', title: 's.t7', due: '2027-01-16', time: '17:00', pri: 'normal', repeat: null, done: false },
+      { id: 't8', title: 's.t8', due: null, pri: 'normal', repeat: null, done: false },
       { id: 't6', title: 's.t6', due: '2027-01-16', pri: 'normal', repeat: null, done: true },
     ],
     gratitude: {}, // gratitude journal by day: a list of lines, private
