@@ -25,8 +25,11 @@ if (token) {
   $('#manifest').href = `/magic365/manifest.webmanifest?t=${encodeURIComponent(token)}`;
   // Keep the link in the address bar too: Safari saves this exact page to the home screen.
   if (params.get('t') !== token) {
+    // Reload with the link so the server writes it into the manifest before Safari reads it:
+    // "Add to Home Screen" then saves a copy that opens logged in.
     params.set('t', token);
-    history.replaceState(null, '', `${location.pathname}?${params}${location.hash}`);
+    location.replace(`${location.pathname}?${params}${location.hash}`);
+    throw new Error('reloading with link');
   }
 }
 
