@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=74816dfd';
-import { event, sample, DATA_V } from './data.js?v=74816dfd';
+import { LANGS, makeT } from './i18n.js?v=764c8ea5';
+import { event, sample, DATA_V } from './data.js?v=764c8ea5';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,6 +26,7 @@ const state = {
   winEditing: false,
   addDue: '', // the day chosen for the next quick task: '' is anytime, or an ISO date
   addTime: '', // its time, 'HH:MM', when a day is chosen
+  reviewWeek: null, // Monday of an earlier week open in the reflection, or null for this week
   addGoal: '', // the goal the next quick task belongs to, if any
   addText: '', // what is typed in the quick task box, kept while the day is changed
   review: false, // the weekly reflection is open on Home
@@ -684,8 +685,18 @@ function weekFacts(today) {
   };
 }
 const reviewOf = (week) => (state.data.reviews[week[0]] ||= { worked: '', next: '' });
+// The week on screen: this week, or an earlier one opened from "Earlier weeks" (looked at from its Sunday).
+const reviewDay = () => (state.reviewWeek && state.reviewWeek < weekOf(todayISO())[0] ? isoOf(stampOf(state.reviewWeek) + 6) : todayISO());
+const pastWeeks = () => { // Mondays of the finished weeks since the session, newest first
+  const first = stampOf(weekOf(event.startsAt.slice(0, 10))[0]);
+  const out = [];
+  for (let m = stampOf(weekOf(todayISO())[0]) - 7; m >= first; m -= 7) out.push(isoOf(m));
+  return out;
+};
+const weekName = (week) => `${dayLabel(week[0], { day: 'numeric', month: 'short' })} – ${dayLabel(week[6], { day: 'numeric', month: 'short' })}`;
 function reviewView() {
-  const today = todayISO();
+  const today = reviewDay();
+  const past = today !== todayISO();
   const f = weekFacts(today);
   const r = reviewOf(f.week);
   const tile = (n, label) => `<div class="card rtile"><b class="display">${n}</b><span>${esc(label)}</span></div>`;
@@ -693,29 +704,37 @@ function reviewView() {
   const q = (k) => `<div class="field"><label for="rv-${k}">${esc(t(`rv.${k}`))}</label><textarea id="rv-${k}" data-vfield="${k}" maxlength="280" rows="2" placeholder="${esc(t('rv.ph'))}">${esc(r[k])}</textarea></div>`;
   return `
     <header class="hero hero--slim">
-      <div class="nbar"><button type="button" class="back" data-act="review-back">${icon('back')}${esc(t('tab.home'))}</button></div>
+      <div class="nbar"><button type="button" class="back" data-act="review-back">${icon('back')}${esc(t(past ? 'rv.thisweek' : 'tab.home'))}</button></div>
       <div class="md__head">
         <h1 class="display soon__title">${esc(t('rev.title'))}</h1>
-        <span class="sticker">${esc(`${dayLabel(f.week[0], { day: 'numeric' })} – ${dayLabel(f.week[6], { day: 'numeric', month: 'short' })}`)}</span>
+        <span class="sticker">${esc(weekName(f.week))}</span>
       </div>
     </header>
     <div class="body">
       <section>
         ${secHead(t('rv.week'))}
-        <div class="rtiles">${tile(`${f.habits}%`, t('rv.habits'))}${tile(f.tasks, t('rv.tasks'))}${tile(f.goals, t('rv.goals'))}</div>
+        <div class="rtiles ${past ? 'rtiles--two' : ''}">${tile(`${f.habits}%`, t('rv.habits'))}${tile(f.tasks, t('rv.tasks'))}${past ? '' : tile(f.goals, t('rv.goals'))}</div>
       </section>
       ${habits ? `<section>${secHead(t('tab.habits'))}<div class="card"><ul class="rows">${habits}</ul></div></section>` : ''}
       <section>
         ${secHead(t('rv.ach'))}
-        <div class="card win"><div class="win__col">${f.wins.length ? f.wins.map((w) => `<p class="rwin">${spark()}<span>${esc(w)}</span></p>`).join('') : `<p>${esc(t('rv.ach.none'))}</p>`}</div></div>
+        <div class="card win"><div class="win__col">${f.wins.length ? f.wins.map((w) => `<p class="rwin">${spark()}<span>${esc(w)}</span></p>`).join('') : `<p>${esc(t(past ? 'rv.ach.nonepast' : 'rv.ach.none'))}</p>`}</div></div>
       </section>
       <section>
         <form class="card pad gform" data-form="review">
           ${q('worked')}${q('next')}
           <button class="btn" type="submit">${esc(t('rv.save'))}</button>
-          <button type="button" class="btn btn--quiet" data-act="review-send">${icon('send')}${esc(t('rv.send'))}</button>
+          ${past ? '' : `<button type="button" class="btn btn--quiet" data-act="review-send">${icon('send')}${esc(t('rv.send'))}</button>`}
         </form>
       </section>
+      ${past || !pastWeeks().length ? '' : `<section>
+        ${secHead(t('rv.past'))}
+        <div class="card"><ul class="rows rows--clip">${pastWeeks().map((mon) => {
+          const w = weekFacts(isoOf(stampOf(mon) + 6)); const saved = state.data.reviews[mon];
+          const line = saved && (saved.worked.trim() || saved.next.trim());
+          return `<li><button type="button" class="row rpast" data-act="review-week" data-week="${mon}"><span class="row__text">${esc(weekName(w.week))}<span class="row__sub">${esc(line || t('rv.past.sub', { h: w.habits, t: w.tasks }))}</span></span>${icon('chev')}</button></li>`;
+        }).join('')}</ul></div>
+      </section>`}
     </div>`;
 }
 
@@ -1094,7 +1113,7 @@ function render() {
   t = TEST ? (k, v) => words(k === 'toast.preview' ? 'toast.test' : k, v) : words; // the test build keeps entries on the phone
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
-  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? state.review : ''}`;
+  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? `${state.review}${state.review ? state.reviewWeek : ''}` : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   const entering = key !== lastKey; // a new screen arrives piece by piece; a redraw of the same one does not move
@@ -1179,8 +1198,9 @@ function act(el) {
   else if (a === 'close') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; }
   else if (a === 'test-controls') { document.documentElement.classList.toggle('show-controls'); state.sheet = null; }
   else if (a === 'test-reset') { try { localStorage.removeItem(TEST_KEY); } catch { /* storage is off */ } location.reload(); return; }
-  else if (a === 'review-open') state.review = true;
-  else if (a === 'review-back') state.review = false;
+  else if (a === 'review-open') { state.review = true; state.reviewWeek = null; }
+  else if (a === 'review-back') { if (state.reviewWeek) state.reviewWeek = null; else state.review = false; }
+  else if (a === 'review-week') { state.reviewWeek = el.dataset.week; }
   else if (a === 'review-send') { // the week goes to Jitu bhaiya as a message
     const f = weekFacts(todayISO()); const r = reviewOf(f.week);
     sendMessage(chat('jitu'), [t('rv.msg', { h: f.habits, t: f.tasks, g: f.goals }), r.worked.trim(), r.next.trim()].filter(Boolean).join('\n'), []);
@@ -1329,7 +1349,7 @@ document.addEventListener('input', (e) => {
   if (e.target.dataset.tfield && state.taskForm) { state.taskForm[e.target.dataset.tfield] = e.target.value; return; }
   if (e.target.dataset.mfield && state.msgForm) { state.msgForm[e.target.dataset.mfield] = e.target.value; return; }
   if (e.target.id === 'task-input') { state.addText = e.target.value; return; }
-  if (e.target.dataset.vfield) { reviewOf(weekOf(todayISO()))[e.target.dataset.vfield] = e.target.value; return; }
+  if (e.target.dataset.vfield) { reviewOf(weekOf(reviewDay()))[e.target.dataset.vfield] = e.target.value; return; }
   if (e.target.dataset.dfield) { state.draft[e.target.dataset.dfield] = e.target.value; return; }
   const f = e.target.dataset.field;
   if (!f) return;
@@ -1371,7 +1391,8 @@ document.addEventListener('submit', (e) => {
     if (g.name.trim().length < 2 || g.city.trim().length < 2) g.err = 'req.err';
     else { g.err = ''; g.step = 'sent'; }
   } else if (form === 'review') {
-    state.review = false; toast(t('toast.preview'));
+    if (state.reviewWeek) state.reviewWeek = null; else state.review = false;
+    toast(t('toast.preview'));
   } else if (form === 'gratitude') {
     const text = $('#gr-input').value.trim();
     if (text) { (state.data.gratitude[todayISO()] ||= []).push(text); toast(t('toast.preview')); }

@@ -838,3 +838,8 @@ button.review { width: 100%; text-align: left; }
 .tabbar button[aria-current="page"] { font-weight: 800; }
 .tabbar button[aria-current="page"]::before { display: none; }
 .tabbar button { gap: 1px; padding-top: 6px; }
+
+/* ---------- weekly reflection: earlier weeks ---------- */
+.rtiles--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rpast { justify-content: space-between; }
+.rpast > .ic { flex: none; width: 18px; height: 18px; opacity: .5; }
