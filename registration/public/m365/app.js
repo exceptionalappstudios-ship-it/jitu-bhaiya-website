@@ -24,7 +24,8 @@ const state = {
   focus: null, // null shows the sample line; a string is what the person typed
   focusEditing: false,
   winEditing: false,
-  addDue: '', // the day chosen for the next quick task: '' is today, or an ISO date
+  addDue: '', // the day chosen for the next quick task: '' is anytime, or an ISO date
+  addTime: '', // its time, 'HH:MM', when a day is chosen
   addText: '', // what is typed in the quick task box, kept while the day is changed
   review: false, // the weekly reflection is open on Home
   goalId: null, // the goal open in the Goals tab
@@ -169,7 +170,7 @@ function homeToday() {
   )).join('');
 
   // Home's priorities are the to-do items marked high priority that are due by today.
-  const pris = data.tasks.filter((x) => x.pri === 'high' && (x.done ? x.due === todayISO() : x.due <= todayISO()));
+  const pris = data.tasks.filter((x) => x.pri === 'high' && (x.due ? (x.done ? x.due === todayISO() : x.due <= todayISO()) : (!x.done || x.doneAt === todayISO())));
   const priDone = pris.filter((x) => x.done).length;
   const priorities = pris.map((x) => `
     <li><button type="button" class="row" data-act="task-toggle" data-id="${x.id}" aria-pressed="${x.done}">
@@ -579,27 +580,33 @@ function myDay() {
 }
 
 // ----- to-do: tasks with a day, a high priority mark and an optional repeat -----
+const timeOf = (x) => (x.due && x.time ? clock(`${x.due}T${x.time}:00+05:30`) : '');
 function taskRow(x, today) {
   const bits = [];
-  if (!x.done && x.due < today) bits.push(t('todo.carried', { date: shortDay(x.due) }));
+  if (x.due && !x.done && x.due < today) bits.push(t('todo.carried', { date: shortDay(x.due) }));
   else if (x.due > today) bits.push(shortDay(x.due));
+  if (timeOf(x)) bits.push(timeOf(x));
   if (x.pri === 'high') bits.push(t('todo.high'));
   if (x.repeat) bits.push(t(`todo.rep.${x.repeat}`));
   return `
     <li class="hrow ${x.pri === 'high' && !x.done ? 'hrow--high' : ''}">
       <button type="button" class="hrow__tick" data-act="task-toggle" data-id="${x.id}" aria-pressed="${x.done}" aria-label="${esc(t('aria.done'))}: ${esc(tx(x.title))}"><span class="tick ${x.done ? 'is-done' : ''} ${state.just === x.id ? 'just' : ''}">${icon('check')}</span></button>
-      <button type="button" class="hrow__main" data-act="task-open" data-id="${x.id}"><span class="row__text ${x.done ? 'is-struck' : ''}">${esc(tx(x.title))}${bits.length ? `<span class="row__sub">${esc(bits.join(' · '))}</span>` : ''}</span></button>
+      <button type="button" class="hrow__main" data-act="task-open" data-id="${x.id}"><span class="row__text ${x.done ? 'is-struck' : ''}">${esc(tx(x.title))}${bits.length ? `<span class="row__sub">${x.time && x.due ? icon('bell', 'subic') : ''}${esc(bits.join(' · '))}</span>` : ''}</span></button>
       <button type="button" class="hrow__flag" data-act="task-high" data-id="${x.id}" aria-pressed="${x.pri === 'high'}" aria-label="${esc(t('todo.high'))}: ${esc(tx(x.title))}">${icon('flag')}</button>
     </li>`;
 }
+// Two kinds of to-do: "anytime" (no day, stays until done) and set for a day, with a time if wanted.
 function todoPart(today) {
   const rank = (x) => (x.pri === 'high' ? 0 : 1);
-  const addDue = state.addDue > today ? state.addDue : '';
+  const byTime = (a, b) => (a.time || '99').localeCompare(b.time || '99');
+  const addDue = state.addDue >= today ? state.addDue : '';
   const all = state.data.tasks;
-  const due = all.filter((x) => !x.done && x.due <= today).sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due));
-  const later = all.filter((x) => !x.done && x.due > today).sort((a, b) => a.due.localeCompare(b.due) || rank(a) - rank(b));
+  const due = all.filter((x) => !x.done && x.due && x.due <= today).sort((a, b) => a.due.localeCompare(b.due) || byTime(a, b) || rank(a) - rank(b));
+  const any = all.filter((x) => !x.done && !x.due).sort((a, b) => rank(a) - rank(b));
+  const later = all.filter((x) => !x.done && x.due > today).sort((a, b) => a.due.localeCompare(b.due) || byTime(a, b));
   const done = all.filter((x) => x.done).slice(-6).reverse();
   const list = (items) => `<div class="card"><ul class="rows rows--clip">${items.map((x) => taskRow(x, today)).join('')}</ul></div>`;
+  const custom = addDue && addDue !== today && addDue !== tomorrowISO();
   return `
     <form class="card quickadd" data-form="task-quick">
       <div class="quickadd__row">
@@ -607,15 +614,18 @@ function todoPart(today) {
         <button type="submit" aria-label="${esc(t('todo.add'))}">${icon('plus')}</button>
       </div>
       <div class="quickadd__when" role="group" aria-label="${esc(t('tform.due'))}">
-        <button type="button" class="chipbtn" data-act="add-due" data-due="" aria-pressed="${!addDue}">${esc(t('hab.today'))}</button>
+        <button type="button" class="chipbtn" data-act="add-due" data-due="" aria-pressed="${!addDue}">${esc(t('todo.any'))}</button>
+        <button type="button" class="chipbtn" data-act="add-due" data-due="${today}" aria-pressed="${addDue === today}">${esc(t('hab.today'))}</button>
         <button type="button" class="chipbtn" data-act="add-due" data-due="${tomorrowISO()}" aria-pressed="${addDue === tomorrowISO()}">${esc(t('plan.tomorrow'))}</button>
-        <label class="chipbtn chipbtn--date ${addDue && addDue !== tomorrowISO() ? 'is-on' : ''}">${icon('cal')}<span>${esc(addDue && addDue !== tomorrowISO() ? shortDay(addDue) : t('todo.pick'))}</span><input type="date" data-adddue="1" min="${today}" value="${esc(addDue)}" aria-label="${esc(t('todo.pick'))}" /></label>
+        <label class="chipbtn chipbtn--date ${custom ? 'is-on' : ''}">${icon('cal')}<span>${esc(custom ? shortDay(addDue) : t('todo.pick'))}</span><input type="date" data-adddue="1" min="${today}" value="${esc(addDue)}" aria-label="${esc(t('todo.pick'))}" /></label>
+        ${addDue ? `<label class="chipbtn chipbtn--date ${state.addTime ? 'is-on' : ''}">${icon('bell')}<span>${esc(state.addTime ? clock(`${addDue}T${state.addTime}:00+05:30`) : t('todo.time'))}</span><input type="time" data-addtime="1" value="${esc(state.addTime)}" aria-label="${esc(t('todo.time'))}" /></label>` : ''}
       </div>
     </form>
     <section>
       ${secHead(t('hab.today'), due.length ? t('todo.left', { n: due.length }) : '')}
       ${due.length ? list(due) : `<div class="card"><p class="empty">${esc(t('todo.empty'))}</p></div>`}
     </section>
+    ${any.length ? `<section>${secHead(t('todo.any'), String(any.length))}${list(any)}</section>` : ''}
     ${later.length ? `<section>${secHead(t('todo.upcoming'))}${list(later)}</section>` : ''}
     ${done.length ? `<section>${secHead(t('todo.done'))}${list(done)}</section>` : ''}`;
 }
@@ -627,11 +637,12 @@ function taskFormHtml() {
     <form class="gform" data-form="task" novalidate>
       <div class="field"><label for="tf-title">${esc(t('tform.title'))}</label><input id="tf-title" data-tfield="title" maxlength="100" value="${esc(f.title)}" placeholder="${esc(t('tform.title.ph'))}" /></div>
       <div class="field"><span class="field__label">${esc(t('tform.due'))}</span>
-        <div class="areas">${pick('tform-due', 'due', today, t('hab.today'), f.due === today)}${pick('tform-due', 'due', tomorrowISO(), t('plan.tomorrow'), f.due === tomorrowISO())}</div>
+        <div class="areas">${pick('tform-due', 'due', '', t('todo.any'), !f.due)}${pick('tform-due', 'due', today, t('hab.today'), f.due === today)}${pick('tform-due', 'due', tomorrowISO(), t('plan.tomorrow'), f.due === tomorrowISO())}</div>
         <input type="date" data-tfield="due" value="${esc(f.due)}" aria-label="${esc(t('tform.due'))}" /></div>
+      ${f.due ? `<div class="field"><label for="tf-time">${esc(t('tform.time'))}</label><input id="tf-time" type="time" data-tfield="time" value="${esc(f.time)}" /><p class="hint hint--sm">${esc(t('tform.time.hint'))}</p></div>` : ''}
       <button type="button" class="switchrow" data-act="tform-pri" aria-pressed="${f.pri === 'high'}">${icon('flag')}<span>${esc(t('todo.high'))}</span><i class="switch"></i></button>
-      <div class="field"><span class="field__label">${esc(t('tform.rep'))}</span>
-        <div class="areas">${[['', 'none'], ['daily', 'daily'], ['weekly', 'weekly']].map(([v, k]) => pick('tform-rep', 'rep', v, t(`todo.rep.${k}`), f.repeat === v)).join('')}</div></div>
+      ${f.due ? `<div class="field"><span class="field__label">${esc(t('tform.rep'))}</span>
+        <div class="areas">${[['', 'none'], ['daily', 'daily'], ['weekly', 'weekly']].map(([v, k]) => pick('tform-rep', 'rep', v, t(`todo.rep.${k}`), f.repeat === v)).join('')}</div></div>` : ''}
       ${f.err ? `<p class="err" role="alert">${esc(t(f.err))}</p>` : ''}
       <button class="btn" type="submit">${esc(t('tform.save'))}</button>
       ${f.id ? `<div class="actions"><button type="button" class="link" data-act="task-del">${esc(t('tform.del'))}</button></div>` : ''}
@@ -1182,7 +1193,7 @@ function act(el) {
     x.done = !x.done;
     if (x.done) {
       state.just = x.id; x.doneAt = today;
-      if (x.repeat) { // a repeating task sets up its next turn
+      if (x.repeat && x.due) { // a repeating task sets up its next turn
         const next = isoOf(Math.max(stampOf(x.due), stampOf(today)) + (x.repeat === 'daily' ? 1 : 7));
         const copy = { ...x, id: `t${Date.now()}`, due: next, done: false, doneAt: null, nextId: null };
         state.data.tasks.push(copy); x.nextId = copy.id;
@@ -1195,8 +1206,8 @@ function act(el) {
   } else if (a === 'task-open') {
     const x = el.dataset.id ? state.data.tasks.find((k) => k.id === el.dataset.id) : null;
     state.taskForm = x
-      ? { id: x.id, title: tx(x.title), due: x.due, pri: x.pri, repeat: x.repeat || '', err: '' }
-      : { title: '', due: todayISO(), pri: 'normal', repeat: '', err: '' };
+      ? { id: x.id, title: tx(x.title), due: x.due || '', time: x.time || '', pri: x.pri, repeat: x.repeat || '', err: '' }
+      : { title: '', due: '', time: '', pri: 'normal', repeat: '', err: '' };
     state.sheet = 'task-form';
   } else if (a === 'tform-due') state.taskForm.due = el.dataset.due;
   else if (a === 'add-due') { state.addText = $('#task-input')?.value || ''; state.addDue = el.dataset.due; state.focusTask = true; }
@@ -1305,6 +1316,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => { // the date box changes which "when" chip is lit
   if (e.target.dataset.adddue) { state.addText = $('#task-input')?.value || ''; state.addDue = e.target.value; state.focusTask = true; render(); return; }
+  if (e.target.dataset.addtime) { state.addText = $('#task-input')?.value || ''; state.addTime = e.target.value; state.focusTask = true; render(); return; }
   if (e.target.dataset.tfield === 'due' && state.taskForm) render();
 });
 document.addEventListener('submit', (e) => {
@@ -1348,7 +1360,8 @@ document.addEventListener('submit', (e) => {
   } else if (form === 'task-quick') {
     const title = $('#task-input').value.trim();
     if (title) {
-      state.data.tasks.push({ id: `t${Date.now()}`, title, due: state.addDue > todayISO() ? state.addDue : todayISO(), pri: 'normal', repeat: null, done: false });
+      state.data.tasks.push({ id: `t${Date.now()}`, title, due: state.addDue >= todayISO() ? state.addDue : null, time: state.addDue >= todayISO() && state.addTime ? state.addTime : null, pri: 'normal', repeat: null, done: false });
+      state.addTime = '';
       state.addText = '';
       toast(t('toast.preview'));
     }
@@ -1358,8 +1371,8 @@ document.addEventListener('submit', (e) => {
     const title = f.title.trim();
     if (title.length < 2) f.err = 'tform.err';
     else {
-      const due = /^\d{4}-\d\d-\d\d$/.test(f.due) ? f.due : todayISO();
-      const fields = { title, due, pri: f.pri, repeat: f.repeat || null };
+      const due = /^\d{4}-\d\d-\d\d$/.test(f.due) ? f.due : null;
+      const fields = { title, due, time: due && /^\d\d:\d\d$/.test(f.time) ? f.time : null, pri: f.pri, repeat: due ? f.repeat || null : null };
       const x = f.id && state.data.tasks.find((k) => k.id === f.id);
       if (x) Object.assign(x, fields);
       else state.data.tasks.push({ id: `t${Date.now()}`, ...fields, done: false });
