@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=517a7836';
-import { event, sample, DATA_V } from './data.js?v=517a7836';
+import { LANGS, makeT } from './i18n.js?v=79f33ceb';
+import { event, sample, DATA_V } from './data.js?v=79f33ceb';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -636,7 +636,7 @@ function todoPart(today) {
         <button type="button" class="chipbtn" data-act="add-due" data-due="${tomorrowISO()}" aria-pressed="${addDue === tomorrowISO()}">${esc(t('plan.tomorrow'))}</button>
         <label class="chipbtn chipbtn--field ${custom ? 'is-on' : ''}">${icon('cal')}<span class="sr">${esc(t('todo.pick'))}</span><input type="date" data-adddue="1" min="${today}" value="${esc(addDue)}" aria-label="${esc(t('todo.pick'))}" /></label>
         ${activeGoals().length ? `<label class="chipbtn chipbtn--field chipbtn--goal ${state.addGoal ? 'is-on' : ''}">${icon('goals')}<select data-addgoal="1" aria-label="${esc(t('tform.goal'))}"><option value="">${esc(t('todo.goal'))}</option>${activeGoals().map((g) => `<option value="${g.id}" ${state.addGoal === g.id ? 'selected' : ''}>${esc(gt(g, 'title'))}</option>`).join('')}</select></label>` : ''}
-        ${addDue ? `<label class="chipbtn chipbtn--field ${state.addTime ? 'is-on' : ''}">${icon('bell')}<span>${esc(t('todo.time'))}</span><input type="time" data-addtime="1" value="${esc(state.addTime)}" aria-label="${esc(t('todo.time'))}" /></label>` : ''}
+        <label class="chipbtn chipbtn--field ${state.addTime ? 'is-on' : ''}">${icon('bell')}<span>${esc(t('todo.time'))}</span><input type="time" data-addtime="1" value="${esc(state.addTime)}" aria-label="${esc(t('todo.time'))}" /></label>
       </div>
     </form>
     <section>
@@ -1272,7 +1272,7 @@ function act(el) {
     state.sheet = 'task-form';
   } else if (a === 'tform-due') state.taskForm.due = el.dataset.due;
   else if (a === 'tform-goal') state.taskForm.goalId = el.dataset.goal;
-  else if (a === 'add-due') { state.addText = $('#task-input')?.value || ''; state.addDue = el.dataset.due; state.focusTask = true; }
+  else if (a === 'add-due') { state.addText = $('#task-input')?.value || ''; state.addDue = el.dataset.due; if (!state.addDue) state.addTime = ''; state.focusTask = true; }
   else if (a === 'tform-pri') state.taskForm.pri = state.taskForm.pri === 'high' ? 'normal' : 'high';
   else if (a === 'tform-rep') state.taskForm.repeat = el.dataset.rep;
   else if (a === 'task-del') {
@@ -1396,7 +1396,15 @@ document.addEventListener('change', (e) => { // the date box changes which "when
   }
   // The day and time boxes update in place where they can: a redraw here would swallow the tap on "+" that follows.
   if (e.target.dataset.addgoal) { state.addGoal = e.target.value; e.target.closest('label').classList.toggle('is-on', Boolean(e.target.value)); return; }
-  if (e.target.dataset.addtime) { state.addTime = e.target.value; e.target.closest('label').classList.toggle('is-on', Boolean(e.target.value)); return; }
+  if (e.target.dataset.addtime) { // a time needs a day: with none chosen it means today
+    state.addTime = e.target.value; e.target.closest('label').classList.toggle('is-on', Boolean(e.target.value));
+    if (state.addTime && !state.addDue) {
+      state.addDue = todayISO();
+      document.querySelectorAll('.quickadd [data-act="add-due"]').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.due === state.addDue)));
+      const d = document.querySelector('.quickadd [data-adddue]'); if (d) d.value = state.addDue;
+    }
+    return;
+  }
   if (e.target.dataset.adddue) {
     const had = Boolean(state.addDue);
     state.addText = $('#task-input')?.value || ''; state.addDue = e.target.value;
