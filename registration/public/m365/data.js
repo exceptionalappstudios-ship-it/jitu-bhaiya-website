@@ -23,24 +23,19 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 5;
+export const DATA_V = 6;
 
 export function sample() {
   return {
     v: DATA_V,
     user: { nameKey: 's.name', cityKey: 's.city', phone: '98XXX XX210' },
     focusKey: 's.focus',
-    priorities: [
-      { id: 'p1', key: 's.p1', done: true },
-      { id: 'p2', key: 's.p2', done: false },
-      { id: 'p3', key: 's.p3', done: false },
-    ],
     // Habits. logs: one entry per day, 'done' | 'partial' | 'skip'. No entry means not logged.
     // schedule: { type: 'daily' } | { type: 'days', days: [0..6] } (Monday is 0) | { type: 'weekly', times }.
     habits: [
-      { id: 'h1', nameKey: 's.h1', area: 'spirit', schedule: { type: 'daily' }, start: '2027-01-01', remind: '06:30', remindOn: true, paused: false, archived: false,
+      { id: 'h1', nameKey: 's.h1', area: 'social', schedule: { type: 'daily' }, start: '2027-01-01', remind: '06:30', remindOn: true, paused: false, archived: false,
         logs: fill('ddd-ddddpdd-ddd', { 16: 'done' }), notes: {} },
-      { id: 'h2', nameKey: 's.h2', area: 'learning', schedule: { type: 'daily' }, start: '2027-01-01', remind: '21:30', remindOn: false, paused: false, archived: false,
+      { id: 'h2', nameKey: 's.h2', area: 'personal', schedule: { type: 'daily' }, start: '2027-01-01', remind: '21:30', remindOn: false, paused: false, archived: false,
         logs: fill('d-dd-dpd-ddd-d-'), notes: {} },
       { id: 'h3', nameKey: 's.h3', area: 'personal', schedule: { type: 'days', days: [0, 1, 2, 3, 4] }, start: '2027-01-01', remind: null, remindOn: false, paused: false, archived: false,
         logs: fill('d--dd-dd--dpddd'), notes: {} },
@@ -58,38 +53,31 @@ export function sample() {
       { id: 'g2', area: 'career', titleKey: 's.g2', whyKey: 's.g2w', target: '2027-06-30', shared: false, archived: false, moved: true,
         milestones: [{ id: 'g2a', textKey: 's.g2a', done: true }, { id: 'g2b', textKey: 's.g2n', done: false }, { id: 'g2c', textKey: 's.g2c', done: false }],
         updates: [] },
-      { id: 'g3', area: 'family', titleKey: 's.g3', whyKey: 's.g3w', target: '2027-12-31', shared: false, archived: false, moved: false,
+      { id: 'g3', area: 'personal', titleKey: 's.g3', whyKey: 's.g3w', target: '2027-12-31', shared: false, archived: false, moved: false,
         milestones: [{ id: 'g3a', textKey: 's.g3a', done: true }, { id: 'g3b', textKey: 's.g3n', done: false }, { id: 'g3c', textKey: 's.g3c', done: false }],
         updates: [] },
-      { id: 'g4', area: 'finance', titleKey: 's.g4', whyKey: 's.g4w', target: '2027-12-31', shared: false, archived: false, moved: true,
+      { id: 'g4', area: 'personal', titleKey: 's.g4', whyKey: 's.g4w', target: '2027-12-31', shared: false, archived: false, moved: true,
         milestones: [{ id: 'g4a', textKey: 's.g4a', done: true }, { id: 'g4b', textKey: 's.g4n', done: false }, { id: 'g4c', textKey: 's.g4c', done: false }],
         updates: [] },
-      { id: 'g5', area: 'spirit', titleKey: 's.g5', whyKey: 's.g5w', target: '2027-12-31', shared: false, archived: false, moved: false,
+      { id: 'g5', area: 'social', titleKey: 's.g5', whyKey: 's.g5w', target: '2027-12-31', shared: false, archived: false, moved: false,
         milestones: [], updates: [] },
     ],
     // My Day. Everything here is private to the participant: it never reaches the team's screens.
     // Sample text is a key (s.* or tag.*); what the person types is stored as plain text.
-    commit: 'h1', // the one habit promised for today (optional)
-    tomorrow: { focus: '', pri: ['', '', ''], commit: null },
-    // Tasks. pri: 'high' | 'normal' | 'low'. repeat: null | 'daily' | 'weekly'. An unfinished task
+    // Tasks. pri: 'high' | 'normal'. High priority tasks due today show on Home. repeat: null | 'daily' | 'weekly'. An unfinished task
     // with a past due date is carried over to today automatically.
     tasks: [
-      { id: 't1', title: 's.t1', due: '2027-01-14', pri: 'normal', area: 'finance', repeat: null, done: false },
-      { id: 't2', title: 's.t2', due: '2027-01-16', pri: 'high', area: 'career', repeat: null, done: false },
-      { id: 't3', title: 's.t3', due: '2027-01-16', pri: 'normal', area: 'family', repeat: 'weekly', done: false },
-      { id: 't4', title: 's.t4', due: '2027-01-16', pri: 'low', area: 'health', repeat: null, done: false },
-      { id: 't5', title: 's.t5', due: '2027-01-20', pri: 'high', area: 'finance', repeat: null, done: false },
-      { id: 't6', title: 's.t6', due: '2027-01-16', pri: 'normal', area: 'personal', repeat: null, done: true },
+      { id: 't1', title: 's.t1', due: '2027-01-14', pri: 'normal', repeat: null, done: false },
+      { id: 't2', title: 's.t2', due: '2027-01-16', pri: 'high', repeat: null, done: false },
+      { id: 't3', title: 's.t3', due: '2027-01-16', pri: 'normal', repeat: 'weekly', done: false },
+      { id: 't4', title: 's.t4', due: '2027-01-16', pri: 'normal', repeat: null, done: false },
+      { id: 't5', title: 's.t5', due: '2027-01-20', pri: 'high', repeat: null, done: false },
+      { id: 't6', title: 's.t6', due: '2027-01-16', pri: 'normal', repeat: null, done: true },
     ],
-    notes: [
-      { id: 'n1', title: 's.n1', body: 's.n1b', tags: ['tag.idea', 'tag.work'], at: '2027-01-15T21:40:00+05:30' },
-      { id: 'n2', title: 's.n2', body: 's.n2b', tags: ['tag.session'], at: '2027-01-03T22:05:00+05:30' },
-      { id: 'n3', title: 's.n3', body: 's.n3b', tags: ['tag.family'], at: '2027-01-10T08:15:00+05:30' },
-    ],
-    // One reflection per day: wins (a list), a lesson, gratitude, one improvement for tomorrow.
+    // Achievements by day. Added on Home and in Connect.
     reflections: {
-      '2027-01-15': { wins: ['s.r1w', 's.win'], learn: 's.r1l', grateful: 's.r1g', improve: 's.r1i' },
-      '2027-01-14': { wins: ['s.g1u'], learn: 's.r2l', grateful: 's.r2g', improve: 's.r2i' },
+      '2027-01-15': { wins: ['s.r1w', 's.win'] },
+      '2027-01-14': { wins: ['s.g1u'] },
     },
     // Connect: three chats. "jitu" is private, "community" is read by everyone in MAGIC 365,
     // "team" is help. Announcements are messages in the community chat with announce: true.

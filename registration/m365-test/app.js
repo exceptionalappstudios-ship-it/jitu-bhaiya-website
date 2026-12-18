@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=294a462a';
-import { event, sample, DATA_V } from './data.js?v=294a462a';
+import { LANGS, makeT } from './i18n.js?v=bd63ad37';
+import { event, sample, DATA_V } from './data.js?v=bd63ad37';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,13 +31,7 @@ const state = {
   habId: null, // the habit open in the Habits tab
   habDay: null, // the day being logged (ISO); null means today
   habForm: null, // { id?, name, area, type, days, times, remind, err } while the habit sheet is open
-  dayPart: null, // plan | todo | notes | wins; null follows the clock (plan by day, wins in the evening)
-  planDay: 'today', // today | tomorrow
-  edit: null, // the one inline text box open in My Day, e.g. 'pri:p2', 'tpri:0', 'tfocus', 'win', 'tag'
-  taskForm: null, // { id?, title, due, pri, area, repeat, err } while the task sheet is open
-  noteId: null, // the note open in the scratchpad
-  noteQ: '', // scratchpad search text
-  noteTag: 'all',
+  taskForm: null, // { id?, title, due, pri, repeat, err } while the task sheet is open
   focusTask: false, // put the cursor in the quick task box after the next render
   convId: null, // the chat open in Connect: jitu | community | team
   msgForm: null, // { to, text, files, err } while the share-a-win sheet is open
@@ -78,6 +72,7 @@ const PATHS = {
   heart: 'M12 20 4 12a4.6 4.6 0 0 1 8-4.4A4.6 4.6 0 0 1 20 12z',
   share: 'M12 15V3 M7 8l5-5 5 5 M5 12v8h14v-8',
   help: 'M4 4h16v12H10l-5 4v-4H4z M10 8.5a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1.1 M12 13.5h.01',
+  flag: 'M6 21V4 M6 4h11l-2.5 4.5L17 13H6',
 };
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 const SPARK = 'M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z';
@@ -156,15 +151,17 @@ function homeToday() {
   const evening = p.h >= 17;
   const monthFill = Math.round((p.d / new Date(p.y, p.m, 0).getDate()) * 100);
   const { data } = state;
-  const priDone = data.priorities.filter((x) => x.done).length;
 
   const months = Array.from({ length: 12 }, (_, i) => (
     i < p.m - 1 ? '<span class="is-past"></span>' : i === p.m - 1 ? `<span class="is-now" style="--f:${monthFill}%"></span>` : '<span></span>'
   )).join('');
 
-  const priorities = data.priorities.map((x) => `
-    <li><button type="button" class="row" data-act="pri" data-id="${x.id}" aria-pressed="${x.done}">
-      <span class="tick ${state.just === x.id ? 'just' : ''}">${icon('check')}</span><span class="row__text">${esc(x.text ?? t(x.key))}</span>
+  // Home's priorities are the to-do items marked high priority that are due by today.
+  const pris = data.tasks.filter((x) => x.pri === 'high' && (x.done ? x.due === todayISO() : x.due <= todayISO()));
+  const priDone = pris.filter((x) => x.done).length;
+  const priorities = pris.map((x) => `
+    <li><button type="button" class="row" data-act="task-toggle" data-id="${x.id}" aria-pressed="${x.done}">
+      <span class="tick ${state.just === x.id ? 'just' : ''}">${icon('check')}</span><span class="row__text">${esc(tx(x.title))}</span>
     </button></li>`).join('');
 
   const today = todayISO();
@@ -173,7 +170,7 @@ function homeToday() {
   const habits = planned.map((h) => `
       <li><button type="button" class="row row--habit" data-act="habit" data-id="${h.id}" aria-pressed="${h.logs[today] === 'done'}">
         ${tickBox(h, today)}
-        <span class="row__text">${esc(gt(h, 'name'))}<span class="row__sub">${h.id === data.commit ? `<b class="cmt">${esc(t('plan.commit.tag'))}</b> · ` : ''}${esc(weekLine(h, today))}</span></span>
+        <span class="row__text">${esc(gt(h, 'name'))}<span class="row__sub">${esc(weekLine(h, today))}</span></span>
         ${weekMarks(h, today)}
       </button></li>`).join('');
 
@@ -209,9 +206,10 @@ function homeToday() {
     </header>
     <div class="body">
       <section>
-        ${secHead(t('pri.title'), t('count', { d: priDone, n: data.priorities.length }))}
-        <div class="card"><ul class="rows">${priorities}</ul>
-          ${priDone === data.priorities.length ? `<p class="cheer">${spark()}${esc(t('pri.all'))}</p>` : ''}
+        ${secHead(t('pri.title'), pris.length ? t('count', { d: priDone, n: pris.length }) : '')}
+        <div class="card">${pris.length ? `<ul class="rows">${priorities}</ul>` : `<p class="empty">${esc(t('pri.none'))}</p>`}
+          ${pris.length && priDone === pris.length ? `<p class="cheer">${spark()}${esc(t('pri.all'))}</p>` : ''}
+          <button type="button" class="addline" data-act="quick" data-k="task" data-tab="day">${icon('plus')}${esc(t('todo.add'))}</button>
         </div>
       </section>
       <section>
@@ -235,7 +233,7 @@ function homeToday() {
 }
 
 // ---------- goals: the Life Map ----------
-const AREAS = ['personal', 'family', 'health', 'career', 'finance', 'spirit', 'learning', 'seva'];
+const AREAS = ['personal', 'career', 'health', 'social'];
 const MAX_GOALS = 10;
 // Sample text is stored as a key; anything the person typed is stored as plain text.
 const gt = (o, f) => o[f] ?? (o[`${f}Key`] ? t(o[`${f}Key`]) : '');
@@ -541,41 +539,21 @@ function habitFormHtml() {
     </form>`;
 }
 
-// ---------- my day: plan, to-do, scratchpad, wins ----------
+// ---------- my day: the to-do list ----------
 // Private by default: nothing in this module is ever shown to the facilitator or the team.
-const PARTS = ['plan', 'todo', 'notes', 'wins'];
-const PRI = ['high', 'normal', 'low'];
-const START_TAGS = ['tag.idea', 'tag.session', 'tag.family', 'tag.work'];
 const tx = (v) => (typeof v === 'string' && /^(s|tag)\.[\w.]+$/.test(v) ? t(v) : v ?? ''); // sample text is a key
-const dayPart = () => state.dayPart || (istParts(now()).h >= 17 ? 'wins' : 'plan');
 const tomorrowISO = () => isoOf(stampOf(todayISO()) + 1);
-const refl = (iso) => (state.data.reflections[iso] ||= { wins: [], learn: '', grateful: '', improve: '' });
-const pastDays = (today) => Object.keys(state.data.reflections).filter((k) => k < today).sort().reverse();
-function lastWin(today) { // the newest win from an earlier day, for Home's morning card
-  const k = pastDays(today).find((x) => state.data.reflections[x].wins.length);
+// Achievements are kept by day. They are added on Home and in Connect.
+const refl = (iso) => (state.data.reflections[iso] ||= { wins: [] });
+function lastWin(today) { // the newest achievement from an earlier day, for Home's morning card
+  const k = Object.keys(state.data.reflections).filter((x) => x < today).sort().reverse().find((x) => state.data.reflections[x].wins.length);
   return k ? [tx(state.data.reflections[k].wins[0])] : [];
 }
-const openNote = () => state.data.notes.find((n) => n.id === state.noteId);
-const allTags = () => [...new Set([...START_TAGS, ...state.data.notes.flatMap((n) => n.tags)])];
-function newNote() {
-  const n = { id: `n${Date.now()}`, title: '', body: '', tags: [], at: now().toISOString() };
-  state.data.notes.push(n);
-  state.noteId = n.id;
-}
-function closeNote() { // a note left blank is not kept
-  const n = openNote();
-  if (n && !tx(n.title).trim() && !tx(n.body).trim()) state.data.notes = state.data.notes.filter((k) => k !== n);
-  state.noteId = null;
-}
 const privateLine = () => `<p class="private">${icon('lock')}<span>${esc(t('md.private'))}</span></p>`;
-const editForm = (value, ph, max = 80) => `<form class="addform" data-form="edit"><input id="edit-input" maxlength="${max}" value="${esc(value)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}" /><button class="btn btn--green btn--sm" type="submit">${esc(t('focus.save'))}</button></form>`;
 const shortDay = (iso) => dayLabel(iso, { weekday: 'short', day: 'numeric', month: 'short' });
 
 function myDay() {
-  const part = dayPart();
   const today = todayISO();
-  const nav = PARTS.map((k) => `<button type="button" data-act="day-part" data-part="${k}" ${part === k ? 'aria-current="true"' : ''}>${esc(t(`md.${k}`))}</button>`).join('');
-  const body = part === 'plan' ? planPart(today) : part === 'todo' ? todoPart(today) : part === 'notes' ? notesPart() : winsPart(today);
   return `
     <header class="hero">
       ${top('MAGIC 365', userName())}
@@ -584,81 +562,26 @@ function myDay() {
         <span class="sticker">${esc(dayLabel(today, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>
       </div>
       ${privateLine()}
-      <nav class="parts" aria-label="${esc(t('tab.day'))}">${nav}</nav>
     </header>
-    <div class="body">${body}</div>`;
+    <div class="body">${todoPart(today)}</div>`;
 }
 
-// ----- plan: focus, three priorities, one habit commitment -----
-function planPart(today) {
-  const { data } = state;
-  const tmr = state.planDay === 'tomorrow';
-  const iso = tmr ? tomorrowISO() : today;
-  const plan = tmr ? data.tomorrow : data;
-  const days = [['today', t('hab.today'), today], ['tomorrow', t('plan.tomorrow'), tomorrowISO()]].map(([k, label, d]) => `
-    <button type="button" data-act="plan-day" data-day="${k}" aria-pressed="${state.planDay === k}"><b>${esc(label)}</b><small>${esc(shortDay(d))}</small></button>`).join('');
-
-  const tFocus = state.edit === 'tfocus'
-    ? `<form class="focus__row" data-form="edit"><input id="edit-input" maxlength="80" value="${esc(data.tomorrow.focus)}" placeholder="${esc(t('plan.focus.ph'))}" aria-label="${esc(t('plan.focus.t'))}" /><button class="btn btn--green btn--sm" type="submit">${esc(t('focus.save'))}</button></form>`
-    : `<div class="focus__row"><p class="focus__text ${data.tomorrow.focus ? '' : 'is-empty'}">${esc(data.tomorrow.focus || t('plan.focus.ph'))}</p><button type="button" class="focus__edit" data-act="edit" data-k="tfocus" aria-label="${esc(t('focus.edit'))}">${icon('pencil')}</button></div>`;
-  const focus = `<div class="focus focus--flat"><p class="eyebrow">${esc(t(tmr ? 'plan.focus.t' : 'focus.label'))}</p>${tmr ? tFocus : focusBox()}</div>`;
-
-  let three;
-  let meta = '';
-  if (tmr) {
-    three = `<ul class="rows">${data.tomorrow.pri.map((text, i) => (state.edit === `tpri:${i}`
-      ? `<li>${editForm(text, t('pri.ph'))}</li>`
-      : `<li class="hrow"><button type="button" class="hrow__main hrow__main--solo" data-act="edit" data-k="tpri:${i}"><span class="pnum">${i + 1}</span><span class="row__text ${text ? '' : 'is-empty'}">${esc(text || t('pri.add'))}</span>${icon(text ? 'pencil' : 'plus', 'pen')}</button></li>`)).join('')}</ul>`;
-    const canBring = data.tomorrow.pri.some((x) => !x) && data.priorities.some((x) => !x.done && !data.tomorrow.pri.includes(x.text ?? t(x.key)));
-    if (canBring) three += `<button type="button" class="addline" data-act="plan-bring">${icon('go')}${esc(t('plan.bring'))}</button>`;
-  } else {
-    const list = data.priorities;
-    meta = t('count', { d: list.filter((x) => x.done).length, n: list.length });
-    three = list.length ? `<ul class="rows">${list.map((x) => (state.edit === `pri:${x.id}`
-      ? `<li>${editForm(x.text ?? t(x.key), t('pri.ph'))}</li>`
-      : `<li class="hrow">
-          <button type="button" class="hrow__tick" data-act="pri" data-id="${x.id}" aria-pressed="${x.done}" aria-label="${esc(t('aria.done'))}: ${esc(x.text ?? t(x.key))}"><span class="tick ${x.done ? 'is-done' : ''} ${state.just === x.id ? 'just' : ''}">${icon('check')}</span></button>
-          <button type="button" class="hrow__main" data-act="edit" data-k="pri:${x.id}"><span class="row__text ${x.done ? 'is-struck' : ''}">${esc(x.text ?? t(x.key))}</span>${icon('pencil', 'pen')}</button>
-        </li>`)).join('')}</ul>` : '';
-    if (list.length < 3) three += state.edit === 'pri:new' ? editForm('', t('pri.ph')) : `<button type="button" class="addline" data-act="edit" data-k="pri:new">${icon('plus')}${esc(t('pri.add'))}</button>`;
-  }
-
-  const planned = liveHabits().filter((h) => plannedOn(h, iso));
-  const commit = planned.length
-    ? `<div class="areas">${planned.map((h) => `<button type="button" data-act="plan-commit" data-id="${h.id}" aria-pressed="${plan.commit === h.id}">${esc(gt(h, 'name'))}</button>`).join('')}</div>`
-    : `<p class="hint">${esc(t('plan.commit.none'))}</p>`;
-
-  return `
-    <section class="mdstack">
-      <div class="duo">${days}</div>
-      ${focus}
-    </section>
-    <section>
-      ${secHead(t(tmr ? 'plan.three.t' : 'pri.title'), meta)}
-      <div class="card">${three}</div>
-    </section>
-    <section>
-      ${secHead(t('plan.commit'))}
-      <div class="card pad"><p class="hint">${esc(t('plan.commit.sub'))}</p>${commit}</div>
-    </section>`;
-}
-
-// ----- to-do: tasks with a day, a priority, a life area and an optional repeat -----
+// ----- to-do: tasks with a day, a high priority mark and an optional repeat -----
 function taskRow(x, today) {
   const bits = [];
   if (!x.done && x.due < today) bits.push(t('todo.carried', { date: shortDay(x.due) }));
   else if (x.due > today) bits.push(shortDay(x.due));
-  if (x.pri !== 'normal') bits.push(t(`todo.${x.pri}`));
-  bits.push(t(`area.${x.area}`));
+  if (x.pri === 'high') bits.push(t('todo.high'));
   if (x.repeat) bits.push(t(`todo.rep.${x.repeat}`));
   return `
     <li class="hrow ${x.pri === 'high' && !x.done ? 'hrow--high' : ''}">
       <button type="button" class="hrow__tick" data-act="task-toggle" data-id="${x.id}" aria-pressed="${x.done}" aria-label="${esc(t('aria.done'))}: ${esc(tx(x.title))}"><span class="tick ${x.done ? 'is-done' : ''} ${state.just === x.id ? 'just' : ''}">${icon('check')}</span></button>
-      <button type="button" class="hrow__main" data-act="task-open" data-id="${x.id}"><span class="row__text ${x.done ? 'is-struck' : ''}">${esc(tx(x.title))}<span class="row__sub">${esc(bits.join(' · '))}</span></span>${icon('chev')}</button>
+      <button type="button" class="hrow__main" data-act="task-open" data-id="${x.id}"><span class="row__text ${x.done ? 'is-struck' : ''}">${esc(tx(x.title))}${bits.length ? `<span class="row__sub">${esc(bits.join(' · '))}</span>` : ''}</span></button>
+      <button type="button" class="hrow__flag" data-act="task-high" data-id="${x.id}" aria-pressed="${x.pri === 'high'}" aria-label="${esc(t('todo.high'))}: ${esc(tx(x.title))}">${icon('flag')}</button>
     </li>`;
 }
 function todoPart(today) {
-  const rank = (x) => PRI.indexOf(x.pri);
+  const rank = (x) => (x.pri === 'high' ? 0 : 1);
   const all = state.data.tasks;
   const due = all.filter((x) => !x.done && x.due <= today).sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due));
   const later = all.filter((x) => !x.done && x.due > today).sort((a, b) => a.due.localeCompare(b.due) || rank(a) - rank(b));
@@ -686,98 +609,13 @@ function taskFormHtml() {
       <div class="field"><span class="field__label">${esc(t('tform.due'))}</span>
         <div class="areas">${pick('tform-due', 'due', today, t('hab.today'), f.due === today)}${pick('tform-due', 'due', tomorrowISO(), t('plan.tomorrow'), f.due === tomorrowISO())}</div>
         <input type="date" data-tfield="due" value="${esc(f.due)}" aria-label="${esc(t('tform.due'))}" /></div>
-      <div class="field"><span class="field__label">${esc(t('tform.pri'))}</span>
-        <div class="areas">${PRI.map((k) => pick('tform-pri', 'pri', k, t(`todo.${k}`), f.pri === k)).join('')}</div></div>
+      <button type="button" class="switchrow" data-act="tform-pri" aria-pressed="${f.pri === 'high'}">${icon('flag')}<span>${esc(t('todo.high'))}</span><i class="switch"></i></button>
       <div class="field"><span class="field__label">${esc(t('tform.rep'))}</span>
         <div class="areas">${[['', 'none'], ['daily', 'daily'], ['weekly', 'weekly']].map(([v, k]) => pick('tform-rep', 'rep', v, t(`todo.rep.${k}`), f.repeat === v)).join('')}</div></div>
-      <div class="field"><span class="field__label">${esc(t('form.area'))}</span>
-        <div class="areas">${AREAS.map((a) => pick('tform-area', 'area', a, t(`area.${a}`), f.area === a)).join('')}</div></div>
       ${f.err ? `<p class="err" role="alert">${esc(t(f.err))}</p>` : ''}
       <button class="btn" type="submit">${esc(t('tform.save'))}</button>
       ${f.id ? `<div class="actions"><button type="button" class="link" data-act="task-del">${esc(t('tform.del'))}</button></div>` : ''}
     </form>`;
-}
-
-// ----- scratchpad: quick private notes with search and tags -----
-function noteCards() {
-  const q = state.noteQ.trim().toLowerCase();
-  const items = state.data.notes
-    .filter((n) => state.noteTag === 'all' || n.tags.includes(state.noteTag))
-    .filter((n) => !q || [n.title, n.body, ...n.tags].some((v) => tx(v).toLowerCase().includes(q)))
-    .sort((a, b) => new Date(b.at) - new Date(a.at));
-  if (!items.length) return `<p class="card empty">${esc(t('np.none'))}</p>`;
-  return items.map((n) => `
-    <button type="button" class="card ncard" data-act="note-open" data-id="${n.id}">
-      <b>${esc(tx(n.title) || t('np.untitled'))}</b>
-      ${tx(n.body) ? `<p class="ncard__snip">${esc(tx(n.body))}</p>` : ''}
-      <span class="ncard__foot"><span>${esc(n.tags.map(tx).join(' · '))}</span><time>${esc(fmt(new Date(n.at), { day: 'numeric', month: 'short' }))}</time></span>
-    </button>`).join('');
-}
-function notesPart() {
-  const used = allTags().filter((k) => state.data.notes.some((n) => n.tags.includes(k)));
-  if (state.noteTag !== 'all' && !used.includes(state.noteTag)) state.noteTag = 'all';
-  const chip = (k, label) => `<button type="button" data-act="note-filter" data-tag="${esc(k)}" aria-pressed="${state.noteTag === k}">${esc(label)}</button>`;
-  return `
-    <section class="mdstack">
-      <label class="search">${icon('search')}<input type="search" data-nsearch="1" value="${esc(state.noteQ)}" placeholder="${esc(t('np.search'))}" aria-label="${esc(t('np.search'))}" /></label>
-      <div class="chips">${chip('all', t('np.all'))}${used.map((k) => chip(k, tx(k))).join('')}</div>
-    </section>
-    <button type="button" class="card gadd gadd--flush" data-act="note-new">${icon('plus')}<span><b>${esc(t('np.new'))}</b><small>${esc(t('np.new.sub'))}</small></span></button>
-    <div class="nlist" id="note-list">${noteCards()}</div>`;
-}
-function noteEditor(n) {
-  const tags = allTags().map((k) => `<button type="button" data-act="note-tag" data-tag="${esc(k)}" aria-pressed="${n.tags.includes(k)}">${esc(tx(k))}</button>`).join('');
-  return `
-    <header class="hero hero--slim">
-      <div class="nbar">
-        <button type="button" class="back" data-act="note-back">${icon('back')}${esc(t('md.notes'))}</button>
-        <span class="nstatus" id="note-status" role="status">${tx(n.title) || tx(n.body) ? esc(t('np.saved')) : ''}</span>
-      </div>
-    </header>
-    <div class="body">
-      <section class="mdstack">
-        <input class="ntitle" data-nfield="title" maxlength="80" value="${esc(tx(n.title))}" placeholder="${esc(t('np.title.ph'))}" aria-label="${esc(t('np.title.ph'))}" />
-        <textarea class="nbody" data-nfield="body" maxlength="4000" placeholder="${esc(t('np.body.ph'))}" aria-label="${esc(t('np.body.ph'))}">${esc(tx(n.body))}</textarea>
-      </section>
-      <section>
-        ${secHead(t('np.tags'))}
-        <div class="areas">${tags}${state.edit === 'tag' ? '' : `<button type="button" class="is-add" data-act="edit" data-k="tag">+ ${esc(t('np.tag.add'))}</button>`}</div>
-        ${state.edit === 'tag' ? `<div class="card tagform">${editForm('', t('np.tag.ph'), 24)}</div>` : ''}
-      </section>
-      ${privateLine()}
-      <div class="actions"><button type="button" class="link" data-act="note-del">${esc(t('np.del'))}</button></div>
-    </div>`;
-}
-
-// ----- daily wins: what went well, a lesson, gratitude, one improvement -----
-const REFL = ['learn', 'grateful', 'improve'];
-function winsPart(today) {
-  const r = refl(today);
-  const wins = r.wins.map((w, i) => `<li><p>${esc(tx(w))}</p><button type="button" data-act="share-win" data-text="${esc(tx(w))}" aria-label="${esc(t('share.win'))}">${icon('share')}</button><button type="button" data-act="win-del" data-i="${i}" aria-label="${esc(t('wins.remove'))}">${icon('x')}</button></li>`).join('');
-  const fields = REFL.map((k) => `
-    <div class="field"><label for="rf-${k}">${esc(t(`wins.${k}`))}</label><textarea id="rf-${k}" data-rfield="${k}" maxlength="280" rows="2" placeholder="${esc(t(`wins.${k}.ph`))}">${esc(tx(r[k]))}</textarea></div>`).join('');
-  const past = pastDays(today).map((k) => {
-    const p = state.data.reflections[k];
-    const line = (label, v) => (tx(v) ? `<div><p class="eyebrow">${esc(t(label))}</p><p>${esc(tx(v))}</p></div>` : '');
-    return `
-      <details class="card past">
-        <summary><b>${esc(shortDay(k))}</b><span>${esc(tx(p.wins[0]) || tx(p.learn))}</span>${icon('chev')}</summary>
-        <div class="past__body">
-          ${p.wins.length ? `<div><p class="eyebrow">${esc(t('wins.well'))}</p>${p.wins.map((w) => `<p>${esc(tx(w))}</p>`).join('')}</div>` : ''}
-          ${line('wins.learn', p.learn)}${line('wins.grateful', p.grateful)}${line('wins.improve', p.improve)}
-        </div>
-      </details>`;
-  }).join('');
-  return `
-    <section class="lead">
-      ${secHead(t('wins.well'))}
-      <div class="card win--list">
-        ${r.wins.length ? `<ul class="winlist">${wins}</ul>` : `<p class="empty">${esc(t('wins.none'))}</p>`}
-        ${state.edit === 'win' ? editForm('', t('win.ph'), 140) : `<button type="button" class="addline" data-act="edit" data-k="win">${icon('plus')}${esc(t('win.add'))}</button>`}
-      </div>
-    </section>
-    <section><div class="card refl">${fields}</div></section>
-    ${past ? `<section>${secHead(t('wins.earlier'))}<div class="pasts">${past}</div></section>` : ''}`;
 }
 
 // ---------- home: before the session ----------
@@ -1019,7 +857,7 @@ function composer() {
 
 // Share a win: Jitu bhaiya unless the person chooses the whole community.
 function openMsgForm(text = '') {
-  state.msgForm = { to: 'jitu', text, files: [], err: '' };
+  state.msgForm = { to: 'jitu', text, files: [], err: '', kept: Boolean(text) }; // kept: already in Home's list
   state.sheet = 'msg-form';
 }
 function msgFormHtml() {
@@ -1105,7 +943,7 @@ function tabbar() {
 function sheetHtml() {
   const head = (title) => `<span class="sheet__grip"></span><div class="sheet__head"><h2 class="display sheet__title">${esc(title)}</h2><button type="button" class="sheet__x" data-act="close" aria-label="${esc(t('close'))}">${icon('x')}</button></div>`;
   if (state.sheet === 'quick') {
-    const items = [['task', 'habits', 'day'], ['habit', 'plus', 'habits'], ['note', 'note', 'day'], ['goal', 'goals', 'goals'], ['msg', 'connect', 'connect']];
+    const items = [['task', 'habits', 'day'], ['habit', 'plus', 'habits'], ['goal', 'goals', 'goals'], ['msg', 'connect', 'connect']];
     return `${head(t('quick.title'))}<ul class="quick">${items.map(([k, ic, tab]) => `
       <li><button type="button" data-act="quick" data-k="${k}" data-tab="${tab}">${icon(ic)}<span>${esc(t(`quick.${k}`))}</span>${icon('go', 'go')}</button></li>`).join('')}</ul>`;
   }
@@ -1149,7 +987,7 @@ function render() {
   t = TEST ? (k, v) => words(k === 'toast.preview' ? 'toast.test' : k, v) : words; // the test build keeps entries on the phone
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
-  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'day' ? `${dayPart()}/${state.noteId}/${state.planDay}` : state.tab === 'connect' ? state.convId : ''}`;
+  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   const entering = key !== lastKey; // a new screen arrives piece by piece; a redraw of the same one does not move
@@ -1160,7 +998,7 @@ function render() {
       : state.tab === 'home' ? homeToday()
         : state.tab === 'goals' ? (openGoal() ? goalDetail(openGoal()) : goalsList())
           : state.tab === 'habits' ? (openHabit() ? habitDetail(openHabit()) : habitsList())
-            : state.tab === 'day' ? (openNote() ? noteEditor(openNote()) : myDay())
+            : state.tab === 'day' ? myDay()
               : openConv() ? convView(openConv()) : connect();
   const inThread = inApp && state.tab === 'connect' && Boolean(openConv()) && !state.loading;
   const comp = $('#composer');
@@ -1194,7 +1032,6 @@ function render() {
   if (state.focusEditing) { const i = $('#focus-input'); if (i && document.activeElement !== i) { i.focus(); i.select(); } }
   if (state.winEditing) { const i = $('#win-input'); if (i && document.activeElement !== i) i.focus({ preventScroll: true }); }
   if (state.adding) { const i = $(`#${state.adding}-input`); if (i && document.activeElement !== i) i.focus({ preventScroll: true }); }
-  if (state.edit) { const i = $('#edit-input'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
   if (state.focusTask) { state.focusTask = false; $('#task-input')?.focus({ preventScroll: true }); }
   if (state.focusReply) { state.focusReply = false; $('#reply-input')?.focus({ preventScroll: true }); }
 }
@@ -1227,18 +1064,16 @@ function act(el) {
   const a = el.dataset.act;
   state.loading = false;
   if (a === 'tab' || a === 'quick') {
-    closeNote();
-    Object.assign(state, { tab: el.dataset.tab, sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, edit: null, convId: null, msgForm: null });
+    Object.assign(state, { tab: el.dataset.tab, sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
     if (el.dataset.k === 'msg') openChat('jitu');
-    if (el.dataset.k === 'task') { state.dayPart = 'todo'; state.focusTask = true; }
-    if (el.dataset.k === 'note') { state.dayPart = 'notes'; newNote(); }
+    if (el.dataset.k === 'task') state.focusTask = true;
   }
   else if (a === 'sheet') state.sheet = el.dataset.sheet;
   else if (a === 'close') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; }
   else if (a === 'test-controls') { document.documentElement.classList.toggle('show-controls'); state.sheet = null; }
   else if (a === 'test-reset') { try { localStorage.removeItem(TEST_KEY); } catch { /* storage is off */ } location.reload(); return; }
   else if (a === 'conv-open') openChat(el.dataset.id);
-  else if (a === 'chat') { closeNote(); Object.assign(state, { tab: 'connect', sheet: null, goalId: null, habId: null, edit: null }); openChat(el.dataset.id); }
+  else if (a === 'chat') { Object.assign(state, { tab: 'connect', sheet: null, goalId: null, habId: null }); openChat(el.dataset.id); }
   else if (a === 'conv-back') state.convId = null;
   else if (a === 'share-new') openMsgForm();
   else if (a === 'share-win') openMsgForm(el.dataset.text || '');
@@ -1252,16 +1087,9 @@ function act(el) {
     const target = state.sheet === 'msg-form' && state.msgForm ? state.msgForm : state.draft;
     target.files.splice(Number(el.dataset.i), 1); target.err = '';
   }
-  else if (a === 'day-part') { state.dayPart = el.dataset.part; state.edit = null; state.focusEditing = false; }
-  else if (a === 'plan-day') { state.planDay = el.dataset.day; state.edit = null; state.focusEditing = false; }
-  else if (a === 'edit') { state.edit = el.dataset.k; state.focusEditing = false; }
-  else if (a === 'plan-commit') {
-    const plan = state.planDay === 'tomorrow' ? state.data.tomorrow : state.data;
-    plan.commit = plan.commit === el.dataset.id ? null : el.dataset.id;
-  } else if (a === 'plan-bring') { // unfinished priorities move into tomorrow's empty slots
-    const left = state.data.priorities.filter((x) => !x.done).map((x) => x.text ?? t(x.key));
-    const slots = state.data.tomorrow.pri;
-    for (const text of left) { const i = slots.findIndex((x) => !x); if (i < 0) break; if (!slots.includes(text)) slots[i] = text; }
+  else if (a === 'task-high') {
+    const x = state.data.tasks.find((k) => k.id === el.dataset.id);
+    if (x) x.pri = x.pri === 'high' ? 'normal' : 'high';
   } else if (a === 'task-toggle') {
     const today = todayISO();
     const x = state.data.tasks.find((k) => k.id === el.dataset.id);
@@ -1281,31 +1109,18 @@ function act(el) {
   } else if (a === 'task-open') {
     const x = el.dataset.id ? state.data.tasks.find((k) => k.id === el.dataset.id) : null;
     state.taskForm = x
-      ? { id: x.id, title: tx(x.title), due: x.due, pri: x.pri, area: x.area, repeat: x.repeat || '', err: '' }
-      : { title: '', due: todayISO(), pri: 'normal', area: 'personal', repeat: '', err: '' };
+      ? { id: x.id, title: tx(x.title), due: x.due, pri: x.pri, repeat: x.repeat || '', err: '' }
+      : { title: '', due: todayISO(), pri: 'normal', repeat: '', err: '' };
     state.sheet = 'task-form';
   } else if (a === 'tform-due') state.taskForm.due = el.dataset.due;
-  else if (a === 'tform-pri') state.taskForm.pri = el.dataset.pri;
+  else if (a === 'tform-pri') state.taskForm.pri = state.taskForm.pri === 'high' ? 'normal' : 'high';
   else if (a === 'tform-rep') state.taskForm.repeat = el.dataset.rep;
-  else if (a === 'tform-area') state.taskForm.area = el.dataset.area;
   else if (a === 'task-del') {
     state.data.tasks = state.data.tasks.filter((k) => k.id !== state.taskForm.id);
     state.sheet = null; state.taskForm = null; toast(t('todo.deleted'));
-  } else if (a === 'note-new') newNote();
-  else if (a === 'note-open') { state.noteId = el.dataset.id; state.edit = null; }
-  else if (a === 'note-back') { closeNote(); state.edit = null; }
-  else if (a === 'note-del') { state.data.notes = state.data.notes.filter((n) => n.id !== state.noteId); state.noteId = null; state.edit = null; toast(t('np.deleted')); }
-  else if (a === 'note-tag') {
-    const n = openNote(); const tag = el.dataset.tag;
-    n.tags = n.tags.includes(tag) ? n.tags.filter((k) => k !== tag) : [...n.tags, tag];
-  } else if (a === 'note-filter') state.noteTag = el.dataset.tag;
-  else if (a === 'win-del') refl(todayISO()).wins.splice(Number(el.dataset.i), 1);
+  }
   else if (a === 'lang') state.lang = el.dataset.lang;
-  else if (a === 'pri') {
-    const item = state.data.priorities.find((x) => x.id === el.dataset.id);
-    item.done = !item.done;
-    if (item.done) state.just = item.id;
-  } else if (a === 'habit' || a === 'hab-toggle') { // one tap: done, or back to not logged
+  else if (a === 'habit' || a === 'hab-toggle') { // one tap: done, or back to not logged
     const h = state.data.habits.find((x) => x.id === el.dataset.id);
     const day = a === 'habit' ? todayISO() : habDay();
     if (h.logs[day] === 'done') delete h.logs[day]; else { h.logs[day] = 'done'; state.just = h.id; }
@@ -1367,7 +1182,7 @@ document.addEventListener('click', (e) => {
     if (demo.dataset.demo === 'splash') { playSplash(); return; }
     state.loading = demo.dataset.demo === 'load';
     if (state.loading) loadTimer = setTimeout(() => { state.loading = false; render(); }, 2600); // then the content arrives
-    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, dayPart: null, planDay: 'today', edit: null, taskForm: null, noteId: null, noteQ: '', noteTag: 'all', convId: null, msgForm: null });
+    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, taskForm: null, convId: null, msgForm: null });
     render();
     return;
   }
@@ -1376,7 +1191,7 @@ document.addEventListener('click', (e) => {
   if (e.target.id === 'sheet') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; render(); }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && (state.sheet || state.focusEditing || state.winEditing || state.adding || state.edit)) { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; state.focusEditing = false; state.winEditing = false; state.adding = null; state.edit = null; render(); }
+  if (e.key === 'Escape' && (state.sheet || state.focusEditing || state.winEditing || state.adding)) { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; state.focusEditing = false; state.winEditing = false; state.adding = null; render(); }
 });
 document.addEventListener('input', (e) => {
   if (e.target.dataset.gfield && state.goalForm) { state.goalForm[e.target.dataset.gfield] = e.target.value; return; }
@@ -1386,14 +1201,6 @@ document.addEventListener('input', (e) => {
   if (e.target.dataset.tfield && state.taskForm) { state.taskForm[e.target.dataset.tfield] = e.target.value; return; }
   if (e.target.dataset.mfield && state.msgForm) { state.msgForm[e.target.dataset.mfield] = e.target.value; return; }
   if (e.target.dataset.dfield) { state.draft[e.target.dataset.dfield] = e.target.value; return; }
-  if (e.target.dataset.rfield) { refl(todayISO())[e.target.dataset.rfield] = e.target.value; return; }
-  if (e.target.dataset.nfield && openNote()) {
-    const n = openNote();
-    n[e.target.dataset.nfield] = e.target.value; n.at = now().toISOString();
-    const st = $('#note-status'); if (st) st.textContent = t('np.saved');
-    return;
-  }
-  if (e.target.dataset.nsearch) { state.noteQ = e.target.value; $('#note-list').innerHTML = noteCards(); return; }
   const f = e.target.dataset.field;
   if (!f) return;
   if (f === 'phone') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
@@ -1420,34 +1227,14 @@ document.addEventListener('submit', (e) => {
     const text = $('#win-input').value.trim();
     if (text) { refl(todayISO()).wins.push(text); toast(t('toast.preview')); }
     state.winEditing = false;
-  } else if (form === 'edit') { // My Day's inline text box
-    const text = $('#edit-input').value.trim();
-    const [kind, id] = state.edit.split(':');
-    let stay = false;
-    if (kind === 'pri') {
-      const list = state.data.priorities;
-      const item = list.find((x) => x.id === id);
-      if (item && text) { item.text = text; delete item.key; }
-      else if (item) list.splice(list.indexOf(item), 1); // cleared text removes the priority
-      else if (text) list.push({ id: `p${Date.now()}`, text, done: false });
-    } else if (kind === 'tpri') state.data.tomorrow.pri[Number(id)] = text;
-    else if (kind === 'tfocus') state.data.tomorrow.focus = text;
-    else if (kind === 'win' && text) { refl(todayISO()).wins.push(text); stay = true; } // stays open for the next win
-    else if (kind === 'tag' && text && openNote()) {
-      const n = openNote();
-      const known = allTags().find((k) => tx(k).toLowerCase() === text.toLowerCase());
-      if (!n.tags.includes(known || text)) n.tags.push(known || text);
-    }
-    if (!stay) state.edit = null;
-    if (text) toast(t('toast.preview'));
   } else if (form === 'msg') { // share a win with Jitu bhaiya or the whole community
     const f = state.msgForm;
     const text = f.text.trim();
     if (text.length < 2 && !f.files.length) f.err = 'msg.err';
     else {
       sendMessage(chat(f.to), text, f.files, true);
-      closeNote();
-      Object.assign(state, { tab: 'connect', sheet: null, msgForm: null, goalId: null, habId: null, edit: null });
+      if (text && !f.kept) refl(todayISO()).wins.push(text); // an achievement added in Connect also shows on Home
+        Object.assign(state, { tab: 'connect', sheet: null, msgForm: null, goalId: null, habId: null });
       openChat(f.to);
       toast(t('msg.sentToast'));
     }
@@ -1462,7 +1249,7 @@ document.addEventListener('submit', (e) => {
   } else if (form === 'task-quick') {
     const title = $('#task-input').value.trim();
     if (title) {
-      state.data.tasks.push({ id: `t${Date.now()}`, title, due: todayISO(), pri: 'normal', area: 'personal', repeat: null, done: false });
+      state.data.tasks.push({ id: `t${Date.now()}`, title, due: todayISO(), pri: 'normal', repeat: null, done: false });
       toast(t('toast.preview'));
     }
     state.focusTask = true; // ready for the next one
@@ -1472,7 +1259,7 @@ document.addEventListener('submit', (e) => {
     if (title.length < 2) f.err = 'tform.err';
     else {
       const due = /^\d{4}-\d\d-\d\d$/.test(f.due) ? f.due : todayISO();
-      const fields = { title, due, pri: f.pri, area: f.area, repeat: f.repeat || null };
+      const fields = { title, due, pri: f.pri, repeat: f.repeat || null };
       const x = f.id && state.data.tasks.find((k) => k.id === f.id);
       if (x) Object.assign(x, fields);
       else state.data.tasks.push({ id: `t${Date.now()}`, ...fields, done: false });
@@ -1582,12 +1369,12 @@ async function playSplash(again = true) {
 }
 
 // Keep the preview's place if the page is republished while someone has it open.
-const snap = () => ({ photo: state.photo, lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, goalId: state.goalId, dayPart: state.dayPart, planDay: state.planDay, noteId: state.noteId, convId: state.convId, data: state.data });
+const snap = () => ({ photo: state.photo, lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, goalId: state.goalId, convId: state.convId, data: state.data });
 const boot = (saved) => {
   // A copy saved by an older build has a different shape, so only its place in the app is kept.
   if (saved && typeof saved === 'object') {
     const fresh = saved.data?.v === DATA_V;
-    for (const k of Object.keys(snap())) if (saved[k] !== undefined && (fresh || !['data', 'goalId', 'noteId', 'convId'].includes(k))) state[k] = saved[k];
+    for (const k of Object.keys(snap())) if (saved[k] !== undefined && (fresh || !['data', 'goalId', 'convId'].includes(k))) state[k] = saved[k];
   }
   render();
 };
