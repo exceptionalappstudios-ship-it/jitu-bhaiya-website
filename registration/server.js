@@ -15,7 +15,7 @@ const env = process.env;
 
 const config = {
   port: Number(env.PORT || 3000),
-  priceEarly: Number(env.PRICE_EARLY || env.PRICE || 800),
+  priceEarly: Number(env.PRICE_EARLY || env.PRICE || 801),
   priceRegular: Number(env.PRICE_REGULAR || 1111),
   // Early Bird runs through 27 Dec 2026 (IST); from 28 Dec the regular price applies.
   earlyBirdEnds: new Date(env.EARLY_BIRD_ENDS || '2026-12-28T00:00:00+05:30'),
