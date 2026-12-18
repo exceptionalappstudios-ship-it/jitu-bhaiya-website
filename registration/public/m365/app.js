@@ -24,6 +24,7 @@ const state = {
   focus: null, // null shows the sample line; a string is what the person typed
   focusEditing: false,
   winEditing: false,
+  review: false, // the weekly reflection is open on Home
   goalId: null, // the goal open in the Goals tab
   goalFilter: 'all',
   goalForm: null, // { id?, title, area, why, date, err } while the goal sheet is open
@@ -72,6 +73,7 @@ const PATHS = {
   heart: 'M12 20 4 12a4.6 4.6 0 0 1 8-4.4A4.6 4.6 0 0 1 20 12z',
   share: 'M12 15V3 M7 8l5-5 5 5 M5 12v8h14v-8',
   flag: 'M6 21V4 M6 4h11l-2.5 4.5L17 13H6',
+  camera: 'M3 7h4l2-3h6l2 3h4v13H3z M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
 };
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 const SPARK = 'M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z';
@@ -218,9 +220,9 @@ function homeToday() {
       ${win}
       ${noteCard()}
       <section>
-        <div class="card review">
-          <div class="review__col"><p class="eyebrow">${esc(t('rev.eyebrow'))}</p><h3>${esc(t('rev.title'))}</h3><p>${esc(t('rev.text'))}</p></div>
-        </div>
+        <button type="button" class="card review" data-act="review-open">
+          <span class="review__col"><span class="eyebrow">${esc(t('rev.eyebrow'))}</span><b>${esc(t('rev.title'))}</b><span>${esc(t('rev.text'))}</span></span>${icon('go')}
+        </button>
       </section>
     </div>`;
 }
@@ -611,6 +613,56 @@ function taskFormHtml() {
     </form>`;
 }
 
+// ---------- weekly reflection: the week at a glance and two short answers ----------
+function weekFacts(today) {
+  const days = weekOf(today).filter((x) => x <= today);
+  let want = 0; let got = 0;
+  liveHabits().forEach((h) => days.forEach((x) => { if (plannedOn(h, x)) { want += 1; if (h.logs[x] === 'done') got += 1; } }));
+  const week = weekOf(today);
+  return {
+    week,
+    habits: want ? Math.min(100, Math.round((got / want) * 100)) : 0,
+    tasks: state.data.tasks.filter((x) => x.done && x.due >= week[0] && x.due <= week[6]).length,
+    goals: activeGoals().filter((g) => g.moved).length,
+    wins: week.flatMap((x) => (state.data.reflections[x]?.wins || []).map(tx)),
+  };
+}
+const reviewOf = (week) => (state.data.reviews[week[0]] ||= { worked: '', next: '' });
+function reviewView() {
+  const today = todayISO();
+  const f = weekFacts(today);
+  const r = reviewOf(f.week);
+  const tile = (n, label) => `<div class="card rtile"><b class="display">${n}</b><span>${esc(label)}</span></div>`;
+  const habits = liveHabits().filter((h) => !h.paused).map((h) => `<li class="rhab"><span>${esc(gt(h, 'name'))}</span>${weekMarks(h, today)}</li>`).join('');
+  const q = (k) => `<div class="field"><label for="rv-${k}">${esc(t(`rv.${k}`))}</label><textarea id="rv-${k}" data-vfield="${k}" maxlength="280" rows="2" placeholder="${esc(t('rv.ph'))}">${esc(r[k])}</textarea></div>`;
+  return `
+    <header class="hero hero--slim">
+      <div class="nbar"><button type="button" class="back" data-act="review-back">${icon('back')}${esc(t('tab.home'))}</button></div>
+      <div class="md__head">
+        <h1 class="display soon__title">${esc(t('rev.title'))}</h1>
+        <span class="sticker">${esc(`${dayLabel(f.week[0], { day: 'numeric' })} – ${dayLabel(f.week[6], { day: 'numeric', month: 'short' })}`)}</span>
+      </div>
+    </header>
+    <div class="body">
+      <section>
+        ${secHead(t('rv.week'))}
+        <div class="rtiles">${tile(`${f.habits}%`, t('rv.habits'))}${tile(f.tasks, t('rv.tasks'))}${tile(f.goals, t('rv.goals'))}</div>
+      </section>
+      ${habits ? `<section>${secHead(t('tab.habits'))}<div class="card"><ul class="rows">${habits}</ul></div></section>` : ''}
+      <section>
+        ${secHead(t('rv.ach'))}
+        <div class="card win"><div class="win__col">${f.wins.length ? f.wins.map((w) => `<p class="rwin">${spark()}<span>${esc(w)}</span></p>`).join('') : `<p>${esc(t('rv.ach.none'))}</p>`}</div></div>
+      </section>
+      <section>
+        <form class="card pad gform" data-form="review">
+          ${q('worked')}${q('next')}
+          <button class="btn" type="submit">${esc(t('rv.save'))}</button>
+          <button type="button" class="btn btn--quiet" data-act="review-send">${icon('send')}${esc(t('rv.send'))}</button>
+        </form>
+      </section>
+    </div>`;
+}
+
 // ---------- home: before the session ----------
 function homeBefore() {
   const starts = new Date(event.startsAt);
@@ -806,7 +858,7 @@ function bubble(m, c) {
   }
   const mine = m.from === 'me';
   const cheer = c.id === 'community' && !mine
-    ? `<button type="button" class="cheer" data-act="cheer" data-id="${m.id}" aria-pressed="${Boolean(m.cheered)}" aria-label="${esc(t('cheer'))}">${icon('heart')}${m.cheers ? `<b>${m.cheers}</b>` : ''}</button>`
+    ? `<button type="button" class="cheerbtn" data-act="cheer" data-id="${m.id}" aria-pressed="${Boolean(m.cheered)}" aria-label="${esc(t('cheer'))}">${icon('heart')}${m.cheers ? `<b>${m.cheers}</b>` : ''}</button>`
     : '';
   return `
     <li class="bub ${mine ? 'bub--me' : 'bub--them'}" data-mid="${m.id}">
@@ -945,7 +997,7 @@ function sheetHtml() {
     const u = state.data.user;
     return `${head(t('prof.title'))}
       <div class="prof">${avatar('avatar--lg')}<div><p class="prof__name">${esc(userName())}</p><p class="prof__city">${esc(t(u.cityKey))}</p></div></div>
-      <button type="button" class="btn" data-act="photo">${esc(t(state.photo ? 'prof.photo' : 'ready.photo.t'))}</button>
+      <div class="photobtns"><button type="button" class="btn" data-act="camera">${icon('camera')}${esc(t('prof.camera'))}</button><button type="button" class="btn btn--quiet" data-act="photo">${icon('image')}${esc(t('prof.gallery'))}</button></div>
       <div><p class="eyebrow" style="margin-bottom:8px">${esc(t('prof.lang'))}</p>
         <div class="langs">${LANGS.map((l) => `<button type="button" data-act="lang" data-lang="${l.code}" aria-pressed="${state.lang === l.code}">${esc(l.label)}</button>`).join('')}</div></div>
       <dl class="kv">
@@ -981,7 +1033,7 @@ function render() {
   t = TEST ? (k, v) => words(k === 'toast.preview' ? 'toast.test' : k, v) : words; // the test build keeps entries on the phone
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
-  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : ''}`;
+  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? state.review : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   const entering = key !== lastKey; // a new screen arrives piece by piece; a redraw of the same one does not move
@@ -989,7 +1041,7 @@ function render() {
   scr.innerHTML = state.loading && inApp ? skeleton()
     : state.view === 'gate' ? gate()
     : state.view === 'before' ? homeBefore()
-      : state.tab === 'home' ? homeToday()
+      : state.tab === 'home' ? (state.review ? reviewView() : homeToday())
         : state.tab === 'goals' ? (openGoal() ? goalDetail(openGoal()) : goalsList())
           : state.tab === 'habits' ? (openHabit() ? habitDetail(openHabit()) : habitsList())
             : state.tab === 'day' ? myDay()
@@ -1007,7 +1059,7 @@ function render() {
   $('#tabbar').hidden = !inApp || inThread;
   $('#tabbar').innerHTML = inApp ? tabbar() : '';
   const fab = $('#fab');
-  fab.hidden = !(inApp && state.tab === 'home' && !state.loading);
+  fab.hidden = !(inApp && state.tab === 'home' && !state.review && !state.loading);
   fab.innerHTML = icon('plus');
   fab.setAttribute('aria-label', t('aria.quick'));
   fab.dataset.act = 'sheet';
@@ -1058,7 +1110,7 @@ function act(el) {
   const a = el.dataset.act;
   state.loading = false;
   if (a === 'tab' || a === 'quick') {
-    Object.assign(state, { tab: el.dataset.tab, sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
+    Object.assign(state, { tab: el.dataset.tab, sheet: null, review: false, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
     if (el.dataset.k === 'msg') openChat('jitu');
     if (el.dataset.k === 'task') state.focusTask = true;
   }
@@ -1066,6 +1118,15 @@ function act(el) {
   else if (a === 'close') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; }
   else if (a === 'test-controls') { document.documentElement.classList.toggle('show-controls'); state.sheet = null; }
   else if (a === 'test-reset') { try { localStorage.removeItem(TEST_KEY); } catch { /* storage is off */ } location.reload(); return; }
+  else if (a === 'review-open') state.review = true;
+  else if (a === 'review-back') state.review = false;
+  else if (a === 'review-send') { // the week goes to Jitu bhaiya as a message
+    const f = weekFacts(todayISO()); const r = reviewOf(f.week);
+    sendMessage(chat('jitu'), [t('rv.msg', { h: f.habits, t: f.tasks, g: f.goals }), r.worked.trim(), r.next.trim()].filter(Boolean).join('\n'), []);
+    Object.assign(state, { tab: 'connect', review: false });
+    openChat('jitu');
+    toast(t('msg.sentToast'));
+  }
   else if (a === 'conv-open') openChat(el.dataset.id);
   else if (a === 'chat') { Object.assign(state, { tab: 'connect', sheet: null, goalId: null, habId: null }); openChat(el.dataset.id); }
   else if (a === 'conv-back') state.convId = null;
@@ -1171,6 +1232,7 @@ function act(el) {
     state.sheet = 'goal-form';
   } else if (a === 'form-area') state.goalForm.area = el.dataset.area;
   else if (a === 'photo') { $('#photo-input').click(); return; }
+  else if (a === 'camera') { $('#camera-input').click(); return; }
   else if (a === 'setup') { state.setup[el.dataset.id] = true; toast(t('toast.preview')); }
   else if (a === 'gate') { state.gate.step = el.dataset.step; state.gate.err = ''; if (el.dataset.step === 'login') Object.assign(state.gate, { phone: '', name: '', city: '', why: '' }); }
   render();
@@ -1183,7 +1245,7 @@ document.addEventListener('click', (e) => {
     if (demo.dataset.demo === 'splash') { playSplash(); return; }
     state.loading = demo.dataset.demo === 'load';
     if (state.loading) loadTimer = setTimeout(() => { state.loading = false; render(); }, 2600); // then the content arrives
-    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, taskForm: null, convId: null, msgForm: null });
+    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, review: false, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, taskForm: null, convId: null, msgForm: null });
     render();
     return;
   }
@@ -1201,6 +1263,7 @@ document.addEventListener('input', (e) => {
   // My Day saves as you type; nothing here redraws the screen, so the cursor stays put.
   if (e.target.dataset.tfield && state.taskForm) { state.taskForm[e.target.dataset.tfield] = e.target.value; return; }
   if (e.target.dataset.mfield && state.msgForm) { state.msgForm[e.target.dataset.mfield] = e.target.value; return; }
+  if (e.target.dataset.vfield) { reviewOf(weekOf(todayISO()))[e.target.dataset.vfield] = e.target.value; return; }
   if (e.target.dataset.dfield) { state.draft[e.target.dataset.dfield] = e.target.value; return; }
   const f = e.target.dataset.field;
   if (!f) return;
@@ -1220,6 +1283,8 @@ document.addEventListener('submit', (e) => {
   } else if (form === 'request') {
     if (g.name.trim().length < 2 || g.city.trim().length < 2) g.err = 'req.err';
     else { g.err = ''; g.step = 'sent'; }
+  } else if (form === 'review') {
+    state.review = false; toast(t('toast.preview'));
   } else if (form === 'win') {
     const text = $('#win-input').value.trim();
     if (text) { refl(todayISO()).wins.push(text); toast(t('toast.preview')); }
@@ -1314,7 +1379,7 @@ $('#file-input').addEventListener('change', (e) => {
 });
 
 // Photo: square crop in the browser, so only a small picture is ever kept or sent.
-$('#photo-input').addEventListener('change', async (e) => {
+const onPhoto = async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
@@ -1331,7 +1396,9 @@ $('#photo-input').addEventListener('change', async (e) => {
     toast(t('toast.photo'));
     render();
   } catch { toast(t('toast.photoErr')); }
-});
+};
+$('#photo-input').addEventListener('change', onPhoto);
+$('#camera-input').addEventListener('change', onPhoto);
 
 // ---------- opening screen ----------
 // The mark draws itself, the name rises, 365 counts up, twelve months fill, then the

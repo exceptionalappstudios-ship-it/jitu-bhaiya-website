@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 8;
+export const DATA_V = 9;
 
 export function sample() {
   return {
@@ -75,6 +75,7 @@ export function sample() {
       { id: 't5', title: 's.t5', due: '2027-01-20', pri: 'high', repeat: null, done: false },
       { id: 't6', title: 's.t6', due: '2027-01-16', pri: 'normal', repeat: null, done: true },
     ],
+    reviews: {}, // weekly reflections by the week's Monday: { worked, next }
     // Achievements by day. Added on Home and in Connect.
     reflections: {
       '2027-01-15': { wins: ['s.r1w', 's.win'] },
