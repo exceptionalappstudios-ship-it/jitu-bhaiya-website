@@ -187,3 +187,5 @@ body { background: var(--emerald); color: #fff; }
 /* Old home-screen icon */
 .stale { border-left: 5px solid var(--gold-deep); }
 .stale h2 { font-size: 18px; }
+.ticket__rule { display: inline-block; margin: 10px 0 0 !important; padding: 6px 12px; border-radius: 999px; background: rgba(6,51,26,.12); color: #06331a !important; font-size: 13px !important; font-weight: 700; }
+.ticket.is-in .ticket__rule { display: none; }
