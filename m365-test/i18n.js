@@ -220,7 +220,8 @@ const en = {
 
   'md.private': "Only you can see this. Not Jitu bhaiya, not the team.",
   'plan.tomorrow': "Tomorrow",
-  'todo.ph': "Add a task for today",
+  'todo.ph': "Add a task",
+  'todo.pick': "Pick a date",
   'todo.add': "Add task",
   'todo.upcoming': "Coming up",
   'todo.done': "Done",
@@ -547,7 +548,8 @@ const gu = {
 
   'md.private': "આ ફક્ત તમે જ જોઈ શકો છો. જીતુ ભૈયા કે ટીમ નહીં.",
   'plan.tomorrow': "આવતીકાલ",
-  'todo.ph': "આજ માટે કામ ઉમેરો",
+  'todo.ph': "કામ ઉમેરો",
+  'todo.pick': "તારીખ પસંદ કરો",
   'todo.add': "કામ ઉમેરો",
   'todo.upcoming': "આગળના દિવસો",
   'todo.done': "પૂર્ણ",
@@ -871,7 +873,8 @@ const hi = {
 
   'md.private': "यह सिर्फ़ आप देख सकते हैं। जीतू भैया या टीम नहीं।",
   'plan.tomorrow': "कल",
-  'todo.ph': "आज के लिए काम जोड़ें",
+  'todo.ph': "काम जोड़ें",
+  'todo.pick': "तारीख़ चुनें",
   'todo.add': "काम जोड़ें",
   'todo.upcoming': "आने वाले दिन",
   'todo.done': "पूरे हुए",

@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=f538f51e';
-import { event, sample, DATA_V } from './data.js?v=f538f51e';
+import { LANGS, makeT } from './i18n.js?v=b1f8be97';
+import { event, sample, DATA_V } from './data.js?v=b1f8be97';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,6 +24,8 @@ const state = {
   focus: null, // null shows the sample line; a string is what the person typed
   focusEditing: false,
   winEditing: false,
+  addDue: '', // the day chosen for the next quick task: '' is today, or an ISO date
+  addText: '', // what is typed in the quick task box, kept while the day is changed
   review: false, // the weekly reflection is open on Home
   goalId: null, // the goal open in the Goals tab
   goalFilter: 'all',
@@ -72,6 +74,7 @@ const PATHS = {
   people: 'M3 20v-3l4-3h4l4 3v3z M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M16 5a3 3 0 0 1 0 6 M17 14l4 3v3h-3',
   heart: 'M12 20 4 12a4.6 4.6 0 0 1 8-4.4A4.6 4.6 0 0 1 20 12z',
   share: 'M12 15V3 M7 8l5-5 5 5 M5 12v8h14v-8',
+  cal: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
   flag: 'M6 21V4 M6 4h11l-2.5 4.5L17 13H6',
   camera: 'M3 7h4l2-3h6l2 3h4v13H3z M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
 };
@@ -577,6 +580,7 @@ function taskRow(x, today) {
 }
 function todoPart(today) {
   const rank = (x) => (x.pri === 'high' ? 0 : 1);
+  const addDue = state.addDue > today ? state.addDue : '';
   const all = state.data.tasks;
   const due = all.filter((x) => !x.done && x.due <= today).sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due));
   const later = all.filter((x) => !x.done && x.due > today).sort((a, b) => a.due.localeCompare(b.due) || rank(a) - rank(b));
@@ -584,8 +588,15 @@ function todoPart(today) {
   const list = (items) => `<div class="card"><ul class="rows rows--clip">${items.map((x) => taskRow(x, today)).join('')}</ul></div>`;
   return `
     <form class="card quickadd" data-form="task-quick">
-      <input id="task-input" maxlength="100" placeholder="${esc(t('todo.ph'))}" aria-label="${esc(t('todo.ph'))}" autocomplete="off" />
-      <button type="submit" aria-label="${esc(t('todo.add'))}">${icon('plus')}</button>
+      <div class="quickadd__row">
+        <input id="task-input" maxlength="100" value="${esc(state.addText)}" placeholder="${esc(t('todo.ph'))}" aria-label="${esc(t('todo.ph'))}" autocomplete="off" />
+        <button type="submit" aria-label="${esc(t('todo.add'))}">${icon('plus')}</button>
+      </div>
+      <div class="quickadd__when" role="group" aria-label="${esc(t('tform.due'))}">
+        <button type="button" class="chipbtn" data-act="add-due" data-due="" aria-pressed="${!addDue}">${esc(t('hab.today'))}</button>
+        <button type="button" class="chipbtn" data-act="add-due" data-due="${tomorrowISO()}" aria-pressed="${addDue === tomorrowISO()}">${esc(t('plan.tomorrow'))}</button>
+        <label class="chipbtn chipbtn--date ${addDue && addDue !== tomorrowISO() ? 'is-on' : ''}">${icon('cal')}<span>${esc(addDue && addDue !== tomorrowISO() ? shortDay(addDue) : t('todo.pick'))}</span><input type="date" data-adddue="1" min="${today}" value="${esc(addDue)}" aria-label="${esc(t('todo.pick'))}" /></label>
+      </div>
     </form>
     <section>
       ${secHead(t('hab.today'), due.length ? t('todo.left', { n: due.length }) : '')}
@@ -1170,6 +1181,7 @@ function act(el) {
       : { title: '', due: todayISO(), pri: 'normal', repeat: '', err: '' };
     state.sheet = 'task-form';
   } else if (a === 'tform-due') state.taskForm.due = el.dataset.due;
+  else if (a === 'add-due') { state.addText = $('#task-input')?.value || ''; state.addDue = el.dataset.due; state.focusTask = true; }
   else if (a === 'tform-pri') state.taskForm.pri = state.taskForm.pri === 'high' ? 'normal' : 'high';
   else if (a === 'tform-rep') state.taskForm.repeat = el.dataset.rep;
   else if (a === 'task-del') {
@@ -1265,6 +1277,7 @@ document.addEventListener('input', (e) => {
   // My Day saves as you type; nothing here redraws the screen, so the cursor stays put.
   if (e.target.dataset.tfield && state.taskForm) { state.taskForm[e.target.dataset.tfield] = e.target.value; return; }
   if (e.target.dataset.mfield && state.msgForm) { state.msgForm[e.target.dataset.mfield] = e.target.value; return; }
+  if (e.target.id === 'task-input') { state.addText = e.target.value; return; }
   if (e.target.dataset.vfield) { reviewOf(weekOf(todayISO()))[e.target.dataset.vfield] = e.target.value; return; }
   if (e.target.dataset.dfield) { state.draft[e.target.dataset.dfield] = e.target.value; return; }
   const f = e.target.dataset.field;
@@ -1273,6 +1286,7 @@ document.addEventListener('input', (e) => {
   state.gate[f] = e.target.value;
 });
 document.addEventListener('change', (e) => { // the date box changes which "when" chip is lit
+  if (e.target.dataset.adddue) { state.addText = $('#task-input')?.value || ''; state.addDue = e.target.value; state.focusTask = true; render(); return; }
   if (e.target.dataset.tfield === 'due' && state.taskForm) render();
 });
 document.addEventListener('submit', (e) => {
@@ -1313,7 +1327,8 @@ document.addEventListener('submit', (e) => {
   } else if (form === 'task-quick') {
     const title = $('#task-input').value.trim();
     if (title) {
-      state.data.tasks.push({ id: `t${Date.now()}`, title, due: todayISO(), pri: 'normal', repeat: null, done: false });
+      state.data.tasks.push({ id: `t${Date.now()}`, title, due: state.addDue > todayISO() ? state.addDue : todayISO(), pri: 'normal', repeat: null, done: false });
+      state.addText = '';
       toast(t('toast.preview'));
     }
     state.focusTask = true; // ready for the next one
