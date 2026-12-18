@@ -831,3 +831,10 @@ button.review { width: 100%; text-align: left; }
 .chipbtn--goal select:focus { outline: none; }
 .chipbtn--goal select option { color: #111; }
 .areas--goal button { max-width: 100%; white-space: nowrap; }
+
+/* ---------- bottom bar: the open tab sits on a yellow pill ---------- */
+.tabbar button > svg { box-sizing: content-box; padding: 4px 16px; border-radius: 999px; transition: background .2s ease; }
+.tabbar button[aria-current="page"] > svg { background: var(--gold); color: var(--emerald); }
+.tabbar button[aria-current="page"] { font-weight: 800; }
+.tabbar button[aria-current="page"]::before { display: none; }
+.tabbar button { gap: 1px; padding-top: 6px; }
