@@ -148,7 +148,7 @@ body { background: var(--emerald); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .mk .hot::after, .mk-arrow, .guide__stage > * { animation: none; } }
 
 /* Log back in */
-.login { margin-top: 14px; }
+.login { margin-top: 0; }
 .login h2 { margin: 0 0 4px; font-size: 18px; }
 .login p { margin: 0 0 12px; }
 .login form { display: grid; gap: 10px; }
