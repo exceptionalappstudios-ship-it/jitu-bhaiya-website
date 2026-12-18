@@ -1,8 +1,8 @@
 // MAGIC 365 app shell and home screen (Phase 1: Foundation and Home).
 // Plain modules, no framework, same as the rest of this service.
 // Screens are template functions over one state object; clicks are handled by data-act.
-import { LANGS, makeT } from './i18n.js?v=79f33ceb';
-import { event, sample, DATA_V } from './data.js?v=79f33ceb';
+import { LANGS, makeT } from './i18n.js?v=baa0f400';
+import { event, sample, DATA_V } from './data.js?v=baa0f400';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -124,7 +124,7 @@ function top(greet, name) {
     <div class="top">
       <button type="button" data-act="sheet" data-sheet="profile" aria-label="${esc(t('aria.profile'))}">${avatar()}</button>
       <div class="top__who">${greet ? `<p class="top__greet">${esc(greet)}</p>` : ''}<p class="top__name">${esc(name)}</p></div>
-      ${state.view === 'today' ? `<button type="button" class="top__btn" data-act="tab" data-tab="connect" aria-label="${esc(t('aria.updates'))}">${icon('bell')}${unreadCount() ? '<span class="top__dot"></span>' : ''}</button>` : ''}
+      ${state.view === 'today' ? `<button type="button" class="top__btn" data-act="notifs-open" aria-label="${esc(t('nt.title'))}">${icon('bell')}${notifs().some((n) => !notifSeen().includes(n.id)) ? '<span class="top__dot"></span>' : ''}</button>` : ''}
     </div>`;
 }
 const secHead = (title, meta = '') => `<div class="sec__head"><h2 class="sec__title">${esc(title)}</h2>${meta ? `<span class="sec__meta">${esc(meta)}</span>` : ''}</div>`;
@@ -1079,6 +1079,32 @@ function tabbar() {
 }
 
 // ---------- sheets ----------
+// ---------- notifications: what needs the person today, gathered from the rest of the app ----------
+const notifSeen = () => (state.data.notifSeen ||= []);
+function notifs() {
+  const today = todayISO();
+  const out = [];
+  state.data.conversations.forEach((c) => { // new messages, one line per chat
+    if (!c.unread) return;
+    const last = c.messages.filter((m) => m.from !== 'me').at(-1);
+    out.push({ id: `msg-${c.id}-${last?.id}`, ic: c.id === 'jitu' ? 'connect' : 'people', title: t(`cn.${c.id}`), text: t('nt.msgs', { n: Number(c.unread) }), when: last ? clock(last.at) : '', go: `chat:${c.id}` });
+  });
+  announcements().slice(-2).reverse().forEach((m) => out.push({ id: `ann-${m.id}`, ic: 'bell', title: t('msg.announce'), text: tx(m.title), when: shortDay(m.at.slice(0, 10)), go: 'chat:community' }));
+  state.data.tasks.filter((x) => !x.done && x.due === today && x.time).forEach((x) => out.push({ id: `task-${x.id}-${today}`, ic: 'day', title: t('nt.todo'), text: tx(x.title), when: timeOf(x), go: 'tab:day' }));
+  liveHabits().filter((h) => h.remind && h.remindOn && plannedOn(h, today) && h.logs[today] !== 'done').forEach((h) => out.push({ id: `hab-${h.id}-${today}`, ic: 'habits', title: t('nt.habit'), text: gt(h, 'name'), when: clock(`${today}T${h.remind}:00+05:30`), go: 'tab:habits' }));
+  if (wdOf(today) === 6 && !state.data.reviews[weekOf(today)[0]]) out.push({ id: `rev-${weekOf(today)[0]}`, ic: 'goals', title: t('rev.title'), text: t('nt.review'), when: '', go: 'review' });
+  return out;
+}
+function notifsHtml() {
+  const list = notifs();
+  const fresh = state.notifNew || [];
+  return list.length ? `<ul class="rows rows--clip ntlist">${list.map((n) => `
+    <li><button type="button" class="row nt ${fresh.includes(n.id) ? 'is-new' : ''}" data-act="notif-go" data-go="${n.go}">
+      <span class="nt__ic">${icon(n.ic)}</span>
+      <span class="row__text"><span class="nt__top"><b>${esc(n.title)}</b>${n.when ? `<time>${esc(n.when)}</time>` : ''}</span><span class="row__sub">${esc(n.text)}</span></span>
+    </button></li>`).join('')}</ul>
+    <p class="hint hint--sm">${esc(t('nt.hint'))}</p>` : `<p class="empty">${esc(t('nt.empty'))}</p>`;
+}
 function sheetHtml() {
   const head = (title) => `<span class="sheet__grip"></span><div class="sheet__head"><h2 class="display sheet__title">${esc(title)}</h2><button type="button" class="sheet__x" data-act="close" aria-label="${esc(t('close'))}">${icon('x')}</button></div>`;
   if (state.sheet === 'quick') {
@@ -1111,6 +1137,7 @@ function sheetHtml() {
       <button class="btn" type="submit">${esc(t('area.save'))}</button>
     </form>`;
   if (state.sheet === 'task-form' && state.taskForm) return `${head(t(state.taskForm.id ? 'tform.edit' : 'tform.new'))}${taskFormHtml()}`;
+  if (state.sheet === 'notifs') return `${head(t('nt.title'))}${notifsHtml()}`;
   if (state.sheet === 'pass') {
     const starts = new Date(event.startsAt);
     return `${head(t('pass.title'))}
@@ -1209,7 +1236,15 @@ function renderDemo() {
 function act(el) {
   const a = el.dataset.act;
   state.loading = false;
-  if (a === 'tab' || a === 'quick') {
+  if (a === 'notifs-open') { // opening the list marks everything in it as seen
+    state.notifNew = notifs().map((n) => n.id).filter((id) => !notifSeen().includes(id));
+    state.data.notifSeen = [...notifSeen(), ...state.notifNew].slice(-200);
+    state.sheet = 'notifs';
+  } else if (a === 'notif-go') {
+    const [kind, id] = el.dataset.go.split(':');
+    Object.assign(state, { sheet: null, review: false, goalId: null, habId: null, convId: null });
+    if (kind === 'chat') { state.tab = 'connect'; openChat(id); } else if (kind === 'tab') state.tab = id; else { state.tab = 'home'; state.review = true; state.reviewWeek = null; }
+  } else if (a === 'tab' || a === 'quick') {
     Object.assign(state, { tab: el.dataset.tab, sheet: null, review: false, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
     if (el.dataset.k === 'msg') openChat('jitu');
     if (el.dataset.k === 'task') state.focusTask = true;
