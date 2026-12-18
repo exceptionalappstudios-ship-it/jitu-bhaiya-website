@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 3;
+export const DATA_V = 4;
 
 export function sample() {
   return {
@@ -91,6 +91,27 @@ export function sample() {
       '2027-01-15': { wins: ['s.r1w', 's.win'], learn: 's.r1l', grateful: 's.r1g', improve: 's.r1i' },
       '2027-01-14': { wins: ['s.g1u'], learn: 's.r2l', grateful: 's.r2g', improve: 's.r2i' },
     },
-    noteKey: 's.note',
+    // Connect. A conversation belongs to the participant and the people authorised to answer it.
+    // cat: guidance | goal | breakthrough | challenge | general | support (support goes to the team).
+    // from: 'me' | 'jitu' | 'team'. state (my messages only): sent | delivered | read.
+    conversations: [
+      { id: 'c1', cat: 'guidance', status: 'open', unread: true, messages: [
+        { id: 'm1', from: 'me', body: 's.c1', at: '2027-01-14T21:10:00+05:30', state: 'read', files: [] },
+        { id: 'm2', from: 'jitu', body: 's.c1r', at: '2027-01-15T08:20:00+05:30', sample: true, files: [] },
+      ] },
+      { id: 'c3', cat: 'breakthrough', status: 'open', unread: false, messages: [
+        { id: 'm5', from: 'me', body: 's.c3', at: '2027-01-14T07:15:00+05:30', state: 'read', files: [{ name: 'morning-run.jpg', kind: 'image', size: 412000 }] },
+      ] },
+      { id: 'c2', cat: 'support', status: 'resolved', unread: false, messages: [
+        { id: 'm3', from: 'me', body: 's.c2', at: '2027-01-05T09:02:00+05:30', state: 'read', files: [] },
+        { id: 'm4', from: 'team', body: 's.c2r', at: '2027-01-05T11:40:00+05:30', sample: true, files: [] },
+        { id: 'm6', from: 'me', body: 's.c2b', at: '2027-01-06T06:45:00+05:30', state: 'read', files: [] },
+      ] },
+    ],
+    // Announcements from the team to everyone (or to a group). Read-only for participants.
+    announcements: [
+      { id: 'a2', title: 's.a2t', body: 's.a2b', at: '2027-01-15T18:00:00+05:30', read: false },
+      { id: 'a1', title: 's.a1t', body: 's.note', at: '2027-01-03T21:30:00+05:30', read: true },
+    ],
   };
 }

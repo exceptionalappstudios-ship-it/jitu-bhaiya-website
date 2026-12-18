@@ -21,7 +21,7 @@
       <div class="demo__head">
         <p class="demo__eyebrow">MAGIC 365 · preview</p>
         <h1 class="demo__title">App preview</h1>
-        <p class="demo__text">Sample data. Nothing you tap here is saved or sent. Try ticking a priority, adding a win, opening Goals to add a goal, Habits to tick a day, or My Day to plan, add tasks, write notes and note your wins. Language is under the profile picture. Splash replays the opening, and Loading shows how a screen waits for its content.</p>
+        <p class="demo__text">Sample data. Nothing you tap here is saved or sent. Try ticking a priority, opening Goals, Habits or My Day, or writing a message in Connect: pick what it is about, add a photo, send it and watch it go from sent to read. Language is under the profile picture. Splash replays the opening, and Loading shows how a screen waits for its content.</p>
       </div>
       <div class="demo__group" role="group" aria-label="Preview screen">
         <span class="demo__label">Preview</span>
@@ -31,6 +31,7 @@
 
     <div class="device" id="device">
       <main class="screen" id="screen" tabindex="-1"></main>
+      <form class="composer" id="composer" data-form="reply" hidden></form>
       <button class="fab" id="fab" type="button" hidden></button>
       <nav class="tabbar" id="tabbar" hidden></nav>
       <div class="sheet-wrap" id="sheet" hidden></div>
@@ -50,6 +51,7 @@
     </div>
   </div>
   <input type="file" id="photo-input" accept="image/*" hidden />
+  <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden />
   <script type="module" src="./app.js"></script>
 </body>
 </html>

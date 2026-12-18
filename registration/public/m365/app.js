@@ -34,7 +34,13 @@ const state = {
   noteQ: '', // scratchpad search text
   noteTag: 'all',
   focusTask: false, // put the cursor in the quick task box after the next render
-  sheet: null, // quick | profile | pass | goal-form | habit-form | task-form
+  connPart: null, // messages | updates
+  convId: null, // the conversation open in Connect
+  msgForm: null, // { cat, text, files, goalId, err } while the new-message sheet is open
+  draft: { text: '', files: [], err: '' }, // what is being written in the open conversation
+  toBottom: false, // scroll the conversation to its newest message after the next render
+  focusReply: false,
+  sheet: null, // quick | profile | pass | goal-form | habit-form | task-form | msg-form
   loading: false, // true while a screen waits for its content: shows the skeleton
   just: null, // id of the row ticked a moment ago, for the tick animation
   data: sample(),
@@ -61,6 +67,10 @@ const PATHS = {
   chev: 'M9 5l7 7-7 7',
   eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M15.5 15.5 21 21',
+  clip: 'M21.4 11 12.2 20.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5',
+  send: 'M3 11.5 21 3l-6.5 18-3.2-7.3z M11.3 13.7 21 3',
+  image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15 9h.01',
+  checks: 'M2 12.5l4.5 4.5L16 7 M11.5 15.5 13 17l9.5-10',
 };
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 const SPARK = 'M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z';
@@ -104,18 +114,20 @@ function top(greet, name) {
     <div class="top">
       <button type="button" data-act="sheet" data-sheet="profile" aria-label="${esc(t('aria.profile'))}">${avatar()}</button>
       <div class="top__who">${greet ? `<p class="top__greet">${esc(greet)}</p>` : ''}<p class="top__name">${esc(name)}</p></div>
-      ${state.view === 'today' ? `<button type="button" class="top__btn" data-act="tab" data-tab="connect" aria-label="${esc(t('aria.updates'))}">${icon('bell')}<span class="top__dot"></span></button>` : ''}
+      ${state.view === 'today' ? `<button type="button" class="top__btn" data-act="tab" data-tab="connect" data-part="${state.data.announcements.some((a) => !a.read) || !unreadCount() ? 'updates' : 'messages'}" aria-label="${esc(t('aria.updates'))}">${icon('bell')}${unreadCount() ? '<span class="top__dot"></span>' : ''}</button>` : ''}
     </div>`;
 }
 const secHead = (title, meta = '') => `<div class="sec__head"><h2 class="sec__title">${esc(title)}</h2>${meta ? `<span class="sec__meta">${esc(meta)}</span>` : ''}</div>`;
-function noteCard() {
+function noteCard() { // the newest announcement; before the session, the welcome
+  const all = [...state.data.announcements].sort((a, b) => new Date(b.at) - new Date(a.at));
+  const a = state.view === 'today' ? all[0] : all[all.length - 1];
   return `
     <section>
       ${secHead(t('note.title'))}
       <div class="card note">
         <span class="note__tag">${esc(t('note.sample'))}</span>
-        <p class="note__text">${esc(t(state.data.noteKey))}</p>
-        ${state.view === 'today' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="tab" data-tab="connect">${icon('connect')}${esc(t('note.msg'))}</button>` : ''}
+        ${a ? `<h3 class="note__title">${esc(tx(a.title))}</h3><p class="note__text">${esc(tx(a.body))}</p>` : `<p class="note__text">${esc(t('up.none'))}</p>`}
+        ${state.view === 'today' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="msg-new">${icon('connect')}${esc(t('note.msg'))}</button>` : ''}
       </div>
     </section>`;
 }
@@ -894,20 +906,194 @@ function gate() {
     </div>`;
 }
 
-// ---------- tabs that arrive in later phases ----------
-function soon(tab) {
+// ---------- connect: messages to the facilitator and the team, and their announcements ----------
+// A message is the one thing here that someone else reads, so every place it is written says who.
+const CATS = ['guidance', 'goal', 'breakthrough', 'challenge', 'general', 'support'];
+const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const FILE_MAX = 5 * 1024 * 1024;
+const FILE_COUNT = 3;
+const whoFor = (cat) => t(cat === 'support' ? 'cn.team' : 'cn.jitu');
+const openConv = () => state.data.conversations.find((c) => c.id === state.convId);
+const lastMsg = (c) => c.messages[c.messages.length - 1];
+const unreadCount = () => state.data.conversations.filter((c) => c.unread).length + state.data.announcements.filter((a) => !a.read).length;
+function convState(c) { // one word for where a conversation stands
+  if (c.status === 'resolved') return 'resolved';
+  const m = lastMsg(c);
+  return m.from === 'me' ? m.state : c.unread ? 'new' : 'replied';
+}
+const stateMark = (st) => `${icon(st === 'sent' ? 'check' : st === 'new' || st === 'replied' ? 'connect' : 'checks')}${esc(t(`st.${st}`))}`;
+const isoDay = (at) => isoOf(dayStamp(istParts(new Date(at))));
+const clock = (at) => fmt(new Date(at), { hour: 'numeric', minute: '2-digit' });
+const when = (at) => (isoDay(at) === todayISO() ? clock(at) : fmt(new Date(at), { day: 'numeric', month: 'short' }));
+const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const fileChip = (f, i = -1) => `<span class="filechip">${icon(f.kind === 'image' ? 'image' : 'note')}<span>${esc(f.name)}</span><small>${fileSize(f.size)}</small>${i >= 0 ? `<button type="button" data-act="msg-file-del" data-i="${i}" aria-label="${esc(t('msg.file.remove'))}">${icon('x')}</button>` : ''}</span>`;
+const pendingFiles = (files) => (files.length ? `<div class="files">${files.map((f, i) => fileChip(f, i)).join('')}</div>` : '');
+
+function connect() {
+  const part = state.connPart || 'messages';
+  const { conversations, announcements } = state.data;
+  const dot = (n) => (n ? '<i class="pdot"></i>' : '');
+  const nav = [['messages', conversations.filter((c) => c.unread).length], ['updates', announcements.filter((a) => !a.read).length]]
+    .map(([k, n]) => `<button type="button" data-act="conn-part" data-part="${k}" ${part === k ? 'aria-current="true"' : ''}>${esc(t(`cn.${k}`))}${dot(n)}</button>`).join('');
   return `
-    <div class="soon">
-      <header class="hero">
-        ${top('MAGIC 365', userName())}
-        <h1 class="display soon__title">${esc(t(`mod.${tab}.t`))}</h1>
-      </header>
-      <div class="soon__body">
-        <p class="lede">${esc(t(`mod.${tab}.d`))}</p>
-        <p>${esc(t('soon.text'))}</p>
-        <button type="button" class="btn btn--quiet btn--sm" data-act="tab" data-tab="home">${esc(t('soon.back'))}</button>
+    <header class="hero">
+      ${top('MAGIC 365', userName())}
+      <h1 class="display soon__title">${esc(t('tab.connect'))}</h1>
+      <p class="slots__text">${esc(t('cn.lead'))}</p>
+      <nav class="parts parts--2" aria-label="${esc(t('tab.connect'))}">${nav}</nav>
+    </header>
+    <div class="body">${part === 'updates' ? updatesPart() : messagesPart()}</div>`;
+}
+
+function convCard(c) {
+  const st = convState(c);
+  const last = lastMsg(c);
+  const reply = last.from !== 'me' ? `${t(last.from === 'team' ? 'cn.team' : 'cn.jitu')}: ${tx(last.body)}` : c.messages.length > 1 ? `${t('cn.you')}: ${tx(last.body)}` : '';
+  return `
+    <button type="button" class="card ccard ${c.unread ? 'is-unread' : ''}" data-act="conv-open" data-id="${c.id}">
+      <span class="ccard__top"><span class="goal__area">${esc(t(`cat.${c.cat}`))}</span><time>${esc(when(last.at))}</time></span>
+      <b>${esc(tx(c.messages[0].body))}</b>
+      <span class="ccard__foot"><span class="ccard__last">${esc(reply)}</span><span class="state state--${st}">${stateMark(st)}</span></span>
+    </button>`;
+}
+function messagesPart() {
+  const byNewest = (a, b) => new Date(lastMsg(b).at) - new Date(lastMsg(a).at);
+  const open = state.data.conversations.filter((c) => c.status !== 'resolved').sort(byNewest);
+  const done = state.data.conversations.filter((c) => c.status === 'resolved').sort(byNewest);
+  return `
+    <button type="button" class="card gadd gadd--flush" data-act="msg-new">${icon('plus')}<span><b>${esc(t('cn.new'))}</b><small>${esc(t('cn.new.sub'))}</small></span></button>
+    ${open.length ? `<section>${secHead(t('cn.open'))}<div class="nlist nlist--flat">${open.map(convCard).join('')}</div></section>` : done.length ? '' : `<p class="card empty">${esc(t('cn.none'))}</p>`}
+    ${done.length ? `<section>${secHead(t('cn.resolved'))}<div class="nlist nlist--flat">${done.map(convCard).join('')}</div></section>` : ''}`;
+}
+function updatesPart() {
+  const items = [...state.data.announcements].sort((a, b) => new Date(b.at) - new Date(a.at));
+  if (!items.length) return `<p class="card empty">${esc(t('up.none'))}</p>`;
+  return `<div class="nlist nlist--flat">${items.map((a) => `
+    <article class="card ucard ${a.read ? '' : 'is-new'}">
+      <div class="ucard__top"><span class="note__tag">${esc(t('note.sample'))}</span><time>${a.read ? '' : `<b class="newtag">${esc(t('up.new'))}</b>`}${esc(when(a.at))}</time></div>
+      <h3>${esc(tx(a.title))}</h3>
+      <p>${esc(tx(a.body))}</p>
+    </article>`).join('')}</div>`;
+}
+
+// One conversation, oldest message first, with the writing box docked under it.
+function bubble(m) {
+  const mine = m.from === 'me';
+  const goal = m.goalId && state.data.goals.find((g) => g.id === m.goalId);
+  const files = m.files?.length ? `<div class="bub__files">${m.files.map((f) => (f.thumb ? `<img class="bub__img" src="${f.thumb}" width="${f.w}" height="${f.h}" alt="${esc(f.name)}" />` : fileChip(f))).join('')}</div>` : '';
+  return `
+    <li class="bub ${mine ? 'bub--me' : 'bub--them'}" data-mid="${m.id}">
+      ${mine ? '' : `<span class="bub__who">${esc(t(m.from === 'team' ? 'cn.team' : 'cn.jitu'))}${m.sample ? `<span class="note__tag">${esc(t('msg.sample'))}</span>` : ''}</span>`}
+      ${goal ? `<span class="bub__ref">${icon('goals')}${esc(gt(goal, 'title'))}</span>` : ''}
+      <p>${esc(tx(m.body))}</p>
+      ${files}
+      <span class="bub__meta"><time>${esc(clock(m.at))}</time>${mine ? `<span class="bub__state ${m.state === 'read' ? 'is-read' : ''}">${stateMark(m.state)}</span>` : ''}</span>
+    </li>`;
+}
+function convView(c) {
+  let day = '';
+  const items = c.messages.map((m) => {
+    const d = isoDay(m.at);
+    const head = d !== day ? `<li class="thread__day">${esc(d === todayISO() ? t('hab.today') : shortDay(d))}</li>` : '';
+    day = d;
+    return head + bubble(m);
+  }).join('');
+  return `
+    <header class="hero hero--slim">
+      <div class="nbar">
+        <button type="button" class="back" data-act="conv-back">${icon('back')}${esc(t('cn.messages'))}</button>
+        <span class="nstatus" id="conv-status">${esc(t(`st.${convState(c) === 'new' ? 'replied' : convState(c)}`))}</span>
       </div>
+      <div class="conv__head"><span class="sticker">${esc(t(`cat.${c.cat}`))}</span><span class="conv__to">${esc(t('msg.to', { who: whoFor(c.cat) }))}</span></div>
+    </header>
+    <div class="body body--thread">
+      <ol class="thread">${items}</ol>
+      ${c.status === 'resolved' ? `<p class="card empty">${esc(t('msg.resolved'))}</p>` : ''}
+      <p class="private">${icon('eye')}<span>${esc(t('msg.privacy'))}</span></p>
     </div>`;
+}
+function composer() {
+  const d = state.draft;
+  return `
+    ${d.err ? `<p class="err" role="alert">${esc(t(d.err))}</p>` : ''}
+    ${pendingFiles(d.files)}
+    <div class="composer__row">
+      <button type="button" class="composer__clip" data-act="msg-attach" aria-label="${esc(t('msg.attach'))}">${icon('clip')}</button>
+      <textarea id="reply-input" data-dfield="text" rows="1" maxlength="2000" placeholder="${esc(t('msg.reply.ph'))}" aria-label="${esc(t('msg.reply.ph'))}">${esc(d.text)}</textarea>
+      <button type="submit" class="composer__send" aria-label="${esc(t('msg.send.short'))}">${icon('send')}</button>
+    </div>`;
+}
+
+// New message: first what it is about, then the words.
+function openMsgForm(cat = '') {
+  state.msgForm = { cat, text: '', files: [], goalId: null, err: '' };
+  state.sheet = 'msg-form';
+}
+function msgFormHtml() {
+  const f = state.msgForm;
+  if (!f.cat) {
+    return `<ul class="quick cats">${CATS.map((k) => `
+      <li><button type="button" data-act="mform-cat" data-cat="${k}"><span><b>${esc(t(`cat.${k}`))}</b><small>${esc(t(`cat.${k}.d`))}</small></span>${icon('go', 'go')}</button></li>`).join('')}</ul>`;
+  }
+  const goals = f.cat === 'goal' && activeGoals().length
+    ? `<div class="field"><span class="field__label">${esc(t('msg.goal'))}</span><div class="areas">${activeGoals().map((g) => `<button type="button" data-act="mform-goal" data-id="${g.id}" aria-pressed="${f.goalId === g.id}">${esc(gt(g, 'title'))}</button>`).join('')}</div></div>`
+    : '';
+  return `
+    <form class="gform" data-form="msg" novalidate>
+      <div class="mcat"><span class="goal__area">${esc(t(`cat.${f.cat}`))}</span><span class="hint">${esc(t('msg.to', { who: whoFor(f.cat) }))}</span><button type="button" class="link" data-act="mform-cat" data-cat="">${esc(t('msg.change'))}</button></div>
+      ${goals}
+      <div class="field"><textarea id="mf-text" data-mfield="text" maxlength="2000" rows="5" placeholder="${esc(t('msg.ph'))}" aria-label="${esc(t('msg.ph'))}">${esc(f.text)}</textarea></div>
+      ${pendingFiles(f.files)}
+      <div><button type="button" class="btn btn--quiet btn--sm" data-act="msg-attach">${icon('clip')}${esc(t('msg.attach'))}</button><p class="hint hint--sm">${esc(t('msg.attach.hint'))}</p></div>
+      <p class="private">${icon('eye')}<span>${esc(t('msg.privacy'))}</span></p>
+      ${f.err ? `<p class="err" role="alert">${esc(t(f.err))}</p>` : ''}
+      <button class="btn" type="submit">${icon('send')}${esc(t('msg.send'))}</button>
+    </form>`;
+}
+
+// Sending. In this preview nothing leaves the phone, so the states are acted out:
+// sent, then delivered, then read. The real ones come from the server and are never guessed.
+function sendMessage(c, text, files, goalId) {
+  const m = { id: `m${Date.now()}`, from: 'me', body: text, at: now().toISOString(), state: 'sent', files, goalId: goalId || null };
+  c.messages.push(m);
+  c.status = 'open';
+  setTimeout(() => { m.state = 'delivered'; paintState(c, m); }, 1100);
+  setTimeout(() => { m.state = 'read'; paintState(c, m); }, 3600);
+  return m;
+}
+function paintState(c, m) { // update one message's mark without redrawing, so typing is never interrupted
+  const el = document.querySelector(`[data-mid="${m.id}"] .bub__state`);
+  if (el) { el.innerHTML = stateMark(m.state); el.classList.toggle('is-read', m.state === 'read'); }
+  const head = $('#conv-status');
+  if (head && state.convId === c.id && lastMsg(c) === m) head.textContent = t(`st.${m.state}`);
+  if (!el && state.tab === 'connect' && !state.convId && !state.sheet) render(); // the list shows it too
+}
+// Photos are shrunk in the browser before they are attached; documents keep their name and size only.
+async function shrink(file, max) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return { url: c.toDataURL('image/jpeg', 0.82), w: c.width, h: c.height };
+  } finally { URL.revokeObjectURL(url); }
+}
+async function addFiles(list) {
+  const target = state.sheet === 'msg-form' && state.msgForm ? state.msgForm : state.draft;
+  target.err = '';
+  for (const file of list) {
+    if (target.files.length >= FILE_COUNT) { target.err = 'msg.file.max'; break; }
+    if (!FILE_TYPES.includes(file.type)) { target.err = 'msg.file.type'; continue; }
+    if (file.size > FILE_MAX) { target.err = 'msg.file.size'; continue; }
+    const kind = file.type === 'application/pdf' ? 'doc' : 'image';
+    let pic = null;
+    if (kind === 'image') { try { pic = await shrink(file, 480); } catch { target.err = 'msg.file.type'; continue; } }
+    target.files.push({ name: file.name, size: file.size, kind, thumb: pic?.url || null, w: pic?.w, h: pic?.h });
+  }
+  render();
 }
 
 // ---------- waiting for content ----------
@@ -930,7 +1116,7 @@ function skeleton() {
 
 function tabbar() {
   return ['home', 'goals', 'habits', 'day', 'connect'].map((id) => `
-    <button type="button" data-act="tab" data-tab="${id}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(id)}<span>${esc(t(`tab.${id}`))}</span></button>`).join('');
+    <button type="button" data-act="tab" data-tab="${id}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(id)}${id === 'connect' && unreadCount() ? '<i class="tabdot"></i>' : ''}<span>${esc(t(`tab.${id}`))}</span></button>`).join('');
 }
 
 // ---------- sheets ----------
@@ -955,6 +1141,7 @@ function sheetHtml() {
   }
   if (state.sheet === 'goal-form' && state.goalForm) return `${head(t(state.goalForm.id ? 'goal.edit' : 'form.new'))}${goalFormHtml()}`;
   if (state.sheet === 'habit-form' && state.habForm) return `${head(t(state.habForm.id ? 'hab.edit' : 'hform.new'))}${habitFormHtml()}`;
+  if (state.sheet === 'msg-form' && state.msgForm) return `${head(t(state.msgForm.cat ? 'cn.new' : 'msg.pick'))}${msgFormHtml()}`;
   if (state.sheet === 'task-form' && state.taskForm) return `${head(t(state.taskForm.id ? 'tform.edit' : 'tform.new'))}${taskFormHtml()}`;
   if (state.sheet === 'pass') {
     const starts = new Date(event.startsAt);
@@ -977,7 +1164,7 @@ function render() {
   t = makeT(state.lang);
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
-  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'day' ? `${dayPart()}/${state.noteId}/${state.planDay}` : ''}`;
+  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'day' ? `${dayPart()}/${state.noteId}/${state.planDay}` : state.tab === 'connect' ? `${state.connPart}/${state.convId}` : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   const entering = key !== lastKey; // a new screen arrives piece by piece; a redraw of the same one does not move
@@ -989,13 +1176,20 @@ function render() {
         : state.tab === 'goals' ? (openGoal() ? goalDetail(openGoal()) : goalsList())
           : state.tab === 'habits' ? (openHabit() ? habitDetail(openHabit()) : habitsList())
             : state.tab === 'day' ? (openNote() ? noteEditor(openNote()) : myDay())
-              : soon(state.tab);
-  scr.scrollTop = keep;
+              : openConv() ? convView(openConv()) : connect();
+  const inThread = inApp && state.tab === 'connect' && Boolean(openConv()) && !state.loading;
+  const comp = $('#composer');
+  comp.hidden = !inThread;
+  comp.innerHTML = inThread ? composer() : '';
+  scr.scrollTop = inThread && (entering || state.toBottom) ? scr.scrollHeight : keep;
+  state.toBottom = false;
+  // Seeing the updates is reading them: the "new" marks show once, then clear.
+  if (inApp && state.tab === 'connect' && !inThread && state.connPart === 'updates' && !state.loading) state.data.announcements.forEach((a) => { a.read = true; });
   lastKey = key;
   if (entering && !calm) scr.querySelectorAll('.day__num b').forEach((b) => { const n = Number(b.textContent); if (n > 3) countTo(b, n, 650); });
   state.just = null;
 
-  $('#tabbar').hidden = !inApp;
+  $('#tabbar').hidden = !inApp || inThread;
   $('#tabbar').innerHTML = inApp ? tabbar() : '';
   const fab = $('#fab');
   fab.hidden = !(inApp && state.tab === 'home' && !state.loading);
@@ -1019,6 +1213,7 @@ function render() {
   if (state.adding) { const i = $(`#${state.adding}-input`); if (i && document.activeElement !== i) i.focus({ preventScroll: true }); }
   if (state.edit) { const i = $('#edit-input'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
   if (state.focusTask) { state.focusTask = false; $('#task-input')?.focus({ preventScroll: true }); }
+  if (state.focusReply) { state.focusReply = false; $('#reply-input')?.focus({ preventScroll: true }); }
 }
 
 function toast(msg) {
@@ -1050,12 +1245,28 @@ function act(el) {
   state.loading = false;
   if (a === 'tab' || a === 'quick') {
     closeNote();
-    Object.assign(state, { tab: el.dataset.tab, sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, edit: null });
+    Object.assign(state, { tab: el.dataset.tab, sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, edit: null, convId: null, msgForm: null });
+    if (el.dataset.part) state.connPart = el.dataset.part;
+    if (el.dataset.k === 'msg') openMsgForm();
     if (el.dataset.k === 'task') { state.dayPart = 'todo'; state.focusTask = true; }
     if (el.dataset.k === 'note') { state.dayPart = 'notes'; newNote(); }
   }
   else if (a === 'sheet') state.sheet = el.dataset.sheet;
-  else if (a === 'close') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; }
+  else if (a === 'close') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; }
+  else if (a === 'conn-part') state.connPart = el.dataset.part;
+  else if (a === 'conv-open') {
+    state.convId = el.dataset.id;
+    state.draft = { text: '', files: [], err: '' };
+    openConv().unread = false; // opening a conversation reads its replies
+  } else if (a === 'conv-back') state.convId = null;
+  else if (a === 'msg-new') openMsgForm();
+  else if (a === 'mform-cat') { state.msgForm.cat = el.dataset.cat; state.msgForm.err = ''; }
+  else if (a === 'mform-goal') state.msgForm.goalId = state.msgForm.goalId === el.dataset.id ? null : el.dataset.id;
+  else if (a === 'msg-attach') { $('#file-input').click(); return; }
+  else if (a === 'msg-file-del') {
+    const target = state.sheet === 'msg-form' && state.msgForm ? state.msgForm : state.draft;
+    target.files.splice(Number(el.dataset.i), 1); target.err = '';
+  }
   else if (a === 'day-part') { state.dayPart = el.dataset.part; state.edit = null; state.focusEditing = false; }
   else if (a === 'plan-day') { state.planDay = el.dataset.day; state.edit = null; state.focusEditing = false; }
   else if (a === 'edit') { state.edit = el.dataset.k; state.focusEditing = false; }
@@ -1171,16 +1382,16 @@ document.addEventListener('click', (e) => {
     if (demo.dataset.demo === 'splash') { playSplash(); return; }
     state.loading = demo.dataset.demo === 'load';
     if (state.loading) loadTimer = setTimeout(() => { state.loading = false; render(); }, 2600); // then the content arrives
-    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, dayPart: null, planDay: 'today', edit: null, taskForm: null, noteId: null, noteQ: '', noteTag: 'all' });
+    Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, dayPart: null, planDay: 'today', edit: null, taskForm: null, noteId: null, noteQ: '', noteTag: 'all', connPart: null, convId: null, msgForm: null });
     render();
     return;
   }
   const el = e.target.closest('[data-act]');
   if (el) { act(el); return; }
-  if (e.target.id === 'sheet') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; render(); }
+  if (e.target.id === 'sheet') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; render(); }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && (state.sheet || state.focusEditing || state.winEditing || state.adding || state.edit)) { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.focusEditing = false; state.winEditing = false; state.adding = null; state.edit = null; render(); }
+  if (e.key === 'Escape' && (state.sheet || state.focusEditing || state.winEditing || state.adding || state.edit)) { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; state.focusEditing = false; state.winEditing = false; state.adding = null; state.edit = null; render(); }
 });
 document.addEventListener('input', (e) => {
   if (e.target.dataset.gfield && state.goalForm) { state.goalForm[e.target.dataset.gfield] = e.target.value; return; }
@@ -1188,6 +1399,8 @@ document.addEventListener('input', (e) => {
   if (e.target.dataset.hnote && openHabit()) { openHabit().notes[habDay()] = e.target.value; return; }
   // My Day saves as you type; nothing here redraws the screen, so the cursor stays put.
   if (e.target.dataset.tfield && state.taskForm) { state.taskForm[e.target.dataset.tfield] = e.target.value; return; }
+  if (e.target.dataset.mfield && state.msgForm) { state.msgForm[e.target.dataset.mfield] = e.target.value; return; }
+  if (e.target.dataset.dfield) { state.draft[e.target.dataset.dfield] = e.target.value; return; }
   if (e.target.dataset.rfield) { refl(todayISO())[e.target.dataset.rfield] = e.target.value; return; }
   if (e.target.dataset.nfield && openNote()) {
     const n = openNote();
@@ -1242,6 +1455,26 @@ document.addEventListener('submit', (e) => {
     }
     if (!stay) state.edit = null;
     if (text) toast(t('toast.preview'));
+  } else if (form === 'msg') { // a new conversation
+    const f = state.msgForm;
+    const text = f.text.trim();
+    if (text.length < 2) f.err = 'msg.err';
+    else {
+      const c = { id: `c${Date.now()}`, cat: f.cat, status: 'open', unread: false, messages: [] };
+      state.data.conversations.push(c);
+      sendMessage(c, text, f.files, f.cat === 'goal' ? f.goalId : null);
+      closeNote();
+      Object.assign(state, { tab: 'connect', connPart: 'messages', convId: c.id, sheet: null, msgForm: null, draft: { text: '', files: [], err: '' }, goalId: null, habId: null });
+      toast(t('msg.sentToast'));
+    }
+  } else if (form === 'reply') { // one more message in the open conversation
+    const c = openConv();
+    const text = state.draft.text.trim();
+    if (c && (text || state.draft.files.length)) {
+      sendMessage(c, text, state.draft.files);
+      state.draft = { text: '', files: [], err: '' };
+      state.toBottom = true; state.focusReply = true;
+    }
   } else if (form === 'task-quick') {
     const title = $('#task-input').value.trim();
     if (title) {
@@ -1306,6 +1539,12 @@ document.addEventListener('submit', (e) => {
   render();
 });
 
+$('#file-input').addEventListener('change', (e) => {
+  const list = [...e.target.files];
+  e.target.value = '';
+  if (list.length) addFiles(list);
+});
+
 // Photo: square crop in the browser, so only a small picture is ever kept or sent.
 $('#photo-input').addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -1359,12 +1598,12 @@ async function playSplash(again = true) {
 }
 
 // Keep the preview's place if the page is republished while someone has it open.
-const snap = () => ({ lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, goalId: state.goalId, dayPart: state.dayPart, planDay: state.planDay, noteId: state.noteId, data: state.data });
+const snap = () => ({ lang: state.lang, view: state.view, part: state.part, tab: state.tab, gate: state.gate, setup: state.setup, focus: state.focus, goalId: state.goalId, dayPart: state.dayPart, planDay: state.planDay, noteId: state.noteId, connPart: state.connPart, convId: state.convId, data: state.data });
 const boot = (saved) => {
   // A copy saved by an older build has a different shape, so only its place in the app is kept.
   if (saved && typeof saved === 'object') {
     const fresh = saved.data?.v === DATA_V;
-    for (const k of Object.keys(snap())) if (saved[k] !== undefined && (fresh || !['data', 'goalId', 'noteId'].includes(k))) state[k] = saved[k];
+    for (const k of Object.keys(snap())) if (saved[k] !== undefined && (fresh || !['data', 'goalId', 'noteId', 'convId'].includes(k))) state[k] = saved[k];
   }
   render();
 };
