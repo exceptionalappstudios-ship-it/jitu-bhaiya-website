@@ -1736,3 +1736,9 @@ h1 .h1-kicker { display: flex; width: fit-content; margin-bottom: 1.6rem; line-h
 .logo-row.clients .logo-tile { position: relative; }
 .logo-row.clients .logo-tile img { position: absolute; top: 14px; left: 18px; width: calc(100% - 36px); height: calc(100% - 28px); object-fit: contain; }
 @media (max-width: 640px) { .logo-row.clients .logo-tile img { top: 10px; left: 12px; width: calc(100% - 24px); height: calc(100% - 20px); } }
+
+/* Personalities grid: equal 4:3 tiles, last row centred, so adding or removing a photo never leaves holes (17 Dec 2026) */
+.celeb-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.celeb-grid a, .celeb-grid a:nth-child(6n+1), .celeb-grid a:nth-child(6n+4) { flex: 0 0 calc((100% - 3 * 14px) / 4); aspect-ratio: 4 / 3; grid-column: auto; grid-row: auto; }
+@media (max-width: 1100px) { .celeb-grid a, .celeb-grid a:nth-child(6n+1), .celeb-grid a:nth-child(6n+4) { flex-basis: calc((100% - 2 * 14px) / 3); } }
+@media (max-width: 640px) { .celeb-grid { gap: 10px; } .celeb-grid a, .celeb-grid a:nth-child(6n+1), .celeb-grid a:nth-child(6n+4) { flex-basis: calc((100% - 10px) / 2); } }
