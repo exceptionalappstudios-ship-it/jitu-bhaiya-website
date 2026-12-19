@@ -570,6 +570,10 @@ app.get('/api/admin/registrations/:id/screenshot', wrap(async (req, res) => {
 async function setStatus(id, status) {
   const { rows: [before] } = await pool.query('SELECT status, first_name, name FROM registrations WHERE id = $1', [id]);
   await pool.query('UPDATE registrations SET status = $2, reviewed_at = now() WHERE id = $1', [id, status]);
+  // Approved without a screenshot (paid, but couldn't upload): note it and set the paid time.
+  if (before && status === 'verified' && ['started', 'details'].includes(before.status)) {
+    await pool.query(`UPDATE registrations SET paid_at = COALESCE(paid_at, now()), auto_check = '{"manual": true}'::jsonb WHERE id = $1`, [id]);
+  }
   // Tell the person straight away: push to their phone and add it to their Updates.
   let notified = null;
   if (before && before.status !== status && (status === 'verified' || status === 'rejected')) {

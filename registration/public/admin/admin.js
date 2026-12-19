@@ -44,7 +44,7 @@ function card(r) {
     ['Heard from', `<span class="clamp1" title="${esc(r.reference)}">${esc(r.reference) || dash}</span>`],
     ['Notes', `<span class="clamp" title="${esc(r.notes)}">${esc(r.notes) || '<span class="muted">Left blank</span>'}</span>`],
     ['UPI ref', r.utr ? `<span class="mono">${esc(r.utr)}</span>` : (r.has_screenshot ? '<span class="muted">Not found</span>' : dash)],
-    ['Amount', r.status === 'verified' ? `${rupees(r.amount)} paid` : r.has_screenshot ? `${rupees(r.amount)} · screenshot sent` : `${rupees(r.amount)} due`],
+    ['Amount', r.status === 'verified' ? `${rupees(r.amount)} paid${r.auto_check?.manual ? ' · approved without screenshot' : ''}` : r.has_screenshot ? `${rupees(r.amount)} · screenshot sent` : `${rupees(r.amount)} due`],
   ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const app = [r.installed && 'App installed', r.notifications && 'Notifications on'].filter(Boolean).join(' · ');
   return `
@@ -57,11 +57,14 @@ function card(r) {
     ${r.has_screenshot ? checkBadge(r) : ''}
     ${r.has_screenshot
       ? `<button class="reg__shot" type="button" data-zoom="/api/admin/registrations/${r.id}/screenshot" aria-label="Open screenshot"><img loading="lazy" src="/api/admin/registrations/${r.id}/screenshot" alt="Payment screenshot from ${esc(r.name)}"></button>`
-      : `<div class="reg__noshot">No payment screenshot yet</div>`}
+      : `<div class="reg__noshot">${r.auto_check?.manual ? 'Approved by hand, no screenshot' : 'No payment screenshot yet'}</div>`}
     <div class="actions">
       ${r.has_screenshot ? `<div class="decide">
         ${r.status !== 'verified' ? `<button class="approve" data-status="verified">Approve</button>` : ''}
         ${r.status !== 'rejected' ? `<button class="reject" data-status="rejected">Reject</button>` : ''}
+      </div>` : ''}
+      ${!r.has_screenshot && (r.status === 'started' || r.status === 'details') ? `<div class="decide">
+        <button class="approve" data-status="verified" data-manual="1">Approve without screenshot</button>
       </div>` : ''}
       <div class="contact">
         <a class="wa" href="https://wa.me/${esc(digits)}?text=${encodeURIComponent(waText(r))}" target="_blank" rel="noopener">WhatsApp</a>
@@ -119,6 +122,10 @@ $('#list').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-status]');
   if (!b) return;
   const id = b.closest('.reg').dataset.id;
+  if (b.dataset.manual) {
+    const r = all.find((x) => String(x.id) === String(id));
+    if (!confirm(`Approve ${r?.name || 'this person'} without a screenshot?\n\nOnly do this if you've seen ${rupees(r?.amount)} arrive in your UPI app. They'll get their entry pass and a "Seat confirmed" notification.`)) return;
+  }
   b.disabled = true;
   await fetch(`/api/admin/registrations/${id}/status`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: b.dataset.status }),
