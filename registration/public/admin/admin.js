@@ -7,6 +7,7 @@ const LABEL = { started: 'Incomplete · number only', details: 'Incomplete · no
 const TABS = {
   pending: { match: (r) => r.status === 'submitted', hint: 'Check each screenshot against your UPI app, then approve or reject. They get a notification and an update in the app either way.' },
   approved: { match: (r) => r.status === 'verified', hint: 'Payment checked. Use WhatsApp to send the confirmation.' },
+  auto: { match: (r) => r.status === 'verified' && r.approved_by === 'auto', hint: 'Approved automatically from the screenshot. Look at each one once and tap "Looks fine".' },
   incomplete: { match: (r) => r.status === 'started' || r.status === 'details', hint: "Started registering but didn't upload a payment screenshot." },
   rejected: { match: (r) => r.status === 'rejected', hint: 'Screenshot did not match a payment. They can upload again from the same link.' },
   all: { match: () => true, hint: '' },
@@ -32,6 +33,14 @@ function checkBadge(r) {
     <button type="button" class="linkish" data-recheck="${r.id}">Read again</button></div>`;
 }
 
+function pill(r) {
+  if (r.status === 'verified') {
+    if (r.approved_by === 'auto') return `<span class="pill s-auto${r.auto_reviewed_at ? ' is-ok' : ''}">${r.auto_reviewed_at ? 'Auto-approved ✓' : 'Auto-approved · check'}</span>`;
+    if (r.approved_by === 'manual') return '<span class="pill s-verified">Approved · no screenshot</span>';
+  }
+  return `<span class="pill s-${esc(r.status)}">${LABEL[r.status] || esc(r.status)}</span>`;
+}
+
 function card(r) {
   const digits = r.phone.replace('+', '');
   const pending = r.status === 'submitted';
@@ -51,9 +60,15 @@ function card(r) {
   <article class="reg" data-id="${r.id}">
     <div class="reg__head">
       <h3 title="${esc(r.name)}">${esc(r.name) || '<span style="color:#888">No name yet</span>'}</h3>
-      <span class="pill s-${esc(r.status)}">${LABEL[r.status] || esc(r.status)}</span>
+      ${pill(r)}
     </div>
+    ${r.status === 'verified' && r.approved_by === 'auto' ? (r.auto_reviewed_at
+      ? `<div class="auto auto--done">✓ Auto-approved from the screenshot · checked by you ${when(r.auto_reviewed_at)}</div>`
+      : `<div class="auto"><b>⚡ Auto-approved</b> from the screenshot, ${when(r.reviewed_at)}. Please look at it once.<button type="button" data-reviewed="${r.id}">Looks fine ✓</button></div>`) : ''}
     <dl class="reg__form">${form}</dl>
+    <div class="note">${r.admin_note
+      ? `<p><b>Admin note</b> ${esc(r.admin_note)}</p><button type="button" data-note="${r.id}">Edit note</button>`
+      : `<button type="button" data-note="${r.id}">+ Add note</button>`}</div>
     ${r.has_screenshot ? checkBadge(r) : ''}
     ${r.has_screenshot
       ? `<button class="reg__shot" type="button" data-zoom="/api/admin/registrations/${r.id}/screenshot" aria-label="Open screenshot"><img loading="lazy" src="/api/admin/registrations/${r.id}/screenshot" alt="Payment screenshot from ${esc(r.name)}"></button>`
@@ -72,7 +87,7 @@ function card(r) {
       </div>
     </div>
     ${r.checked_in_at ? `<div class="reg__in">✓ Checked in at the session, ${when(r.checked_in_at)}</div>` : ''}
-    <div class="reg__time">Started ${when(r.created_at)}${r.paid_at ? ` · Paid ${when(r.paid_at)}` : ''}${r.reviewed_at && !pending ? ` · Reviewed ${when(r.reviewed_at)}` : ''}${app ? ` · ${app}` : ''}</div>
+    <div class="reg__time">Started ${when(r.created_at)}${r.paid_at ? ` · Paid ${when(r.paid_at)}` : ''}${r.reviewed_at && !pending ? ` · ${r.status === 'verified' ? (r.approved_by === 'auto' ? 'Auto-approved' : 'Approved by admin') : 'Reviewed'} ${when(r.reviewed_at)}` : ''}${app ? ` · ${app}` : ''}</div>
   </article>`;
 }
 
@@ -119,17 +134,54 @@ $('#list').addEventListener('click', async (e) => {
   if (rc) { rc.textContent = 'Reading…'; await fetch(`/api/admin/registrations/${rc.dataset.recheck}/recheck`, { method: 'POST' }); return load(); }
   const z = e.target.closest('[data-zoom]');
   if (z) { $('#zoom img').src = z.dataset.zoom; $('#zoom').showModal(); return; }
+  const rv = e.target.closest('[data-reviewed]');
+  if (rv) { rv.disabled = true; await fetch(`/api/admin/registrations/${rv.dataset.reviewed}/reviewed`, { method: 'POST' }); return load(); }
+  const nb = e.target.closest('[data-note]');
+  if (nb) return openDecide(all.find((x) => String(x.id) === nb.dataset.note), 'note');
   const b = e.target.closest('button[data-status]');
   if (!b) return;
-  const id = b.closest('.reg').dataset.id;
-  if (b.dataset.manual) {
-    const r = all.find((x) => String(x.id) === String(id));
-    if (!confirm(`Approve ${r?.name || 'this person'} without a screenshot?\n\nOnly do this if you've seen ${rupees(r?.amount)} arrive in your UPI app. They'll get their entry pass and a "Seat confirmed" notification.`)) return;
-  }
-  b.disabled = true;
-  await fetch(`/api/admin/registrations/${id}/status`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: b.dataset.status }),
-  });
+  const r = all.find((x) => String(x.id) === b.closest('.reg').dataset.id);
+  openDecide(r, b.dataset.status === 'verified' ? (b.dataset.manual ? 'manual' : 'approve') : 'reject');
+});
+
+// One dialog for approve / reject / note, so the admin can leave a note while deciding.
+let deciding = null;
+function openDecide(r, mode) {
+  if (!r) return;
+  deciding = { r, mode };
+  const d = $('#decide');
+  const name = esc(r.name || 'this person');
+  const T = {
+    approve: [`Approve ${name}?`, `They get their entry pass and a "Seat confirmed" notification.`, 'Approve'],
+    manual: [`Approve ${name} without a screenshot?`, `Only do this if you've seen ${rupees(r.amount)} arrive in your UPI app. They get their entry pass and a "Seat confirmed" notification.`, 'Approve'],
+    reject: [`Reject ${name}'s screenshot?`, `They get a notification asking them to upload it again.`, 'Reject'],
+    note: [`Note for ${name}`, 'Only admins see this.', 'Save note'],
+  }[mode];
+  $('#decide-title').innerHTML = T[0];
+  $('#decide-text').textContent = T[1];
+  $('#decide-go').textContent = T[2];
+  $('#decide-go').className = `btn ${mode === 'reject' ? 'btn--danger' : ''}`;
+  $('#decide-note').value = r.admin_note || '';
+  d.showModal();
+  if (mode === 'note') $('#decide-note').focus();
+}
+$('#decide-cancel').addEventListener('click', () => $('#decide').close());
+$('#decide-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { r, mode } = deciding;
+  const note = $('#decide-note').value.trim();
+  $('#decide-go').disabled = true;
+  try {
+    if (mode === 'note') {
+      await fetch(`/api/admin/registrations/${r.id}/note`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+    } else {
+      await fetch(`/api/admin/registrations/${r.id}/status`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: mode === 'reject' ? 'rejected' : 'verified', note: note || null }),
+      });
+    }
+  } finally { $('#decide-go').disabled = false; }
+  $('#decide').close();
   await load();
 });
 $('#zoom').addEventListener('click', () => $('#zoom').close());

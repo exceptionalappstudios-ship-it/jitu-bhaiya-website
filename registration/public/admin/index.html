@@ -63,6 +63,7 @@
     <nav class="tabs" role="tablist" aria-label="Registrations">
       <button role="tab" data-tab="pending" aria-selected="true">To approve <i id="c-pending"></i></button>
       <button role="tab" data-tab="approved" aria-selected="false">Approved <i id="c-approved"></i></button>
+      <button role="tab" data-tab="auto" aria-selected="false">Auto-approved <i id="c-auto"></i></button>
       <button role="tab" data-tab="incomplete" aria-selected="false">Incomplete <i id="c-incomplete"></i></button>
       <button role="tab" data-tab="rejected" aria-selected="false">Rejected <i id="c-rejected"></i></button>
       <button role="tab" data-tab="all" aria-selected="false">All <i id="c-all"></i></button>
@@ -79,6 +80,18 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v2H5v4H3zm12 0h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4zM7 7h4v4H7zm6 0h4v4h-4zm-6 6h4v4H7zm8 0h2v2h-2zm-2 2h2v2h-2zm2 2h2v-2h2v-2"/></svg>
     Scan QR
   </a>
+  <dialog id="decide" class="decide-dlg">
+    <form id="decide-form">
+      <h2 id="decide-title"></h2>
+      <p id="decide-text"></p>
+      <label for="decide-note">Note <span class="muted">(optional, only admins see it)</span></label>
+      <textarea id="decide-note" maxlength="500" rows="3" placeholder="e.g. Paid in cash at the centre · confirmed with Rina didi"></textarea>
+      <div class="decide-dlg__btns">
+        <button type="button" class="btn btn--ghost" id="decide-cancel">Cancel</button>
+        <button type="submit" class="btn" id="decide-go">Approve</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="zoom"><img alt="Payment screenshot" /><button type="button" aria-label="Close">✕</button></dialog>
   <script type="module" src="/admin/admin.js"></script>
 </body>

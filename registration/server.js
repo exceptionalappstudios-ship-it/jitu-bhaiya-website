@@ -83,6 +83,9 @@ async function migrate() {
     CREATE INDEX IF NOT EXISTS registrations_utr ON registrations (utr);
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checkin_code TEXT UNIQUE;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS admin_note TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS approved_by TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS auto_reviewed_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verified_phone BOOLEAN NOT NULL DEFAULT false;
     CREATE TABLE IF NOT EXISTS otp_codes (
       phone         TEXT PRIMARY KEY,
@@ -118,6 +121,13 @@ async function migrate() {
       created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
     );
   `);
+  // Older approvals: work out who approved them (the auto check finishes within a minute of upload).
+  await pool.query(`
+    UPDATE registrations SET approved_by = CASE
+      WHEN auto_check->>'manual' = 'true' THEN 'manual'
+      WHEN (auto_check->>'ok') = 'true' AND reviewed_at - paid_at < interval '2 minutes' THEN 'auto'
+      ELSE 'admin' END
+    WHERE status = 'verified' AND approved_by IS NULL`);
 }
 
 // Statuses: started -> details -> submitted (screenshot sent) -> verified | rejected
@@ -472,7 +482,7 @@ async function checkScreenshot(id) {
     }
   }
   await pool.query('UPDATE registrations SET auto_check = $2, utr = $3 WHERE id = $1', [id, result, result.utr]);
-  if (config.autoApprove && result.ok && r.status === 'submitted') await setStatus(id, 'verified');
+  if (config.autoApprove && result.ok && r.status === 'submitted') await setStatus(id, 'verified', { by: 'auto' });
   return result;
 }
 
@@ -529,7 +539,7 @@ app.use('/api/admin', requireAdmin, (req, res, next) => { res.set('Cache-Control
 
 app.get('/api/admin/registrations', wrap(async (_req, res) => {
   const { rows } = await pool.query(`
-    SELECT r.id, r.phone, r.name, r.utr, r.auto_check, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at,
+    SELECT r.id, r.phone, r.name, r.utr, r.auto_check, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at, r.admin_note, r.approved_by, r.auto_reviewed_at,
            (r.screenshot IS NOT NULL) AS has_screenshot,
            EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.registration_id = r.id) AS notifications,
            EXISTS (SELECT 1 FROM app_events e WHERE e.registration_id = r.id AND e.kind IN ('installed','opened_standalone')) AS installed
@@ -567,9 +577,16 @@ app.get('/api/admin/registrations/:id/screenshot', wrap(async (req, res) => {
   res.send(rows[0].screenshot);
 }));
 
-async function setStatus(id, status) {
+// by: 'auto' (screenshot check), 'admin' (approved in the console), 'manual' (no screenshot).
+async function setStatus(id, status, { by = 'admin', note } = {}) {
   const { rows: [before] } = await pool.query('SELECT status, first_name, name FROM registrations WHERE id = $1', [id]);
-  await pool.query('UPDATE registrations SET status = $2, reviewed_at = now() WHERE id = $1', [id, status]);
+  await pool.query(
+    `UPDATE registrations SET status = $2, reviewed_at = now(),
+       approved_by = CASE WHEN $2 = 'verified' THEN $3 ELSE NULL END,
+       auto_reviewed_at = NULL,
+       admin_note = COALESCE($4, admin_note)
+     WHERE id = $1`,
+    [id, status, by, note ?? null]);
   // Approved without a screenshot (paid, but couldn't upload): note it and set the paid time.
   if (before && status === 'verified' && ['started', 'details'].includes(before.status)) {
     await pool.query(`UPDATE registrations SET paid_at = COALESCE(paid_at, now()), auto_check = '{"manual": true}'::jsonb WHERE id = $1`, [id]);
@@ -592,7 +609,12 @@ async function setStatus(id, status) {
 app.post('/api/admin/registrations/:id/status', wrap(async (req, res) => {
   const status = req.body?.status;
   if (!['verified', 'rejected', 'submitted'].includes(status)) return res.status(400).json({ error: 'Bad status.' });
-  const notified = await setStatus(Number(req.params.id) || 0, status);
+  const id = Number(req.params.id) || 0;
+  const { rows: [cur] } = await pool.query('SELECT status, screenshot IS NOT NULL AS shot FROM registrations WHERE id = $1', [id]);
+  if (!cur) return res.status(404).json({ error: 'Not found.' });
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) || null : null;
+  const by = status === 'verified' && !cur.shot ? 'manual' : 'admin';
+  const notified = await setStatus(id, status, { by, note });
   res.json({ ok: true, notified: notified ? { sent: notified.sent } : null });
 }));
 
@@ -600,8 +622,20 @@ app.post('/api/admin/registrations/:id/status', wrap(async (req, res) => {
 app.post('/api/admin/approve-clean', wrap(async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT id FROM registrations WHERE status = 'submitted' AND (auto_check->>'ok')::boolean = true`);
-  for (const r of rows) await setStatus(r.id, 'verified');
+  for (const r of rows) await setStatus(r.id, 'verified', { by: 'admin' });
   res.json({ approved: rows.length });
+}));
+
+// Add or change the admin note on any registration.
+app.post('/api/admin/registrations/:id/note', wrap(async (req, res) => {
+  const note = String(req.body?.note || '').trim().slice(0, 500) || null;
+  await pool.query('UPDATE registrations SET admin_note = $2 WHERE id = $1', [Number(req.params.id) || 0, note]);
+  res.json({ ok: true });
+}));
+// An admin has looked at an auto-approved registration.
+app.post('/api/admin/registrations/:id/reviewed', wrap(async (req, res) => {
+  await pool.query(`UPDATE registrations SET auto_reviewed_at = now() WHERE id = $1 AND approved_by = 'auto'`, [Number(req.params.id) || 0]);
+  res.json({ ok: true });
 }));
 
 app.post('/api/admin/registrations/:id/recheck', wrap(async (req, res) => {
