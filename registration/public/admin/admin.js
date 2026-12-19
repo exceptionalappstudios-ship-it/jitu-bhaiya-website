@@ -20,8 +20,10 @@ function waText(r) {
   const first = (r.name || '').split(' ')[0];
   const hi = first ? `Hi ${first}` : 'Hi';
   if (r.status === 'verified') return `${hi}, your seat for Resolution Session 2027 is confirmed. See you on 3 Jan 2027, 5:00 PM at Art of Living Main Centre, Sunpharma Rd., Vadodara.`;
-  if (r.status === 'rejected') return `${hi}, we couldn't match your payment screenshot for Resolution Session 2027. Could you send it again?`;
-  if (r.status === 'started' || r.status === 'details') return `${hi}, you started registering for Resolution Session 2027. Need any help finishing?`;
+  const link = `${location.origin}/?t=${encodeURIComponent(r.token)}`;
+  if (r.status === 'rejected' && r.has_screenshot) return `${hi}, we couldn't match your payment screenshot for Resolution Session 2027. Please upload it again here: ${link}`;
+  if (r.status === 'started') return `${hi}, you started registering for Resolution Session 2027 but didn't finish. Please complete your form and payment here: ${link}`;
+  if (r.status === 'details' || r.status === 'rejected') return `${hi}, your registration for Resolution Session 2027 is almost done. Please pay ${rupees(r.amount)} and upload the payment screenshot here: ${link}`;
   return `${hi}, thanks for registering for Resolution Session 2027.`;
 }
 
@@ -79,7 +81,8 @@ function card(r) {
         ${r.status !== 'rejected' ? `<button class="reject" data-status="rejected">Reject</button>` : ''}
       </div>` : ''}
       ${!r.has_screenshot && (r.status === 'started' || r.status === 'details') ? `<div class="decide">
-        <button class="approve" data-status="verified" data-manual="1">Approve without screenshot</button>
+        ${r.status === 'details' ? '<button class="approve" data-status="verified" data-manual="1">Approve without screenshot</button>' : ''}
+        <button class="reject" data-status="rejected">Reject</button>
       </div>` : ''}
       <div class="contact">
         <a class="wa" href="https://wa.me/${esc(digits)}?text=${encodeURIComponent(waText(r))}" target="_blank" rel="noopener">WhatsApp</a>
@@ -154,7 +157,9 @@ function openDecide(r, mode) {
   const T = {
     approve: [`Approve ${name}?`, `They get their entry pass and a "Seat confirmed" notification.`, 'Approve'],
     manual: [`Approve ${name} without a screenshot?`, `Only do this if you've seen ${rupees(r.amount)} arrive in your UPI app. They get their entry pass and a "Seat confirmed" notification.`, 'Approve'],
-    reject: [`Reject ${name}'s screenshot?`, `They get a notification asking them to upload it again.`, 'Reject'],
+    reject: r.has_screenshot
+      ? [`Reject ${name}'s screenshot?`, `They get a notification asking them to upload it again.`, 'Reject']
+      : [`Reject ${esc(r.name) || esc(r.phone)}?`, `Moves this incomplete registration to Rejected. No message is sent.`, 'Reject'],
     note: [`Note for ${name}`, 'Only admins see this.', 'Save note'],
   }[mode];
   $('#decide-title').innerHTML = T[0];

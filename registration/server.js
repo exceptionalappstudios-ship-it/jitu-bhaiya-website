@@ -539,7 +539,7 @@ app.use('/api/admin', requireAdmin, (req, res, next) => { res.set('Cache-Control
 
 app.get('/api/admin/registrations', wrap(async (_req, res) => {
   const { rows } = await pool.query(`
-    SELECT r.id, r.phone, r.name, r.utr, r.auto_check, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at, r.admin_note, r.approved_by, r.auto_reviewed_at,
+    SELECT r.id, r.token, r.phone, r.name, r.utr, r.auto_check, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at, r.admin_note, r.approved_by, r.auto_reviewed_at,
            (r.screenshot IS NOT NULL) AS has_screenshot,
            EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.registration_id = r.id) AS notifications,
            EXISTS (SELECT 1 FROM app_events e WHERE e.registration_id = r.id AND e.kind IN ('installed','opened_standalone')) AS installed
@@ -593,7 +593,7 @@ async function setStatus(id, status, { by = 'admin', note } = {}) {
   }
   // Tell the person straight away: push to their phone and add it to their Updates.
   let notified = null;
-  if (before && before.status !== status && (status === 'verified' || status === 'rejected')) {
+  if (before && before.status !== status && (status === 'verified' || (status === 'rejected' && !['started', 'details'].includes(before.status)))) {
     const first = before.first_name || (before.name || '').split(' ')[0] || '';
     const hi = first ? `${first}, ` : '';
     const msg = status === 'verified'
