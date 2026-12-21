@@ -698,7 +698,7 @@ const SKY_X = [26, 70, 40, 74, 24, 62, 34, 72, 28, 66, 42, 74, 26, 60, 38, 70];
 const SKY_D = [150, 124, 136, 112, 142, 118, 130, 116, 146, 120, 132, 114, 140, 122, 128, 118];
 const SKY_STEP = 128; const SKY_TOP = 96;
 const skySpot = (i) => ({ x: SKY_X[i % 16], y: SKY_TOP + i * SKY_STEP, d: SKY_D[i % 16] });
-const vbStyle = () => state.data.visionStyle || 'wall';
+const vbStyle = () => 'wall'; // the person kept only the photo wall (2026-12-21); the sky style is switched off
 function skyBoard(v) {
   const n = v.length + (v.length < VB_MAX ? 1 : 0);
   const H = SKY_TOP + Math.max(0, n - 1) * SKY_STEP + 120;
@@ -734,7 +734,6 @@ function visionView() {
     </header>
     <div class="body">
       ${v.length ? '' : `<p class="card pad vb__hello">${esc(t('vb.hello'))}</p>`}
-      <div class="vbstyle" role="group" aria-label="${esc(t('vb.style'))}"><button type="button" data-act="vb-style" data-s="wall" aria-pressed="${vbStyle() === 'wall'}">${esc(t('vb.style.wall'))}</button><button type="button" data-act="vb-style" data-s="sky" aria-pressed="${vbStyle() === 'sky'}">${esc(t('vb.style.sky'))}</button></div>
       ${vbStyle() === 'sky' ? skyBoard(v) : `<div class="vb">${v.map(vbTile).join('')}${v.length < VB_MAX ? `<button type="button" class="vb__tile vb__add" data-act="vb-add">${icon('plus')}<span>${esc(t('vb.add'))}</span></button>` : ''}</div>`}
       ${v.length ? `<button type="button" class="btn" data-act="vb-save">${icon('share')}${esc(t('vb.save'))}</button>` : ''}
     </div>`;
