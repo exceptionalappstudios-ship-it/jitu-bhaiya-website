@@ -1105,3 +1105,18 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 .viz__left { font-family: var(--font-display); font-size: 40px; color: var(--gold); }
 .viz__calm .btn { width: auto; color: #fff; border-color: rgba(255, 255, 255, .4); background: none; }
 @media (prefers-reduced-motion: reduce) { .viz__img, .viz__ring { animation: none; } }
+
+/* Music in Visualise */
+.viz__music { opacity: .75; } .viz__music.is-on { background: var(--gold); color: #1b1400; opacity: 1; }
+.viz__now { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 32px; margin: 2px 0 4px; padding: 5px 12px; border-radius: 99px; background: rgba(0, 0, 0, .38); color: #fff; font-size: 12.5px; font-weight: 800; backdrop-filter: blur(6px); }
+.viz__eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; } .viz__eq i { width: 3px; border-radius: 2px; background: currentColor; animation: eq 1s ease-in-out infinite; height: 40%; }
+.viz__eq i:nth-child(2) { animation-delay: -.35s; } .viz__eq i:nth-child(3) { animation-delay: -.7s; }
+@keyframes eq { 0%, 100% { height: 30%; } 50% { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { .viz__eq i { animation: none; height: 70%; } }
+.sheet .moods { flex: none; } .moods { display: grid; gap: 8px; }
+.mood { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); text-align: left; }
+.mood.is-on { border-color: var(--mc); background: color-mix(in srgb, var(--mc) 9%, var(--card)); }
+.mood__dot { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--mc); color: #fff; } .mood__dot .ic { width: 16px; height: 16px; }
+.mood__txt { flex: 1; min-width: 0; display: grid; gap: 1px; } .mood__txt b { font-size: 15px; } .mood__txt small { font-size: 12.5px; color: var(--muted); }
+.mood > .ic { flex: none; width: 20px; height: 20px; color: var(--mc); }
+.mood--dream { --mc: #7a4fd0; } .mood--rise { --mc: #1f6fd6; } .mood--energy { --mc: #e2553f; } .mood--peace { --mc: #e08a00; } .mood--calm { --mc: #1f8a5b; }

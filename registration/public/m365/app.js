@@ -72,6 +72,7 @@ const PATHS = {
   back: 'M19 12H5 M11 6l-6 6 6 6',
   minus: 'M5 12h14',
   chev: 'M9 5l7 7-7 7',
+  music: 'M9 18V6l10-2v12 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M15.5 15.5 21 21',
   clip: 'M21.4 11 12.2 20.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5',
@@ -208,6 +209,60 @@ function chime(kind = 'nudge') {
       o.connect(g).connect(audio.destination); o.start(t0); o.stop(t0 + 1.2); });
   } catch { /* no sound on this device */ }
 }
+// Music for Visualise: a different mood for each kind of goal, made in the browser (no sound file, nothing to license).
+// A real recorded track can replace a mood later by giving it a `src`.
+const MOODS = {
+  dream: { root: 261.63, pad: [0, 7, 16, 23], scale: [12, 16, 19, 23, 26, 28], step: 1.7, wave: 'sine', len: 3.2, vol: 0.11 }, // soft and dreamy
+  rise: { root: 293.66, pad: [-12, 0, 7, 16], scale: [0, 4, 7, 12, 16, 19, 24], step: 0.5, wave: 'triangle', len: 1.1, vol: 0.085, climb: true }, // rising, confident
+  energy: { root: 220, pad: [-12, 0, 7], scale: [12, 14, 16, 19, 21, 24, 26, 28], step: 0.3, wave: 'triangle', len: 0.55, vol: 0.075, pulse: true }, // fresh, energetic
+  peace: { root: 138.59, pad: [0, 12], scale: [7, 12, 12, 0], step: 1.15, wave: 'sawtooth', len: 3.6, vol: 0.06, drone: true, bells: [24, 26, 28, 31, 33] }, // deep, tanpura-like
+  calm: { root: 174.61, pad: [0, 7, 14, 18], scale: [12, 14, 18, 19, 23], step: 2.4, wave: 'sine', len: 4, vol: 0.1 }, // calm and steady
+};
+const MOOD_KEYS = Object.keys(MOODS);
+const AREA_MOOD = { personal: 'dream', career: 'rise', health: 'energy', social: 'peace' };
+const goalMood = (g) => (g && MOODS[g.music] ? g.music : AREA_MOOD[g?.area] || 'calm');
+const musicOn = () => state.data.vizMusic !== false;
+const hz = (root, semi) => root * 2 ** (semi / 12);
+let music = null; // { mood, out, nodes, timer }
+function musicStop() {
+  if (!music) return; const m = music; music = null; clearInterval(m.timer);
+  try { m.out.gain.cancelScheduledValues(audio.currentTime); m.out.gain.setTargetAtTime(0.0001, audio.currentTime, 0.25); } catch { /* already gone */ }
+  setTimeout(() => { m.nodes.forEach((n) => { try { n.stop(); } catch { /* not started */ } }); try { m.out.disconnect(); } catch { /* */ } }, 1400);
+}
+function musicPlay(mood) {
+  if (music?.mood === mood) return; musicStop();
+  if (navigator.userActivation?.hasBeenActive === false) return;
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume();
+    const d = MOODS[mood]; const t0 = audio.currentTime; const nodes = [];
+    const out = audio.createGain(); out.gain.setValueAtTime(0.0001, t0); out.gain.setTargetAtTime(1, t0, 0.6); out.connect(audio.destination);
+    const echo = audio.createDelay(1.5); echo.delayTime.value = d.step < 0.6 ? d.step * 1.5 : 0.42; const back = audio.createGain(); back.gain.value = 0.32; echo.connect(back).connect(echo); echo.connect(out);
+    const warm = audio.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = d.drone ? 900 : 1500; warm.connect(out);
+    d.pad.forEach((semi, i) => [-4, 4].forEach((cents) => { // the held chord under everything
+      const o = audio.createOscillator(); const g = audio.createGain(); o.type = d.drone ? 'sawtooth' : 'sine'; o.frequency.value = hz(d.root, semi); o.detune.value = cents;
+      g.gain.value = (d.drone ? 0.018 : 0.03) / (1 + i * 0.25);
+      const lfo = audio.createOscillator(); const lg = audio.createGain(); lfo.frequency.value = 0.07 + i * 0.03; lg.gain.value = g.gain.value * 0.5; lfo.connect(lg).connect(g.gain);
+      o.connect(g).connect(warm); o.start(t0); lfo.start(t0); nodes.push(o, lfo);
+    }));
+    let n = 0;
+    const note = (semi, when, vol = d.vol, len = d.len, wave = d.wave) => {
+      const o = audio.createOscillator(); const g = audio.createGain(); o.type = wave; o.frequency.value = hz(d.root, semi);
+      g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(vol, when + 0.025); g.gain.exponentialRampToValueAtTime(0.0001, when + len);
+      o.connect(g); g.connect(warm); g.connect(echo); o.start(when); o.stop(when + len + 0.05);
+    };
+    const tick = () => {
+      if (audio.state !== 'running') return; const when = audio.currentTime + 0.05; const sc = d.scale;
+      if (d.drone) { note(sc[n % sc.length], when); if (n % 7 === 5) note(d.bells[Math.floor(Math.random() * d.bells.length)], when + 0.4, 0.05, 4, 'sine'); }
+      else if (d.climb) { const bar = Math.floor(n / 8) % 4; const up = [0, 1, 2, 3, 4, 3, 2, 1][n % 8]; note(sc[Math.min(sc.length - 1, up + (bar === 3 ? 2 : bar % 2))], when); if (n % 8 === 0) note(-12 + [0, 5, 7, 0][bar], when, 0.1, 2.4, 'sine'); }
+      else if (d.pulse) { const pat = [0, 2, 4, 2, 5, 4, 2, 7]; if (n % 16 !== 15) note(sc[pat[n % 8] % sc.length], when, n % 4 === 0 ? d.vol * 1.25 : d.vol); if (n % 4 === 0) note(n % 16 === 8 ? -7 : -12, when, 0.12, 0.5, 'sine'); }
+      else if (Math.random() < 0.8) note(sc[Math.floor(Math.random() * sc.length)], when);
+      n += 1;
+    };
+    music = { mood, out, nodes, timer: setInterval(tick, d.step * 1000) }; tick();
+  } catch { music = null; /* no sound on this device */ }
+}
+// Keeps the music in step with the screen: plays the open goal's mood while Visualise is open, silent everywhere else.
+function musicSync(vizOn) { if (vizOn && musicOn() && vizGoal()) musicPlay(goalMood(vizGoal())); else musicStop(); }
 // Daily nudge: one in the morning to start the day (a different part of the app each weekday), one in the evening to close it.
 const NUDGE_WEEK = ['goals', 'todo', 'habits', 'vision', 'todo', 'gratitude', 'review']; // Monday first
 const NUDGE_GO = { goals: 'tab:goals', todo: 'tab:day', habits: 'tab:habits', vision: 'vision', gratitude: 'home', review: 'review', pm: 'tab:habits' };
@@ -396,11 +451,12 @@ function vizView() {
   const all = activeGoals(); const g = vizGoal(); const i = all.indexOf(g); const pic = goalPic(g); const why = gt(g, 'why'); const n = nextMs(g);
   return `<div class="viz ${pic ? 'has-pic' : ''}" data-area="${g.area}">
     ${pic ? `<img class="viz__img" src="${esc(pic)}" alt="" />` : ''}<span class="viz__shade"></span>
-    <div class="viz__top"><button type="button" class="viz__x" data-act="viz-close" aria-label="${esc(t('close'))}">${icon('x')}</button><span class="viz__dots">${all.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><button type="button" class="viz__picbtn" data-act="viz-pic">${icon('image')}${esc(t(pic ? 'viz.pic.change' : 'viz.pic'))}</button></div>
+    <div class="viz__top"><button type="button" class="viz__x" data-act="viz-close" aria-label="${esc(t('close'))}">${icon('x')}</button><span class="viz__dots">${all.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><button type="button" class="viz__x viz__music ${musicOn() ? 'is-on' : ''}" data-act="sheet" data-sheet="viz-music" aria-label="${esc(t('viz.music'))}">${icon('music')}</button><button type="button" class="viz__picbtn" data-act="viz-pic">${icon('image')}${esc(t(pic ? 'viz.pic.change' : 'viz.pic'))}</button></div>
     ${pic ? '' : `<button type="button" class="viz__empty" data-act="viz-pic">${icon('image')}<span>${esc(t('viz.nopic'))}</span></button>`}
     <div class="viz__main">
       <span class="sticker">${esc(areaName(g.area))}</span>
       <h1 class="viz__title display">${esc(gt(g, 'title'))}</h1>
+      ${musicOn() ? `<button type="button" class="viz__now" data-act="sheet" data-sheet="viz-music"><span class="viz__eq"><i></i><i></i><i></i></span>${esc(t(`viz.mood.${goalMood(g)}`))}</button>` : ''}
       ${why ? `<p class="viz__why">${esc(why)}</p>` : ''}
       ${g.milestones.length ? `<div class="viz__prog">${bar(g, 'bar--hero')}<b>${pct(g)}%</b></div>` : ''}
       ${n ? `<p class="viz__next">${esc(t('map.next'))}: <b>${esc(gt(n, 'text'))}</b>${n.due ? ` · ${esc(msWhen(n))}` : ''}</p>` : ''}
@@ -1510,6 +1566,12 @@ function sheetHtml() {
       <span class="note__tag pp__draft">Draft for the team's approval</span>
       ${Array.from({ length: 10 }, (_, i) => `<section class="pp__sec"><h3>${i + 1}. ${esc(t(`pp.f${i + 1}.t`))}</h3>${t(`pp.f${i + 1}.b`).split('\n').map((l) => (l.startsWith('- ') ? `<p class="pp__li">${esc(l.slice(2))}</p>` : `<p>${esc(l)}</p>`)).join('')}</section>`).join('')}
       <button type="button" class="btn btn--quiet" data-act="sheet" data-sheet="privacy-hello">${icon('back')}${esc(t('pp.back'))}</button>`;
+  if (state.sheet === 'viz-music') { const g = vizGoal(); const cur = goalMood(g); const auto = AREA_MOOD[g.area] || 'calm';
+    return `${head(t('viz.music.h'))}
+      <p class="hint">${esc(t('viz.music.hint'))}</p>
+      <button type="button" class="switchrow" data-act="viz-music-on" aria-pressed="${musicOn()}">${icon('music')}<span>${esc(t('viz.music.on'))}</span><i class="switch"></i></button>
+      ${musicOn() ? `<div class="moods">${MOOD_KEYS.map((k) => `<button type="button" class="mood mood--${k} ${k === cur ? 'is-on' : ''}" data-act="viz-mood" data-mood="${k}" aria-pressed="${k === cur}"><span class="mood__dot">${k === cur ? '<span class="viz__eq"><i></i><i></i><i></i></span>' : icon('play')}</span><span class="mood__txt"><b>${esc(t(`viz.mood.${k}`))}</b><small>${esc(t(`viz.mood.${k}.d`))}${k === auto ? ` · ${esc(t('viz.music.auto', { area: areaName(g.area) }))}` : ''}</small></span>${k === cur ? icon('check') : ''}</button>`).join('')}</div>` : ''}
+      <button type="button" class="btn" data-act="close">${esc(t('viz.music.done'))}</button>`; }
   if (state.sheet === 'viz-pic') return `${head(t('viz.pic'))}
     <button type="button" class="btn" data-act="viz-photos">${icon('camera')}${esc(t('viz.photos'))}</button>
     <div class="vbgrid">${VB_LIB.map(([k]) => `<button type="button" data-act="viz-pick" data-pic="${k}" aria-label="${esc(k)}"><img src="./vb/${k}.jpg" alt="" loading="lazy" /></button>`).join('')}</div>
@@ -1620,7 +1682,7 @@ function render() {
   state.just = null;
 
   $('#tabbar').hidden = !inApp || inThread || vizOn;
-  scr.classList.toggle('is-viz', vizOn);
+  scr.classList.toggle('is-viz', vizOn); musicSync(vizOn);
   $('#tabbar').innerHTML = inApp ? tabbar() : '';
   const fab = $('#fab');
   fab.hidden = !(inApp && state.tab === 'home' && !state.review && !state.vision && !state.loading);
@@ -1816,6 +1878,8 @@ function act(el) {
   else if (a === 'viz-step') { vizStop(); state.viz = Math.max(0, Math.min(activeGoals().length - 1, (state.viz || 0) + Number(el.dataset.d))); }
   else if (a === 'viz-minute') { vizMinute(); return; }
   else if (a === 'viz-stop') { vizStop(); return; }
+  else if (a === 'viz-music-on') state.data.vizMusic = !musicOn();
+  else if (a === 'viz-mood') { const g = vizGoal(); if (el.dataset.mood === (AREA_MOOD[g.area] || 'calm')) delete g.music; else g.music = el.dataset.mood; }
   else if (a === 'viz-pic') state.sheet = 'viz-pic';
   else if (a === 'viz-pick') { const g = vizGoal(); g.pic = el.dataset.pic; delete g.src; state.sheet = null; }
   else if (a === 'viz-photos') { $('#goal-pic-input').click(); return; }
