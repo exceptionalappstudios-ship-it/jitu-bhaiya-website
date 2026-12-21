@@ -241,12 +241,24 @@ function busPlay() { // must run inside the tap
   try { const p = speaker.play(); if (p?.catch) p.catch(direct); } catch { direct(); }
 }
 function musicStop() {
-  if (!music) return; const m = music; music = null; clearInterval(m.timer); soundAwake(false);
+  if (!music) return; const m = music; music = null; soundAwake(false);
+  if (m.el) { m.el.pause(); return; }
+  clearInterval(m.timer);
   try { m.out.gain.cancelScheduledValues(audio.currentTime); m.out.gain.setTargetAtTime(0.0001, audio.currentTime, 0.25); } catch { /* already gone */ }
   setTimeout(() => { m.nodes.forEach((n) => { try { n.stop(); } catch { /* not started */ } }); try { m.out.disconnect(); } catch { /* */ } if (music) soundAwake(true); }, 1400);
 }
+// Each mood is a recorded file played by a plain audio element, the most dependable way to make sound on a phone or tablet.
+// If the file cannot play, the same mood is made live in the browser instead.
+const tracks = {};
 function musicPlay(mood) {
-  if (music?.mood === mood) { if (audio?.state === 'suspended') audio.resume(); busPlay(); return; } musicStop();
+  if (music?.mood === mood) { if (music.el) music.el.play().catch(() => {}); else { if (audio?.state === 'suspended') audio.resume(); busPlay(); } return; }
+  musicStop();
+  try {
+    const el = tracks[mood] ||= Object.assign(new Audio(`./music/${mood}.mp3`), { loop: true, preload: 'auto' });
+    soundAwake(true); el.currentTime = 0; music = { mood, el }; el.play().catch(() => { if (music?.el === el) { music = null; synthPlay(mood); } });
+  } catch { music = null; synthPlay(mood); }
+}
+function synthPlay(mood) {
   if (navigator.userActivation?.hasBeenActive === false) return;
   try {
     soundAwake(true); audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume();
@@ -286,7 +298,7 @@ function soundUnlock() {
 }
 ['touchend', 'pointerup', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, soundUnlock, { capture: true, passive: true }));
 // Says honestly whether sound is coming out, so a silent phone is not a mystery.
-const soundState = () => (!audio ? 'none' : audio.state === 'running' ? (music ? 'playing' : 'ready') : 'blocked');
+const soundState = () => (music?.el ? (music.el.paused ? 'blocked' : 'playing') : !audio ? 'none' : audio.state === 'running' ? (music ? 'playing' : 'ready') : 'blocked');
 function soundNote() { const el = $('#snd-note'); if (!el) return; const k = soundState(); el.textContent = t(`viz.snd.${k}`); el.dataset.k = k; }
 setInterval(soundNote, 700);
 // Keeps the music in step with the screen: plays the open goal's mood while Visualise is open, silent everywhere else.

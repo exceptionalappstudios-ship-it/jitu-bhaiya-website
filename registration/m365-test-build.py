@@ -24,6 +24,7 @@ v = hashlib.md5(b"".join((SRC / f).read_bytes() for f in files)).hexdigest()[:8]
 for f in ("i18n.js", "data.js", "app.css", "jitu.jpg"):
     shutil.copy(SRC / f, out / f)
 shutil.copytree(SRC / "vb", out / "vb", dirs_exist_ok=True)  # sample pictures for the vision board
+shutil.copytree(SRC / "music", out / "music", dirs_exist_ok=True)  # music for Visualise
 # Browsers keep scripts for a while; the fingerprint makes each new build load fresh.
 js = (SRC / "app.js").read_text()
 for f in ("i18n.js", "data.js"):
