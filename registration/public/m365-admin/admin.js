@@ -65,11 +65,13 @@ const state = {
 };
 const TEAM = { id: 'team', name: 'Team MAGIC 365', av: 'd' };
 // Goal progress per person: how many goals they set and the overall percent done. Never the goals themselves.
-const PROGRESS = { p1: [5, 92], p2: [4, 74], p3: [6, 61], p4: [3, 38], p5: [2, 10], p6: [0, 0] };
+const PROGRESS = { p1: [5, 92], p2: [4, 74], p3: [6, 61], p4: [3, 38], p5: [2, 5], p6: [0, 0] };
 const BANDS = [
-  { id: 'high', label: 'Celebrate', sub: '90% and above', min: 90, act: 'Congratulate', text: 'Congratulations! You have almost completed your goals for the year. So proud of you.' },
-  { id: 'mid', label: 'Boost', sub: '50% to 89%', min: 50, act: 'Boost', text: 'You are well on your way. Keep going, one step every day.' },
-  { id: 'low', label: 'Needs help', sub: 'Below 50%', min: 0, act: 'Offer help', text: 'How are your goals going? Tell me where you are stuck and we will work on it together.' },
+  { id: 'high', label: 'Celebrate', sub: '90% and above', min: 90, act: 'Congratulate', todo: 'Congratulate them personally and invite them to share their story with the community.', text: 'Congratulations! You have almost completed your goals for the year. So proud of you. Would you share your story with the community?' },
+  { id: 'near', label: 'Almost there', sub: '70% to 89%', min: 70, act: 'Boost', todo: 'Give a boost for the last stretch. A short, warm message is enough.', text: 'You are so close. One more push and you are there. Keep going!' },
+  { id: 'mid', label: 'Keep going', sub: '40% to 69%', min: 40, act: 'Encourage', todo: 'Encourage them and ask what is working, so they keep the pace.', text: 'You are well on your way. What is working for you? Keep taking one step every day.' },
+  { id: 'low', label: 'Needs help', sub: '10% to 39%', min: 10, act: 'Offer help', todo: 'Offer help personally. Ask where they are stuck and suggest one small next step.', text: 'How are your goals going? Tell me where you are stuck and we will work on it together.' },
+  { id: 'start', label: 'Not started', sub: 'Below 10%', min: 0, act: 'Check in', todo: 'Check in gently, with no pressure. Help them pick one small goal to begin.', text: 'I was thinking of you. Shall we pick one small step to begin this week?' },
 ];
 const prog = (p) => PROGRESS[p.id] || [0, 0];
 const bandOf = (p) => BANDS.find((b) => prog(p)[1] >= b.min);
@@ -185,10 +187,11 @@ function progress() {
   const none = state.people.filter((p) => prog(p)[0] === 0);
   const groups = BANDS.map((b) => { const ppl = withGoals.filter((p) => bandOf(p) === b).sort((x, y) => prog(y)[1] - prog(x)[1]); return `
     <section class="sec"><div class="sec__row"><h2>${b.label} <span class="muted" style="font-family:var(--font-body);text-transform:none">${b.sub}</span></h2><span class="tag tag--${b.id}">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span></div>
+      <p class="todo todo--${b.id}">${icon('spark')}<span><b>What to do:</b> ${b.todo}</span></p>
       <div class="card">${ppl.length ? `<ul class="rows">${ppl.map((p) => `<li class="row pg">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>${prog(p)[0]} goals set</span></span><div class="pg__bar pg__bar--${b.id}"><i style="width:${prog(p)[1]}%"></i></div><b class="pg__pct">${prog(p)[1]}%</b><button type="button" class="btn ${b.id === 'high' ? '' : 'btn--quiet'} btn--sm" data-act="msg-person" data-id="${p.id}" data-text="${esc(b.text)}">${icon(b.id === 'high' ? 'star' : 'chat')}${b.act}</button></li>`).join('')}</ul>` : '<p class="empty">No one here right now.</p>'}</div></section>`; }).join('');
-  const tile = (b) => `<div class="card tile tile--${b.id}"><b>${withGoals.filter((p) => bandOf(p) === b).length}<i>/${state.people.length}</i></b><span>${b.label}: ${b.sub}</span></div>`;
+  const tile = (b) => `<div class="card tile tile--${b.id}"><b>${withGoals.filter((p) => bandOf(p) === b).length}<i>/${state.people.length}</i></b><span>${b.label}<br>${b.sub}</span></div>`;
   return `${head('Goal progress', 'How far each person is with their goals for the year, as one percent. You see the number, never the goals.')}
-    <div class="tiles tiles--3">${BANDS.map(tile).join('')}</div>
+    <div class="tiles tiles--5">${BANDS.map(tile).join('')}</div>
     <p class="card pad note">${icon('lock')}<span>For this to be fair, the app will tell participants clearly: "Jitu bhaiya can see your overall progress percent, so he can cheer you on. Your goals stay private." It is not switched on anywhere yet.</span></p>
     ${groups}
     ${none.length ? `<section class="sec"><h2>No goals set yet</h2><div class="card"><ul class="rows">${none.map((p) => `<li class="row">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>Has not added a goal</span></span><button type="button" class="btn btn--quiet btn--sm" data-act="nudge" data-id="${p.id}">${icon('bell')}${p.nudged ? 'Nudge sent' : 'Nudge'}</button></li>`).join('')}</ul></div></section>` : ''}`;
