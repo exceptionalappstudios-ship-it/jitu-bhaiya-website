@@ -952,3 +952,12 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 .sky__word::before { left: -16px; top: -8px; } .sky__word::after { right: -14px; bottom: -8px; font-size: 10px; }
 .sky__add { width: 96px; height: 96px; border-radius: 50%; border: 2px dashed rgba(255, 196, 26, .8); color: var(--gold); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 800; font-size: 13px; background: rgba(4, 36, 19, .6); }
 @media (prefers-reduced-motion: reduce) { .sky__orb, .sky__word, .sky__add, .sky__stars i { animation: none; } }
+
+/* saved picture: size choice and tips */
+.vbstyle--3 { grid-template-columns: 1fr 1fr 1fr; margin-bottom: 12px; }
+.vb__out--phone { max-height: 46vh; }
+.vbshare { display: block; margin: 10px auto 0; }
+.vbtips { margin-top: 14px; }
+.vbtips b { display: block; font-size: 15.5px; color: var(--emerald); margin-bottom: 6px; }
+.vbtips ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14.5px; line-height: 1.45; }
+.sheet .vbstyle, .sheet .vbtips, .sheet .vb__out { flex: none; }

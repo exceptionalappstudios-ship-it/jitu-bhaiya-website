@@ -26,7 +26,7 @@ const state = {
   winEditing: false,
   addDue: '', // the day chosen for the next quick task: '' is anytime, or an ISO date
   addTime: '', // its time, 'HH:MM', when a day is chosen
-  vision: false, vbMode: '', vbQ: '', vbTone: 'gold', vbId: null, vbImage: '', // vision board screen and its sheets
+  vision: false, vbMode: '', vbQ: '', vbTone: 'gold', vbId: null, vbImage: '', vbFmt: 'board', // vision board screen and its sheets
   videoId: null, // the announcement whose video is open
   reviewMonth: null, // the month open under "Earlier weeks", 'YYYY-MM'
   reviewWeek: null, // Monday of an earlier week open in the reflection, or null for this week
@@ -766,6 +766,98 @@ function vbItemHtml() {
     <div class="field"><label for="vb-cap">${esc(t('vb.cap'))}</label><input id="vb-cap" maxlength="40" value="${esc(tx(x.cap))}" placeholder="${esc(t('vb.cap.ph'))}" /></div>`}
     <div class="actions"><button type="button" class="link" data-act="vb-del">${esc(t('vb.remove'))}</button></div>`;
 }
+// Sizes of the saved picture: the board as it is, an A4 sheet at print quality (300 dpi), a tall phone screen.
+const VB_FMT = { board: [0, 0, 'my-vision-board-2027.jpg'], a4: [2480, 3508, 'my-vision-board-2027-a4-print.jpg'], phone: [1290, 2796, 'my-vision-board-2027-wallpaper.jpg'] };
+let vbBlob = null;
+function vbShow(cv) {
+  cv.toBlob((b) => {
+    if (state.vbImage.startsWith('blob:')) URL.revokeObjectURL(state.vbImage);
+    vbBlob = b; state.vbImage = URL.createObjectURL(b); state.sheet = 'vb-image'; render();
+  }, 'image/jpeg', 0.92);
+}
+async function vbShare() {
+  if (!vbBlob) return;
+  const file = new File([vbBlob], VB_FMT[state.vbFmt][2], { type: 'image/jpeg' });
+  try { await navigator.share({ files: [file] }); } catch { /* closed without sharing */ }
+}
+const vbCanShare = () => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([''], 'a.jpg', { type: 'image/jpeg' })] }); } catch { return false; } };
+// The board laid out to fill one fixed sheet, in the style the person chose.
+async function vbPoster(fmt) {
+  const v = vision(); const [W, H] = VB_FMT[fmt]; const sky = vbStyle() === 'sky'; const phone = fmt === 'phone';
+  const u = W / 1080; const pad = (phone ? 70 : 56) * u;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  await document.fonts?.ready;
+  const disp = getComputedStyle(document.documentElement).getPropertyValue('--font-display');
+  const body = getComputedStyle(document.documentElement).getPropertyValue('--font-body');
+  const load = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+  const wrap = (text, max) => { const lines = []; let line = ''; text.split(/\s+/).forEach((w) => { const tryLine = line ? `${line} ${w}` : w; if (g.measureText(tryLine).width > max && line) { lines.push(line); line = w; } else line = tryLine; }); lines.push(line); return lines; };
+  const cover = (im, x, y, w, h) => { const r = Math.max(w / im.width, h / im.height); g.drawImage(im, x + (w - im.width * r) / 2, y + (h - im.height * r) / 2, im.width * r, im.height * r); };
+  if (sky) {
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#06331a'); bg.addColorStop(0.55, '#0b4a24'); bg.addColorStop(1, '#042413'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 240; i += 1) { g.fillStyle = `rgba(255,${i % 3 ? 255 : 220},${i % 3 ? 255 : 150},${0.25 + ((i * 7) % 10) / 16})`; g.beginPath(); g.arc((i * 397 + 31) % W, (i * 613 + 57) % H, (i % 9 === 0 ? 3.2 : 1.6) * u, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(255,196,26,.12)'; g.font = `800 ${420 * u}px ${disp}`; g.textAlign = 'center'; g.fillText('2027', W / 2, H / 2 + 140 * u);
+  } else { g.fillStyle = '#fbf8ee'; g.fillRect(0, 0, W, H); }
+  let top; let bottom;
+  if (phone) { // the top is kept clear: the lock screen's clock sits there
+    top = H * 0.25; bottom = H * 0.885;
+    if (!sky) { g.fillStyle = '#0b4a24'; g.fillRect(0, 0, W, H * 0.215); g.fillStyle = '#ffc41a'; g.beginPath(); g.moveTo(0, H * 0.215); g.lineTo(W, H * 0.2); g.lineTo(W, H * 0.206); g.lineTo(0, H * 0.221); g.fill(); }
+    g.textAlign = 'center'; g.fillStyle = sky ? '#ffc41a' : '#0b4a24'; g.font = `800 ${38 * u}px ${disp}`; g.fillText(`${t('vb.title').toUpperCase()} · 2027`, W / 2, H * 0.925);
+  } else {
+    top = 250 * u; bottom = H - 110 * u;
+    if (!sky) { g.fillStyle = '#0b4a24'; g.fillRect(0, 0, W, 190 * u); g.fillStyle = '#ffc41a'; g.beginPath(); g.moveTo(0, 190 * u); g.lineTo(W, 160 * u); g.lineTo(W, 172 * u); g.lineTo(0, 202 * u); g.fill(); }
+    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `800 ${84 * u}px ${disp}`; g.fillText(t('vb.title').toUpperCase(), pad, 118 * u);
+    g.fillStyle = '#ffc41a'; g.font = `800 ${34 * u}px ${disp}`; g.fillText(`${userName()} · 2027`, pad, 160 * u);
+    g.fillStyle = sky ? 'rgba(255,255,255,.7)' : '#44523f'; g.font = `700 ${26 * u}px ${body}`; g.fillText("MAGIC 365 · Let's create magic", pad, H - 44 * u);
+  }
+  const x0 = pad; const aw = W - pad * 2; const ah = bottom - top;
+  if (sky) {
+    const n = v.length; const c = n <= 2 ? 1 : phone ? 2 : 3; const rows = Math.ceil(n / c); const cw = aw / c; const ch = ah / rows; const m = Math.min(cw, ch);
+    const at = (i) => { const r = Math.floor(i / c); const k = i % c; const col = r % 2 ? c - 1 - k : k;
+      return { x: x0 + (col + 0.5) * cw + (((i * 37) % 21) - 10) / 100 * cw, y: top + (r + 0.5) * ch + (((i * 53) % 17) - 8) / 100 * ch, r: m * (0.3 + ((SKY_D[i % 16] - 112) / 38) * 0.07) }; };
+    g.strokeStyle = 'rgba(255,196,26,.7)'; g.lineWidth = 4 * u; g.setLineDash([6 * u, 16 * u]); g.lineCap = 'round'; g.beginPath(); v.forEach((_, i) => { const p = at(i); if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.stroke(); g.setLineDash([]);
+    for (let i = 0; i < n; i += 1) {
+      const x = v[i]; const p = at(i);
+      if (x.kind === 'word') {
+        const fs = p.r * 0.3; g.font = `800 ${fs}px ${disp}`; g.textAlign = 'center';
+        const lines = wrap(tx(x.text).toUpperCase(), p.r * 2.1); const bw = Math.max(...lines.map((l) => g.measureText(l).width)) + fs * 1.5; const bh = lines.length * fs * 1.13 + fs;
+        g.save(); g.shadowColor = 'rgba(255,196,26,.55)'; g.shadowBlur = 40 * u; g.fillStyle = '#ffc41a'; g.beginPath(); g.roundRect(p.x - bw / 2, p.y - bh / 2, bw, bh, fs * 0.55); g.fill(); g.restore();
+        g.fillStyle = '#0b4a24'; lines.forEach((l, j) => g.fillText(l, p.x, p.y - ((lines.length - 1) * fs * 1.13) / 2 + j * fs * 1.13 + fs * 0.35));
+      } else {
+        const ring = p.r * 0.06;
+        g.save(); g.shadowColor = 'rgba(255,196,26,.6)'; g.shadowBlur = 46 * u; g.fillStyle = '#ffc41a'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); g.restore();
+        const im = await load(vbSrc(x));
+        if (im) { g.save(); g.beginPath(); g.arc(p.x, p.y, p.r - ring, 0, 7); g.clip(); cover(im, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); g.restore(); }
+        if (x.cap) { const fs = p.r * 0.15; g.font = `700 ${fs}px ${body}`; g.textAlign = 'center'; const w2 = g.measureText(tx(x.cap)).width + fs * 1.4; g.fillStyle = 'rgba(4,36,19,.86)'; g.beginPath(); g.roundRect(p.x - w2 / 2, p.y + p.r - fs * 1.1, w2, fs * 1.8, fs * 0.9); g.fill(); g.fillStyle = '#fff'; g.fillText(tx(x.cap), p.x, p.y + p.r + fs * 0.15); }
+      }
+    }
+  } else {
+    const gap = 22 * u; let best = null;
+    [2, 3, 4].forEach((c) => {
+      const cw = (aw - gap * (c - 1)) / c;
+      const lay = (f) => { const colY = Array(c).fill(0); const sp = v.map((x, i) => { const h = (x.kind === 'word' ? cw * 0.7 : cw * [1, 1.25, 0.85][i % 3]) * f; const k = colY.indexOf(Math.min(...colY)); const o = { c: k, y: colY[k], h }; colY[k] += h + gap; return o; }); return { sp, hn: Math.max(...colY) - gap }; };
+      const f = Math.max(1, Math.min(1.3, ah / lay(1).hn)); // tiles may grow a little taller to fill the sheet
+      const { sp, hn } = lay(f); const fill = hn <= ah ? hn / ah : ah / hn;
+      if (!best || fill > best.fill) best = { cw, sp, hn, fill };
+    });
+    const z = Math.min(1, ah / best.hn); const ox = x0 + (aw - aw * z) / 2; const oy = top + (ah - best.hn * z) / 2; const w = best.cw * z;
+    const TONE = { gold: ['#ffc41a', '#0b4a24'], emerald: ['#0b4a24', '#fff'], coral: ['#e2553f', '#fff'], violet: ['#7a4fd0', '#fff'], ivory: ['#f1ebd6', '#0b4a24'] };
+    const round = (x, y, ww, hh, r) => { g.beginPath(); g.roundRect(x, y, ww, hh, r); };
+    for (let i = 0; i < v.length; i += 1) {
+      const x = v[i]; const s = best.sp[i]; const tx0 = ox + s.c * (best.cw + gap) * z; const ty = oy + s.y * z; const h = s.h * z; const rad = w * 0.05; const inset = w * 0.022;
+      g.save(); g.shadowColor = 'rgba(6,51,26,.22)'; g.shadowBlur = 18 * u; g.shadowOffsetY = 8 * u; g.fillStyle = '#fff'; round(tx0, ty, w, h, rad); g.fill(); g.restore();
+      if (x.kind === 'word') {
+        const [bg, fg] = TONE[x.tone] || TONE.gold; g.fillStyle = bg; round(tx0, ty, w, h, rad); g.fill();
+        const fs = w * 0.11; g.fillStyle = fg; g.font = `800 ${fs}px ${disp}`; g.textAlign = 'center';
+        const lines = wrap(tx(x.text).toUpperCase(), w * 0.88); lines.forEach((l, k) => g.fillText(l, tx0 + w / 2, ty + h / 2 - ((lines.length - 1) * fs * 1.08) / 2 + k * fs * 1.08 + fs * 0.33));
+      } else {
+        const im = await load(vbSrc(x));
+        if (im) { g.save(); round(tx0 + inset, ty + inset, w - inset * 2, h - inset * 2, rad * 0.65); g.clip(); cover(im, tx0 + inset, ty + inset, w - inset * 2, h - inset * 2); g.restore(); }
+        if (x.cap) { const fs = w * 0.065; g.fillStyle = 'rgba(6,51,26,.78)'; round(tx0 + inset * 2, ty + h - inset * 2 - fs * 1.9, w - inset * 4, fs * 1.9, fs * 0.45); g.fill(); g.fillStyle = '#fff'; g.font = `700 ${fs}px ${body}`; g.textAlign = 'center'; g.fillText(tx(x.cap), tx0 + w / 2, ty + h - inset * 2 - fs * 0.6, w - inset * 6); }
+      }
+    }
+  }
+  vbShow(cv);
+}
 // The board as one picture, drawn on a canvas so it can be kept in the phone's gallery.
 async function vbExportSky() {
   const v = vision(); const W = 1080; const k = W / 360; // the phone layout, scaled up
@@ -799,9 +891,10 @@ async function vbExportSky() {
     }
   }
   g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.7)'; g.font = `700 26px ${body}`; g.fillText("MAGIC 365 · Let's create magic", 56, H - 44);
-  state.vbImage = cv.toDataURL('image/jpeg', 0.9); state.sheet = 'vb-image'; render();
+  vbShow(cv);
 }
 async function vbExport() {
+  if (state.vbFmt !== 'board') return vbPoster(state.vbFmt);
   if (vbStyle() === 'sky') return vbExportSky();
   const v = vision();
   const W = 1080; const pad = 56; const gap = 22; const cols = v.length <= 4 ? 2 : 3;
@@ -841,7 +934,7 @@ async function vbExport() {
     }
   }
   g.fillStyle = '#44523f'; g.font = `700 26px ${body}`; g.fillText("MAGIC 365 · Let's create magic", pad, H - 44);
-  state.vbImage = cv.toDataURL('image/jpeg', 0.9); state.sheet = 'vb-image'; render();
+  vbShow(cv);
 }
 function vbPhoto(e) { // pictures from the phone, made smaller so the board stays light
   const files = [...e.target.files].filter((f) => /^image\//.test(f.type)).slice(0, VB_MAX - vision().length);
@@ -1320,7 +1413,15 @@ function sheetHtml() {
   if (state.sheet === 'task-form' && state.taskForm) return `${head(t(state.taskForm.id ? 'tform.edit' : 'tform.new'))}${taskFormHtml()}`;
   if (state.sheet === 'vb-add') return `${head(t(state.vbMode === 'search' ? 'vb.o.search' : state.vbMode === 'word' ? 'vb.o.word' : 'vb.add'))}${vbAddHtml()}`;
   if (state.sheet === 'vb-item') return `${head(t('vb.title'))}${vbItemHtml()}`;
-  if (state.sheet === 'vb-image') return `${head(t('vb.saved.title'))}<img class="vb__out" src="${state.vbImage}" alt="${esc(t('vb.title'))}" /><a class="btn" href="${state.vbImage}" download="my-vision-board-2027.jpg">${icon('share')}${esc(t('vb.download'))}</a><p class="hint hint--sm">${esc(t('vb.saved.hint'))}</p>`;
+  if (state.sheet === 'vb-image') {
+    const f = state.vbFmt; const tips = (k, n) => `<div class="card pad vbtips"><b>${esc(t(`vb.tip.${k}.t`))}</b><ol>${Array.from({ length: n }, (_, q) => `<li>${esc(t(`vb.tip.${k}.${q + 1}`))}</li>`).join('')}</ol></div>`;
+    return `${head(t('vb.saved.title'))}
+      <div class="vbstyle vbstyle--3" role="group" aria-label="${esc(t('vb.fmt'))}">${['board', 'a4', 'phone'].map((k) => `<button type="button" data-act="vb-fmt" data-f="${k}" aria-pressed="${f === k}">${esc(t(`vb.fmt.${k}`))}</button>`).join('')}</div>
+      <img class="vb__out vb__out--${f}" src="${state.vbImage}" alt="${esc(t('vb.title'))}" />
+      <a class="btn" href="${state.vbImage}" download="${VB_FMT[f][2]}">${icon('share')}${esc(t(f === 'a4' ? 'vb.download.a4' : 'vb.download'))}</a>
+      ${vbCanShare() ? `<button type="button" class="link vbshare" data-act="vb-share">${esc(t('vb.share'))}</button>` : ''}
+      ${f === 'a4' ? tips('a4', 4) : f === 'phone' ? tips('phone', 4) : `<p class="hint hint--sm">${esc(t('vb.saved.hint'))}</p>`}`;
+  }
   if (state.sheet === 'video') {
     const m = announcements().find((x) => x.id === state.videoId);
     const id = ytId(m?.video?.url);
@@ -1437,7 +1538,9 @@ function act(el) {
   else if (a === 'vb-style') state.data.visionStyle = el.dataset.s;
   else if (a === 'vb-open') { state.vbId = el.dataset.id; state.sheet = 'vb-item'; }
   else if (a === 'vb-del') { state.data.vision = vision().filter((x) => x.id !== state.vbId); state.sheet = null; }
-  else if (a === 'vb-save') { vbExport(); return; }
+  else if (a === 'vb-save') { state.vbFmt = 'board'; vbExport(); return; }
+  else if (a === 'vb-fmt') { state.vbFmt = el.dataset.f; vbExport(); return; }
+  else if (a === 'vb-share') { vbShare(); return; }
   else if (a === 'video-open') { state.videoId = el.dataset.mid; state.sheet = 'video'; }
   else if (a === 'notifs-open') { // opening the list marks everything in it as seen
     state.notifNew = notifs().map((n) => n.id).filter((id) => !notifSeen().includes(id));
