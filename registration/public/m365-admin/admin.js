@@ -113,7 +113,7 @@ function messages() {
   const list = state.convs.map((c) => { const p = person(c.who); const last = c.msgs.at(-1); return `<li><button type="button" class="row" data-act="conv" data-id="${c.id}" aria-current="${open?.id === c.id}">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>${last.from === 't' ? 'You: ' : ''}${esc(last.text)}</span></span>${c.unread ? `<i class="badge">${c.unread}</i>` : `<time>${esc(last.at.split(',')[0])}</time>`}</button></li>`; }).join('');
   const thread = open ? `
     <div class="thread__head"><button type="button" class="btn btn--quiet btn--sm thread__back" data-act="conv-back">${icon('back')}All</button>${av(person(open.who))}<div><b>${esc(person(open.who).name)}</b><div class="muted">${esc(person(open.who).city)} · ${esc(person(open.who).phone)}</div></div></div>
-    <div class="thread__body" id="thread">${open.msgs.map((m) => `<div class="bub ${m.from === 't' ? 'bub--team' : ''}">${m.ach ? '<span class="tag tag--gold">Achievement</span><br>' : ''}${esc(m.text)}${m.file ? `<br><span class="bub__file">${icon('clip')}${esc(m.file)}</span>` : ''}<small>${m.from === 't' ? 'Jitu bhaiya · ' : ''}${esc(m.at)}</small></div>`).join('')}</div>
+    <div class="thread__body" id="thread">${open.msgs.map((m) => `<div class="bub ${m.from === 't' ? 'bub--team' : ''}">${m.ach ? '<span class="tag tag--gold">Achievement</span><br>' : ''}${esc(m.text)}${m.file ? `<br><button type="button" class="bub__file" data-act="peek" data-file="${esc(m.file)}" data-who="${esc(person(open.who).name)}" data-text="${esc(m.text)}">${icon('clip')}${esc(m.file)}</button>` : ''}<small>${m.from === 't' ? 'Jitu bhaiya · ' : ''}${esc(m.at)}</small></div>`).join('')}</div>
     <form class="reply" data-form="reply"><textarea id="reply-input" rows="1" placeholder="Reply as Jitu bhaiya" aria-label="Reply">${esc(state.draft)}</textarea><button class="btn" type="submit">${icon('send')}Send</button></form>`
     : '<p class="empty" style="margin:auto">Choose a conversation to read and reply.</p>';
   return `${head('Messages', 'Private messages participants sent to Jitu bhaiya. Only the people he authorises can read and reply.')}
@@ -178,7 +178,7 @@ function wins() {
   const tab = (id, label, n) => `<button type="button" data-act="win-filter" data-f="${id}" aria-pressed="${state.winFilter === id}">${label} <i class="badge">${n}</i></button>`;
   return `${head('Achievements', 'Every achievement participants chose to share, with Jitu bhaiya privately or with the whole community.')}
     <div style="margin-bottom:14px"><div class="tabs">${tab('both', 'All', mine.length + all.length)}${tab('jitu', 'Shared with Jitu bhaiya', mine.length)}${tab('all', 'Shared with community', all.length)}</div></div>
-    <div class="card">${list.length ? `<ul class="rows">${list.map((w) => `<li class="post">${av(w.p)}<div class="post__main"><div class="post__top"><b>${esc(w.p.name)}</b><span class="tag ${w.to === 'jitu' ? 'tag--green' : 'tag--gold'}">${w.to === 'jitu' ? 'To Jitu bhaiya' : 'Community'}</span><span class="when">${esc(w.at)}</span></div><p>${esc(w.text)}</p>${w.file ? `<span class="bub__file" style="margin:0 0 8px">${icon('clip')}${esc(w.file)}</span>` : ''}<div class="post__foot">${w.to === 'all' ? `<span>${icon('heart')}${w.cheers} cheers</span>` : ''}<button type="button" class="btn btn--quiet btn--sm" data-act="msg-person" data-id="${w.p.id}" data-text="Congratulations! So happy to see this.">${icon('star')}Congratulate</button></div></div></li>`).join('')}</ul>` : '<p class="empty">Nothing shared here yet.</p>'}</div>`;
+    <div class="card">${list.length ? `<ul class="rows">${list.map((w) => `<li class="post">${av(w.p)}<div class="post__main"><div class="post__top"><b>${esc(w.p.name)}</b><span class="tag ${w.to === 'jitu' ? 'tag--green' : 'tag--gold'}">${w.to === 'jitu' ? 'To Jitu bhaiya' : 'Community'}</span><span class="when">${esc(w.at)}</span></div><p>${esc(w.text)}</p>${w.file ? `<button type="button" class="bub__file" style="margin:0 0 8px" data-act="peek" data-file="${esc(w.file)}" data-who="${esc(w.p.name)}" data-text="${esc(w.text)}">${icon('clip')}${esc(w.file)}</button>` : ''}<div class="post__foot">${w.to === 'all' ? `<span>${icon('heart')}${w.cheers} cheers</span>` : ''}<button type="button" class="btn btn--quiet btn--sm" data-act="msg-person" data-id="${w.p.id}" data-text="Congratulations! So happy to see this.">${icon('star')}Congratulate</button></div></div></li>`).join('')}</ul>` : '<p class="empty">Nothing shared here yet.</p>'}</div>`;
 }
 function progress() {
   const withGoals = state.people.filter((p) => prog(p)[0] > 0);
@@ -204,6 +204,11 @@ function render() {
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
+  if (a === 'peek') { // a small window over the page; the photo is never downloaded
+    $('#peek').innerHTML = `<div class="peek__box" role="dialog" aria-modal="true" aria-label="${esc(el.dataset.file)}"><div class="peek__head"><div><b>${esc(el.dataset.who)}</b><span>${esc(el.dataset.file)}</span></div><button type="button" class="peek__x" data-act="peek-close" aria-label="Close">${icon('x')}</button></div><div class="peek__img"><span>Sample photo</span><small>The participant's real photo shows here</small></div><p>${esc(el.dataset.text)}</p></div>`;
+    $('#peek').hidden = false; return;
+  }
+  if (a === 'peek-close') { $('#peek').hidden = true; return; }
   if (a === 'tab') { state.tab = el.dataset.tab; state.convId = null; state.draft = ''; window.scrollTo(0, 0); }
   else if (a === 'conv') { state.tab = 'messages'; state.convId = el.dataset.id; state.convs.find((c) => c.id === state.convId).unread = 0; }
   else if (a === 'conv-back') state.convId = null;
@@ -225,6 +230,8 @@ document.addEventListener('click', (e) => {
   }
   render();
 });
+document.addEventListener('click', (e) => { if (e.target.id === 'peek') e.target.hidden = true; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#peek').hidden = true; });
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target.dataset.form;
