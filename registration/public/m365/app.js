@@ -26,6 +26,7 @@ const state = {
   winEditing: false,
   addDue: '', // the day chosen for the next quick task: '' is anytime, or an ISO date
   addTime: '', // its time, 'HH:MM', when a day is chosen
+  vision: false, vbMode: '', vbQ: '', vbTone: 'gold', vbId: null, vbImage: '', // vision board screen and its sheets
   videoId: null, // the announcement whose video is open
   reviewMonth: null, // the month open under "Earlier weeks", 'YYYY-MM'
   reviewWeek: null, // Monday of an earlier week open in the reflection, or null for this week
@@ -81,6 +82,7 @@ const PATHS = {
   share: 'M12 15V3 M7 8l5-5 5 5 M5 12v8h14v-8',
   cal: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
   flag: 'M6 21V4 M6 4h11l-2.5 4.5L17 13H6',
+  spark: 'M12 3l2.2 6.3L20 12l-5.8 2.7L12 21l-2.2-6.3L4 12l5.8-2.7z',
   play: 'M8 5.5v13l11-6.5z',
   camera: 'M3 7h4l2-3h6l2 3h4v13H3z M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
 };
@@ -243,6 +245,7 @@ function homeToday() {
           <button type="button" class="card goal goal--all" data-act="tab" data-tab="goals">${icon('go')}<span>${esc(t('map.all'))}</span></button>
         </div>
       </section>
+      ${visionCard()}
       ${win}
       ${gratitudeCard(today)}
       ${noteCard()}
@@ -672,6 +675,122 @@ function taskFormHtml() {
       <button class="btn" type="submit">${esc(t('tform.save'))}</button>
       ${f.id ? `<div class="actions"><button type="button" class="link" data-act="task-del">${esc(t('tform.del'))}</button></div>` : ''}
     </form>`;
+}
+
+
+// ---------- vision board: up to fifteen pictures and words for the year, private to the person ----------
+const VB_MAX = 15;
+// Sample picture library for "Search pictures". The real app searches a free photo service through the server.
+const VB_LIB = [
+  ['car', 'car drive vehicle'], ['house', 'home house villa'], ['mountain', 'mountain travel adventure peak'], ['beach', 'beach travel holiday sea'],
+  ['fitness', 'health fitness gym body'], ['books', 'books read learn study career'], ['meditation', 'peace meditation yoga calm spiritual'], ['family', 'family friends love together'],
+  ['travel', 'travel trip map world'], ['lake', 'travel nature lake peace'], ['career', 'career work team business success'],
+];
+const VB_TOPICS = ['car', 'home', 'travel', 'health', 'family', 'career', 'peace'];
+const VB_TONES = ['gold', 'emerald', 'coral', 'violet', 'ivory'];
+const vision = () => (state.data.vision ||= []);
+const vbSrc = (x) => x.src || `./vb/${x.pic}.jpg`;
+const vbTile = (x, i) => (x.kind === 'word'
+  ? `<button type="button" class="vb__tile vb__word vb--${x.tone || 'gold'} vb--r${i % 4}" data-act="vb-open" data-id="${x.id}"><span>${esc(tx(x.text))}</span></button>`
+  : `<button type="button" class="vb__tile vb__pic vb--r${i % 4} vb--s${i % 3}" data-act="vb-open" data-id="${x.id}"><img src="${esc(vbSrc(x))}" alt="${esc(tx(x.cap) || t('vb.pic'))}" loading="lazy" />${x.cap ? `<span class="vb__cap">${esc(tx(x.cap))}</span>` : ''}</button>`);
+function visionCard() {
+  const v = vision();
+  const pics = v.filter((x) => x.kind !== 'word').slice(0, 3);
+  return `
+    <section>
+      <button type="button" class="card vbcard" data-act="vision-open">
+        <span class="vbcard__stack">${pics.map((x, i) => `<img class="vbcard__p vbcard__p${i}" src="${esc(vbSrc(x))}" alt="" />`).join('') || `<span class="vbcard__empty">${icon('spark')}</span>`}</span>
+        <span class="vbcard__text"><span class="review__eyebrow">${esc(t('vb.eyebrow'))}</span><b>${esc(t('vb.title'))}</b><small>${esc(v.length ? t('vb.count', { n: v.length, m: VB_MAX }) : t('vb.start'))}</small></span>${icon('go')}
+      </button>
+    </section>`;
+}
+function visionView() {
+  const v = vision();
+  return `
+    <header class="hero hero--slim">
+      <div class="nbar"><button type="button" class="back" data-act="vision-back">${icon('back')}${esc(t('tab.home'))}</button></div>
+      <div class="md__head"><h1 class="display soon__title">${esc(t('vb.title'))}</h1><span class="sticker">${esc(t('vb.count', { n: v.length, m: VB_MAX }))}</span></div>
+      ${privateLine()}
+    </header>
+    <div class="body">
+      ${v.length ? '' : `<p class="card pad vb__hello">${esc(t('vb.hello'))}</p>`}
+      <div class="vb">${v.map(vbTile).join('')}${v.length < VB_MAX ? `<button type="button" class="vb__tile vb__add" data-act="vb-add">${icon('plus')}<span>${esc(t('vb.add'))}</span></button>` : ''}</div>
+      ${v.length ? `<button type="button" class="btn" data-act="vb-save">${icon('share')}${esc(t('vb.save'))}</button>` : ''}
+    </div>`;
+}
+function vbAddHtml() {
+  const m = state.vbMode;
+  const opt = (id, ic, title, sub) => `<button type="button" class="card vbopt" data-act="vb-mode" data-m="${id}"><span class="vbopt__ic">${icon(ic)}</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
+  if (m === 'search') {
+    const q = state.vbQ.trim().toLowerCase();
+    const have = vision().map((x) => x.pic);
+    const hits = VB_LIB.filter(([, tags]) => !q || tags.split(' ').some((w) => w === q || (q.length >= 4 && w.startsWith(q))));
+    return `<div class="field"><label for="vb-q">${esc(t('vb.search'))}</label><input id="vb-q" type="search" value="${esc(state.vbQ)}" placeholder="${esc(t('vb.search.ph'))}" autocomplete="off" /></div>
+      <div class="areas">${VB_TOPICS.map((k) => `<button type="button" data-act="vb-topic" data-q="${k}" aria-pressed="${q === k}">${esc(t(`vb.t.${k}`))}</button>`).join('')}</div>
+      ${hits.length ? `<div class="vbgrid">${hits.map(([p]) => `<button type="button" data-act="vb-pick" data-pic="${p}" ${have.includes(p) ? 'disabled' : ''} aria-label="${esc(p)}"><img src="./vb/${p}.jpg" alt="" loading="lazy" />${have.includes(p) ? `<i>${icon('check')}</i>` : ''}</button>`).join('')}</div>` : `<p class="empty">${esc(t('vb.none'))}</p>`}
+      <p class="hint hint--sm">${esc(t('vb.search.note'))}</p>`;
+  }
+  if (m === 'word') {
+    return `<form class="gform" data-form="vb-word"><div class="field"><label for="vb-text">${esc(t('vb.word.label'))}</label><textarea id="vb-text" rows="2" maxlength="60" placeholder="${esc(t('vb.word.ph'))}"></textarea></div>
+      <div class="field"><span class="field__label">${esc(t('vb.tone'))}</span><div class="vbtones">${VB_TONES.map((k) => `<button type="button" class="vb--${k}" data-act="vb-tone" data-tone="${k}" aria-pressed="${state.vbTone === k}" aria-label="${k}"></button>`).join('')}</div></div>
+      <button class="btn" type="submit">${esc(t('vb.word.add'))}</button></form>`;
+  }
+  return `<div class="vbopts">${opt('photos', 'camera', t('vb.o.photos'), t('vb.o.photos.sub'))}${opt('search', 'search', t('vb.o.search'), t('vb.o.search.sub'))}${opt('word', 'pencil', t('vb.o.word'), t('vb.o.word.sub'))}</div>
+    <p class="hint hint--sm">${esc(t('vb.left', { n: VB_MAX - vision().length }))}</p>`;
+}
+function vbItemHtml() {
+  const x = vision().find((k) => k.id === state.vbId);
+  if (!x) return '';
+  return `${x.kind === 'word' ? `<div class="vb__big vb__word vb--${x.tone || 'gold'}"><span>${esc(tx(x.text))}</span></div>` : `<img class="vb__big" src="${esc(vbSrc(x))}" alt="" />
+    <div class="field"><label for="vb-cap">${esc(t('vb.cap'))}</label><input id="vb-cap" maxlength="40" value="${esc(tx(x.cap))}" placeholder="${esc(t('vb.cap.ph'))}" /></div>`}
+    <div class="actions"><button type="button" class="link" data-act="vb-del">${esc(t('vb.remove'))}</button></div>`;
+}
+// The board as one picture, drawn on a canvas so it can be kept in the phone's gallery.
+async function vbExport() {
+  const v = vision();
+  const W = 1080; const pad = 56; const gap = 22; const cols = v.length <= 4 ? 2 : 3;
+  const cw = (W - pad * 2 - gap * (cols - 1)) / cols;
+  const hOf = (x, i) => (x.kind === 'word' ? cw * 0.7 : cw * [1, 1.25, 0.85][i % 3]);
+  const colY = Array(cols).fill(250); const spots = [];
+  v.forEach((x, i) => { const c = colY.indexOf(Math.min(...colY)); spots.push({ x: pad + c * (cw + gap), y: colY[c], h: hOf(x, i) }); colY[c] += hOf(x, i) + gap; });
+  const H = Math.max(...colY) + 110;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fbf8ee'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#0b4a24'; g.fillRect(0, 0, W, 190);
+  g.fillStyle = '#ffc41a'; g.beginPath(); g.moveTo(0, 190); g.lineTo(W, 160); g.lineTo(W, 172); g.lineTo(0, 202); g.fill();
+  await document.fonts?.ready;
+  const disp = getComputedStyle(document.documentElement).getPropertyValue('--font-display');
+  const body = getComputedStyle(document.documentElement).getPropertyValue('--font-body');
+  g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.font = `800 84px ${disp}`; g.fillText(t('vb.title').toUpperCase(), pad, 118);
+  g.fillStyle = '#ffc41a'; g.font = `800 34px ${disp}`; g.fillText(`${userName()} · 2027`, pad, 160);
+  const load = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+  const TONE = { gold: ['#ffc41a', '#0b4a24'], emerald: ['#0b4a24', '#fff'], coral: ['#e2553f', '#fff'], violet: ['#7a4fd0', '#fff'], ivory: ['#f1ebd6', '#0b4a24'] };
+  const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  for (let i = 0; i < v.length; i += 1) {
+    const x = v[i]; const s = spots[i];
+    g.save(); g.shadowColor = 'rgba(6,51,26,.22)'; g.shadowBlur = 18; g.shadowOffsetY = 8; g.fillStyle = '#fff'; round(s.x, s.y, cw, s.h, 22); g.fill(); g.restore();
+    if (x.kind === 'word') {
+      const [bg, fg] = TONE[x.tone] || TONE.gold;
+      g.fillStyle = bg; round(s.x, s.y, cw, s.h, 22); g.fill();
+      g.fillStyle = fg; g.font = `800 ${cols === 2 ? 52 : 38}px ${disp}`; g.textAlign = 'center';
+      const words = tx(x.text).toUpperCase().split(/\s+/); const lines = []; let line = '';
+      words.forEach((w) => { const tryLine = line ? `${line} ${w}` : w; if (g.measureText(tryLine).width > cw - 44 && line) { lines.push(line); line = w; } else line = tryLine; }); lines.push(line);
+      const lh = cols === 2 ? 56 : 42; lines.forEach((l, k) => g.fillText(l, s.x + cw / 2, s.y + s.h / 2 - ((lines.length - 1) * lh) / 2 + k * lh + 14));
+      g.textAlign = 'left';
+    } else {
+      const im = await load(vbSrc(x));
+      if (im) { g.save(); round(s.x + 10, s.y + 10, cw - 20, s.h - 20, 14); g.clip(); const r = Math.max((cw - 20) / im.width, (s.h - 20) / im.height); g.drawImage(im, s.x + 10 + (cw - 20 - im.width * r) / 2, s.y + 10 + (s.h - 20 - im.height * r) / 2, im.width * r, im.height * r); g.restore(); }
+      if (x.cap) { g.fillStyle = 'rgba(6,51,26,.78)'; round(s.x + 20, s.y + s.h - 66, cw - 40, 44, 10); g.fill(); g.fillStyle = '#fff'; g.font = `700 24px ${body}`; g.textAlign = 'center'; g.fillText(tx(x.cap), s.x + cw / 2, s.y + s.h - 36, cw - 60); g.textAlign = 'left'; }
+    }
+  }
+  g.fillStyle = '#44523f'; g.font = `700 26px ${body}`; g.fillText("MAGIC 365 · Let's create magic", pad, H - 44);
+  state.vbImage = cv.toDataURL('image/jpeg', 0.9); state.sheet = 'vb-image'; render();
+}
+function vbPhoto(e) { // pictures from the phone, made smaller so the board stays light
+  const files = [...e.target.files].filter((f) => /^image\//.test(f.type)).slice(0, VB_MAX - vision().length);
+  e.target.value = '';
+  files.forEach((f) => { const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => { const r = Math.min(1, 900 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); vision().push({ id: `v${Date.now()}${Math.random().toString(36).slice(2, 5)}`, kind: 'pic', src: c.toDataURL('image/jpeg', 0.82), cap: '' }); state.sheet = null; render(); }; im.src = rd.result; }; rd.readAsDataURL(f); });
 }
 
 // ---------- weekly reflection: the week at a glance and two short answers ----------
@@ -1143,6 +1262,9 @@ function sheetHtml() {
       <button class="btn" type="submit">${esc(t('area.save'))}</button>
     </form>`;
   if (state.sheet === 'task-form' && state.taskForm) return `${head(t(state.taskForm.id ? 'tform.edit' : 'tform.new'))}${taskFormHtml()}`;
+  if (state.sheet === 'vb-add') return `${head(t(state.vbMode === 'search' ? 'vb.o.search' : state.vbMode === 'word' ? 'vb.o.word' : 'vb.add'))}${vbAddHtml()}`;
+  if (state.sheet === 'vb-item') return `${head(t('vb.title'))}${vbItemHtml()}`;
+  if (state.sheet === 'vb-image') return `${head(t('vb.saved.title'))}<img class="vb__out" src="${state.vbImage}" alt="${esc(t('vb.title'))}" /><a class="btn" href="${state.vbImage}" download="my-vision-board-2027.jpg">${icon('share')}${esc(t('vb.download'))}</a><p class="hint hint--sm">${esc(t('vb.saved.hint'))}</p>`;
   if (state.sheet === 'video') {
     const m = announcements().find((x) => x.id === state.videoId);
     const id = ytId(m?.video?.url);
@@ -1173,7 +1295,7 @@ function render() {
   t = TEST ? (k, v) => words(k === 'toast.preview' ? 'toast.test' : k, v) : words; // the test build keeps entries on the phone
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
-  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? `${state.review}${state.review ? state.reviewWeek : ''}` : ''}`;
+  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? `${state.review}${state.review ? state.reviewWeek : ''}${state.vision ? 'vb' : ''}` : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   const entering = key !== lastKey; // a new screen arrives piece by piece; a redraw of the same one does not move
@@ -1181,7 +1303,7 @@ function render() {
   scr.innerHTML = state.loading && inApp ? skeleton()
     : state.view === 'gate' ? gate()
     : state.view === 'before' ? homeBefore()
-      : state.tab === 'home' ? (state.review ? reviewView() : homeToday())
+      : state.tab === 'home' ? (state.review ? reviewView() : state.vision ? visionView() : homeToday())
         : state.tab === 'goals' ? (openGoal() ? goalDetail(openGoal()) : goalsList())
           : state.tab === 'habits' ? (openHabit() ? habitDetail(openHabit()) : habitsList())
             : state.tab === 'day' ? myDay()
@@ -1199,7 +1321,7 @@ function render() {
   $('#tabbar').hidden = !inApp || inThread;
   $('#tabbar').innerHTML = inApp ? tabbar() : '';
   const fab = $('#fab');
-  fab.hidden = !(inApp && state.tab === 'home' && !state.review && !state.loading);
+  fab.hidden = !(inApp && state.tab === 'home' && !state.review && !state.vision && !state.loading);
   fab.innerHTML = icon('plus');
   fab.setAttribute('aria-label', t('aria.quick'));
   fab.dataset.act = 'sheet';
@@ -1249,7 +1371,17 @@ function renderDemo() {
 function act(el) {
   const a = el.dataset.act;
   state.loading = false;
-  if (a === 'video-open') { state.videoId = el.dataset.mid; state.sheet = 'video'; }
+  if (a === 'vision-open') { state.vision = true; state.review = false; }
+  else if (a === 'vision-back') state.vision = false;
+  else if (a === 'vb-add') { state.vbMode = ''; state.vbQ = ''; state.vbTone = 'gold'; state.sheet = 'vb-add'; }
+  else if (a === 'vb-mode') { if (el.dataset.m === 'photos') { $('#vision-input').click(); return; } state.vbMode = el.dataset.m; }
+  else if (a === 'vb-topic') state.vbQ = state.vbQ === el.dataset.q ? '' : el.dataset.q;
+  else if (a === 'vb-tone') { state.vbTone = el.dataset.tone; const keep = $('#vb-text')?.value || ''; render(); if ($('#vb-text')) $('#vb-text').value = keep; return; }
+  else if (a === 'vb-pick') { if (vision().length < VB_MAX) { vision().push({ id: `v${Date.now()}`, kind: 'pic', pic: el.dataset.pic, cap: '' }); toast(t('vb.added')); } if (vision().length >= VB_MAX) state.sheet = null; }
+  else if (a === 'vb-open') { state.vbId = el.dataset.id; state.sheet = 'vb-item'; }
+  else if (a === 'vb-del') { state.data.vision = vision().filter((x) => x.id !== state.vbId); state.sheet = null; }
+  else if (a === 'vb-save') { vbExport(); return; }
+  else if (a === 'video-open') { state.videoId = el.dataset.mid; state.sheet = 'video'; }
   else if (a === 'notifs-open') { // opening the list marks everything in it as seen
     state.notifNew = notifs().map((n) => n.id).filter((id) => !notifSeen().includes(id));
     state.data.notifSeen = [...notifSeen(), ...state.notifNew].slice(-200);
@@ -1259,7 +1391,7 @@ function act(el) {
     Object.assign(state, { sheet: null, review: false, goalId: null, habId: null, convId: null });
     if (kind === 'chat') { state.tab = 'connect'; openChat(id); } else if (kind === 'tab') state.tab = id; else { state.tab = 'home'; state.review = true; state.reviewWeek = null; }
   } else if (a === 'tab' || a === 'quick') {
-    Object.assign(state, { tab: el.dataset.tab, sheet: null, review: false, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
+    Object.assign(state, { tab: el.dataset.tab, sheet: null, review: false, vision: false, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
     if (el.dataset.k === 'msg') openChat('jitu');
     if (el.dataset.k === 'task') state.focusTask = true;
   }
@@ -1436,6 +1568,10 @@ document.addEventListener('click', (e) => {
   const box = e.target.closest('.chipbtn--field')?.querySelector('input');
   if (box && e.target !== box) { e.preventDefault(); box.focus(); try { box.showPicker(); } catch { /* typed in instead */ } }
 });
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'vb-q') { state.vbQ = e.target.value; render(); const q = $('#vb-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  if (e.target.id === 'vb-cap') { const x = vision().find((k) => k.id === state.vbId); if (x) x.cap = e.target.value; }
+});
 document.addEventListener('change', (e) => { // the date box changes which "when" chip is lit
   if (e.target.id === 'hf-time' && state.habForm) {
     state.habForm.remind = e.target.value;
@@ -1486,6 +1622,9 @@ document.addEventListener('submit', (e) => {
       state.goalFilter = id; state.sheet = null;
       toast(t('area.added'));
     } else if (taken) toast(t('area.taken'));
+  } else if (form === 'vb-word') {
+    const text = $('#vb-text').value.trim().replace(/\s+/g, ' ');
+    if (text && vision().length < VB_MAX) { vision().push({ id: `v${Date.now()}`, kind: 'word', text, tone: state.vbTone }); state.sheet = null; }
   } else if (form === 'gratitude') {
     const text = $('#gr-input').value.trim();
     if (text) { (state.data.gratitude[todayISO()] ||= []).push(text); toast(t('toast.preview')); }
@@ -1605,6 +1744,7 @@ const onPhoto = async (e) => {
 };
 $('#photo-input').addEventListener('change', onPhoto);
 $('#camera-input').addEventListener('change', onPhoto);
+$('#vision-input').addEventListener('change', vbPhoto);
 
 // ---------- opening screen ----------
 // The mark draws itself, the name rises, 365 counts up, twelve months fill, then the
