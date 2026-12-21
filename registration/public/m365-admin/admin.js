@@ -69,6 +69,8 @@ const state = {
   // Card of the day: Jitu bhaiya's line, shown to participants as a card they turn over.
   cards: [{ id: 'k1', text: 'Today is the time to meditate. Sit with yourself for 20 minutes.', symbol: 'lotus', style: 0, at: 'Today, 6:00 am', sample: true }],
   cardDraft: { text: '', symbol: 'auto', style: 1 },
+  queue: [], // cards waiting their turn: one goes out each morning, in this order
+  cardTime: '6:00 am',
   // Daily nudges: automatic reminders that bring people back to the app. plan: Monday first.
   nudge: { on: true, sound: true, am: '7:00 am', pm: '8:30 pm', skip: true, day: 0, plan: [
     ['Goals', 'One step on one goal', 'Open your goals and choose the one small step you will take today.'],
@@ -182,6 +184,15 @@ function announce() {
     </div>`;
 }
 
+// The sample "today" is 16 Jan 2027, so the first waiting card goes out on 17 Jan.
+const queueDay = (i) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2027, 0, 17 + i)));
+// Pasted text becomes one card per line. Numbers, bullets and quote marks at the start of a line are dropped.
+function linesToCards(raw) {
+  const lines = raw.split(/\n+/).map((l) => l.replace(/^\s*(?:\d+[.)\-:]\s*|[-*•·]\s*)/, '').replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim()).filter(Boolean);
+  const ok = lines.filter((l) => l.length <= 140); const last = state.queue.at(-1)?.style ?? state.cards[0]?.style ?? 0;
+  ok.forEach((text, i) => { const style = (last + 1 + i) % DC_STYLES; state.queue.push({ id: `q${Date.now()}${i}`, text, style, symbol: autoSym(text, state.queue.length) }); });
+  return { added: ok.length, long: lines.length - ok.length };
+}
 function card() {
   const d = state.cardDraft;
   return `${head("Today's card", 'Write one line. It reaches every participant as a card they tap to turn over, with a small drawing and its own lettering. Each card looks different.')}
@@ -195,6 +206,20 @@ function card() {
       </form>
       <div><p class="muted" style="margin-bottom:8px;font-weight:800">How participants will see it</p><div class="dcprev dcprev--live" id="card-prev">${cardFace(d)}</div></div>
     </div>
+    <section class="sec"><h2>Schedule many cards</h2>
+      <div class="cols">
+        <form class="card pad" data-form="card-bulk">
+          <div class="field"><label for="bulk-text">Paste your messages, one on each line</label><textarea id="bulk-text" rows="7" placeholder="Paste 30 messages here, one on each line.\nEach line becomes one card.\nOne card goes out every morning."></textarea><span class="muted">Up to 140 characters a line. Numbers or bullets at the start of a line are removed.</span></div>
+          <div class="field"><label>Send every morning at</label><div class="tabs">${['5:00 am', '6:00 am', '7:00 am'].map((x) => `<button type="button" data-act="card-time" data-t="${x}" aria-pressed="${state.cardTime === x}">${x}</button>`).join('')}</div></div>
+          <button class="btn" type="submit">${icon('plus')}Schedule one a day</button>
+        </form>
+        <div class="card pad qinfo"><b>${state.queue.length ? `${state.queue.length} ${state.queue.length === 1 ? 'card is' : 'cards are'} waiting` : 'No cards waiting'}</b>
+          <p class="muted">${state.queue.length ? `One goes out each morning at ${state.cardTime}, from ${queueDay(0)} to ${queueDay(state.queue.length - 1)}. Each one gets its own design and drawing.` : 'Paste your messages and each one is given a day, a design and a drawing. You do not have to open the app every day.'}</p>
+          <p class="muted">A card you send by hand with the box above goes out that day in place of the waiting one, and the rest move one day later.</p>
+          ${state.queue.length && state.queue.length <= 5 ? `<p class="todo todo--low">${icon('bell')}<span>Only ${state.queue.length} left. The team gets a reminder to add more.</span></p>` : ''}</div>
+      </div>
+      ${state.queue.length ? `<div class="sent sent--q">${state.queue.map((c, i) => `<div class="sent__it"><button type="button" class="dcprev" data-act="q-style" data-id="${c.id}" aria-label="Change the design">${cardFace(c)}</button><b>${queueDay(i)}</b><span class="qacts"><button type="button" class="link" data-act="q-up" data-id="${c.id}" ${i ? '' : 'disabled'}>Earlier</button><button type="button" class="link" data-act="q-del" data-id="${c.id}">Remove</button></span></div>`).join('')}</div><p class="muted" style="margin-top:10px">Tap a card to change its design.</p>` : ''}
+    </section>
     <section class="sec"><h2>Sent cards</h2><div class="sent">${state.cards.map((c) => `<div class="sent__it"><div class="dcprev">${cardFace(c)}</div><span class="muted">${esc(c.at)}${c.sample ? ' · sample' : ''}</span></div>`).join('')}</div></section>`;
 }
 function nudges() {
@@ -323,6 +348,10 @@ document.addEventListener('click', (e) => {
   else if (a === 'conv') { state.tab = 'messages'; state.convId = el.dataset.id; state.convs.find((c) => c.id === state.convId).unread = 0; }
   else if (a === 'conv-back') state.convId = null;
   else if (a === 'win-filter') state.winFilter = el.dataset.f;
+  else if (a === 'card-time') { state.cardTime = el.dataset.t; toast(SAVED); }
+  else if (a === 'q-del') { state.queue = state.queue.filter((c) => c.id !== el.dataset.id); toast('Removed. The later cards move one day earlier.'); }
+  else if (a === 'q-up') { const i = state.queue.findIndex((c) => c.id === el.dataset.id); if (i > 0) [state.queue[i - 1], state.queue[i]] = [state.queue[i], state.queue[i - 1]]; }
+  else if (a === 'q-style') { const c = state.queue.find((k) => k.id === el.dataset.id); c.style = (c.style + 1) % DC_STYLES; }
   else if (a === 'card-sym') state.cardDraft.symbol = el.dataset.s;
   else if (a === 'card-style') state.cardDraft.style = Number(el.dataset.i);
   else if (a === 'card-shuffle') { state.cardDraft.style = (state.cardDraft.style + 1 + Math.floor(Math.random() * (DC_STYLES - 1))) % DC_STYLES; state.cardDraft.symbol = Object.keys(SYM)[Math.floor(Math.random() * 8)]; }
@@ -357,6 +386,7 @@ document.addEventListener('submit', (e) => {
   else if (f === 'post') { const text = val('#post-input'); if (!text) return; state.posts.unshift({ id: `u${Date.now()}`, who: 'team', text, at: 'Just now', cheers: 0, hidden: false, team: true }); toast(SAVED); }
   else if (f === 'ann') { const title = val('#ann-title'); const body = val('#ann-body'); if (!title || !body) { toast('Add a title and a message'); return; } if (state.annVideo && !ytId(state.annVideo)) { toast('Check the YouTube link'); return; } state.anns.unshift({ id: `a${Date.now()}`, title, body, at: 'Just now', video: Boolean(state.annVideo) }); state.annVideo = ''; toast(SAVED); }
   else if (f === 'card') { const d = state.cardDraft; if (!d.text.trim()) { toast('Write your message first'); return; } state.cards.unshift({ id: `k${Date.now()}`, text: d.text.trim(), symbol: d.symbol === 'auto' ? autoSym(d.text, d.style) : d.symbol, style: d.style, at: 'Just now' }); state.cardDraft = { text: '', symbol: 'auto', style: (d.style + 1) % DC_STYLES }; toast('Card sent to everyone (preview only)'); }
+  else if (f === 'card-bulk') { const r = linesToCards($('#bulk-text').value); if (!r.added && !r.long) { toast('Paste your messages first'); return; } toast(`${r.added} cards scheduled${r.long ? `, ${r.long} too long and left out` : ''} (preview only)`); }
   else if (f === 'ng-edit') { const p = state.nudge.plan[state.nudge.day]; p[1] = val('#ng-title') || p[1]; p[2] = val('#ng-text') || p[2]; toast(SAVED); }
   else if (f === 'ptr') { const text = val('#ptr-input'); if (!text) return; state.pointers.push(text); toast(SAVED); }
   render();
