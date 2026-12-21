@@ -18,17 +18,20 @@ const PATHS = {
   back: 'M15 5l-7 7 7 7',
   clip: 'M8 12.5l6-6a3 3 0 0 1 4.2 4.2l-7.5 7.5a4.5 4.5 0 0 1-6.4-6.4L11 5',
   plus: 'M12 5v14 M5 12h14',
+  pulse: 'M3 12h4l3-7 4 14 3-7h4',
 };
 const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
 
-const P = (id, name, av, city, joined, seen) => ({ id, name, av, city, joined, seen, phone: `98XXX XXX${id.slice(1).padStart(2, '0')}` });
+// used: which features the person opened and used this week. Only yes or no per feature, never what is inside.
+const FEATURES = [['goals', 'Goals'], ['todo', 'To-do'], ['habits', 'Habits'], ['connect', 'Connect'], ['review', 'Reflection']];
+const P = (id, name, av, city, joined, seen, days, used) => ({ id, name, av, city, joined, seen, days, used: used.split(' ').filter(Boolean), nudged: false, phone: `98XXX XXX${id.slice(1).padStart(2, '0')}` });
 const state = {
   tab: 'overview', convId: null, peopleTab: 'in', q: '',
   seats: 150,
   people: [
-    P('p1', 'Riya', '', 'Vadodara', '21 Dec', 'Today'), P('p2', 'Amit', 'b', 'Vadodara', '20 Dec', 'Today'),
-    P('p3', 'Neha', 'c', 'Anand', '20 Dec', 'Yesterday'), P('p4', 'Kiran', 'd', 'Vadodara', '19 Dec', 'Today'),
-    P('p5', 'Meera', 'e', 'Bharuch', '19 Dec', '3 days ago'), P('p6', 'Dev', 'b', 'Vadodara', '18 Dec', 'Not opened yet'),
+    P('p1', 'Riya', '', 'Vadodara', '21 Dec', 'Today', 0, 'goals todo habits connect review'), P('p2', 'Amit', 'b', 'Vadodara', '20 Dec', 'Today', 0, 'todo habits connect'),
+    P('p3', 'Neha', 'c', 'Anand', '20 Dec', 'Yesterday', 1, 'goals habits connect'), P('p4', 'Kiran', 'd', 'Vadodara', '19 Dec', 'Today', 0, 'habits connect'),
+    P('p5', 'Meera', 'e', 'Bharuch', '19 Dec', '9 days ago', 9, ''), P('p6', 'Dev', 'b', 'Vadodara', '18 Dec', 'Not opened yet', 99, ''),
   ],
   requests: [
     { id: 'r1', name: 'Pooja', av: 'c', phone: '98XXX XXX41', note: 'I attended last year and would like to join again.', at: 'Today, 9:10 am' },
@@ -66,7 +69,7 @@ let toastTimer;
 const toast = (text) => { const el = $('#toast'); el.textContent = text; el.classList.add('is-on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('is-on'), 2200); };
 const SAVED = 'Done in this preview only';
 
-const TABS = [['overview', 'Overview', 'home'], ['messages', 'Messages', 'chat'], ['community', 'Community', 'people'], ['announce', 'Announcements', 'bell'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
+const TABS = [['overview', 'Overview', 'home'], ['activity', 'Activity', 'pulse'], ['messages', 'Messages', 'chat'], ['community', 'Community', 'people'], ['announce', 'Announcements', 'bell'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
 const head = (title, sub, right = '') => `<header class="head"><div><h1 class="display">${esc(title)}</h1><p>${esc(sub)}</p></div>${right}</header>`;
 
 function overview() {
@@ -80,17 +83,17 @@ function overview() {
       ${tile(state.people.length, 'Participants in the app', 'people', state.seats)}
       ${tile(waiting(), 'Messages waiting for a reply', 'messages')}
       ${tile(state.posts.filter((x) => !x.hidden).length, 'Community posts', 'community')}
-      ${tile(state.requests.length, 'Access requests', 'people')}
+      ${tile(state.people.filter((p) => p.days < 7).length, 'Active this week', 'activity', state.people.length)}
     </div>
     <section class="sec"><h2>Needs you</h2>
       <div class="card">${needs.length ? `<ul class="rows">${needs.map((n) => `<li><button type="button" class="row" ${n.act}>${av(n.p)}<span class="row__main"><b>${esc(n.p.name)} <span class="tag tag--gold" style="display:inline-block">${n.label}</span></b><span>${esc(n.text)}</span></span><time>${esc(n.at)}</time></button></li>`).join('')}</ul>` : '<p class="empty">All caught up.</p>'}</div>
     </section>
     <div class="card privacy">
       <div class="yes"><h3>${icon('check')}What the team can see</h3><ul>
-        ${['Messages a participant sends to Jitu bhaiya', 'Achievements and posts shared with the community', 'Name, photo and phone number, to manage access', 'Whether the app has been opened'].map((x) => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul></div>
+        ${['Messages a participant sends to Jitu bhaiya', 'Achievements and posts shared with the community', 'Name, photo and phone number, to manage access', 'When the app was opened and which features were used'].map((x) => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul></div>
       <div class="no"><h3>${icon('lock')}Always private to the participant</h3><ul>
-        ${['Goals and milestones', 'To-dos', 'Habits and streaks', 'Gratitude journal', 'Weekly reflections'].map((x) => `<li>${icon('x')}<span>${x}</span></li>`).join('')}</ul>
-        <p class="muted" style="margin-top:8px">These are not in the console at all, not even as totals.</p></div>
+        ${['What their goals and milestones are', 'What is on their to-do list', 'Which habits they keep, and their streaks', 'Gratitude journal entries', 'Weekly reflection answers'].map((x) => `<li>${icon('x')}<span>${x}</span></li>`).join('')}</ul>
+        <p class="muted" style="margin-top:8px">The team sees that a feature was used, never what is inside it.</p></div>
     </div>`;
 }
 
@@ -141,7 +144,23 @@ function people() {
     <div style="margin-bottom:14px">${tabs}</div>${body}`;
 }
 
-const VIEWS = { overview, messages, community, announce, pointers, people };
+const quiet = () => state.people.filter((p) => p.days >= 7);
+function activity() {
+  const n = state.people.length;
+  const today = state.people.filter((p) => p.days === 0).length;
+  const week = state.people.filter((p) => p.days < 7).length;
+  const tile = (v, label, of) => `<div class="card tile"><b>${v}<i>/${of}</i></b><span>${esc(label)}</span></div>`;
+  const bars = FEATURES.map(([k, label]) => { const c = state.people.filter((p) => p.used.includes(k)).length; return `<li class="fbar"><span>${label}</span><div class="fbar__track"><i style="width:${Math.round((c / n) * 100)}%"></i></div><b>${c} of ${n}</b></li>`; }).join('');
+  const rows = [...state.people].sort((a, b) => b.days - a.days).map((p) => `<tr><td><span class="who">${av(p)}${esc(p.name)}</span></td><td data-l="Opened the app">${p.days >= 7 ? `<span class="tag tag--red">${esc(p.seen)}</span>` : esc(p.seen)}</td><td data-l="Used this week"><span class="fdots">${FEATURES.map(([k, label]) => `<span class="fdot ${p.used.includes(k) ? 'is-on' : ''}" title="${label}">${label}</span>`).join('')}</span></td><td><div class="acts">${p.nudged ? '<span class="tag tag--green">Nudge sent</span>' : `<button type="button" class="btn btn--quiet btn--sm" data-act="nudge" data-id="${p.id}">${icon('bell')}Nudge</button>`}<button type="button" class="btn btn--quiet btn--sm" data-act="msg-person" data-id="${p.id}">${icon('chat')}Message</button></div></td></tr>`).join('');
+  const q = quiet().filter((p) => !p.nudged);
+  return `${head('Activity', 'Who is using the app and which features, so the team can encourage the quiet ones. It shows use only, never what anyone wrote.')}
+    <div class="tiles tiles--3">${tile(today, 'Active today', n)}${tile(week, 'Active this week', n)}${tile(quiet().length, 'Quiet for 7 days or more', n)}</div>
+    <section class="sec"><h2>Features used this week</h2><div class="card pad"><ul class="fbars">${bars}</ul><p class="muted" style="margin-top:10px">Counts people who used the feature at least once this week.</p></div></section>
+    <section class="sec"><div class="sec__row"><h2>By participant</h2>${q.length ? `<button type="button" class="btn btn--sm" data-act="nudge-all">${icon('bell')}Nudge all ${q.length} quiet</button>` : ''}</div>
+      <div class="card"><table><thead><tr><th>Name</th><th>Opened the app</th><th>Used this week</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="muted" style="margin-top:10px">A nudge is a friendly notification from the team, for example "We miss you. Take two minutes for today's habits." A message opens a private chat.</p></section>`;
+}
+const VIEWS = { overview, activity, messages, community, announce, pointers, people };
 function render() {
   const counts = { messages: waiting(), people: state.requests.length };
   $('#nav').innerHTML = TABS.map(([id, label, ic]) => `<button type="button" data-act="tab" data-tab="${id}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${counts[id] ? `<i class="badge">${counts[id]}</i>` : ''}</button>`).join('');
@@ -155,13 +174,15 @@ document.addEventListener('click', (e) => {
   if (a === 'tab') { state.tab = el.dataset.tab; state.convId = null; window.scrollTo(0, 0); }
   else if (a === 'conv') { state.tab = 'messages'; state.convId = el.dataset.id; state.convs.find((c) => c.id === state.convId).unread = 0; }
   else if (a === 'conv-back') state.convId = null;
+  else if (a === 'nudge') { const p = person(el.dataset.id); p.nudged = true; toast(`Nudge sent to ${p.name} (preview only)`); }
+  else if (a === 'nudge-all') { const q = quiet().filter((p) => !p.nudged); q.forEach((p) => { p.nudged = true; }); toast(`Nudge sent to ${q.length} people (preview only)`); }
   else if (a === 'post-hide') { const x = state.posts.find((k) => k.id === el.dataset.id); x.hidden = !x.hidden; toast(x.hidden ? 'Hidden from the community' : 'Showing again'); }
   else if (a === 'ptr-del') { state.pointers.splice(Number(el.dataset.i), 1); toast(SAVED); }
   else if (a === 'people-tab') { state.tab = 'people'; state.peopleTab = el.dataset.t; }
   else if (a === 'req') {
     const r = state.requests.find((k) => k.id === el.dataset.id);
     state.requests = state.requests.filter((k) => k !== r);
-    if (el.dataset.ok) { state.people.unshift({ id: `p${Date.now()}`, name: r.name, av: r.av, city: 'Not given', joined: 'Today', seen: 'Not opened yet', phone: r.phone }); toast(`${r.name} can now open the app`); } else toast('Request declined');
+    if (el.dataset.ok) { state.people.unshift({ id: `p${Date.now()}`, name: r.name, av: r.av, city: 'Not given', joined: 'Today', seen: 'Not opened yet', days: 99, used: [], nudged: false, phone: r.phone }); toast(`${r.name} can now open the app`); } else toast('Request declined');
   } else if (a === 'remove') { const p = person(el.dataset.id); if (el.dataset.sure) { state.people = state.people.filter((k) => k !== p); state.convs = state.convs.filter((c) => c.who !== p.id); state.posts = state.posts.filter((x) => x.who !== p.id); toast(`${p.name} can no longer open the app`); } else { el.dataset.sure = '1'; el.textContent = 'Tap again to remove'; return; } }
   else if (a === 'msg-person') {
     let c = state.convs.find((k) => k.who === el.dataset.id);
