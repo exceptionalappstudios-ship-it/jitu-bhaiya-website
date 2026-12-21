@@ -250,8 +250,8 @@ function musicStop() {
 // Each mood is a recorded file played by a plain audio element, the most dependable way to make sound on a phone or tablet.
 // If the file cannot play, the same mood is made live in the browser instead.
 const tracks = {};
-// TEST: one AI-made track plays for every mood until the person approves the style; then each mood gets its own file.
-const MOOD_FILE = { dream: 'ai-calm-inspire', rise: 'ai-calm-inspire', energy: 'ai-calm-inspire', peace: 'ai-calm-inspire', calm: 'ai-calm-inspire' };
+// Tracks made with AI music (ElevenLabs Music through Higgsfield), instrumental, 90 seconds each, looped.
+const MOOD_FILE = { dream: 'ai-dream', rise: 'ai-rise', energy: 'ai-energy', peace: 'ai-peace', calm: 'ai-calm-inspire' };
 function musicPlay(mood) {
   if (music?.mood === mood) { if (music.el) music.el.play().catch(() => {}); else { if (audio?.state === 'suspended') audio.resume(); busPlay(); } return; }
   musicStop();
