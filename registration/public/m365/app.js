@@ -26,6 +26,7 @@ const state = {
   winEditing: false,
   addDue: '', // the day chosen for the next quick task: '' is anytime, or an ISO date
   addTime: '', // its time, 'HH:MM', when a day is chosen
+  videoId: null, // the announcement whose video is open
   reviewMonth: null, // the month open under "Earlier weeks", 'YYYY-MM'
   reviewWeek: null, // Monday of an earlier week open in the reflection, or null for this week
   addGoal: '', // the goal the next quick task belongs to, if any
@@ -80,6 +81,7 @@ const PATHS = {
   share: 'M12 15V3 M7 8l5-5 5 5 M5 12v8h14v-8',
   cal: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
   flag: 'M6 21V4 M6 4h11l-2.5 4.5L17 13H6',
+  play: 'M8 5.5v13l11-6.5z',
   camera: 'M3 7h4l2-3h6l2 3h4v13H3z M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
 };
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
@@ -128,6 +130,9 @@ function top(greet, name) {
     </div>`;
 }
 const secHead = (title, meta = '') => `<div class="sec__head"><h2 class="sec__title">${esc(title)}</h2>${meta ? `<span class="sec__meta">${esc(meta)}</span>` : ''}</div>`;
+// A video the team attached to an announcement (a YouTube link). Opens in a small player over the screen.
+const ytId = (url) => (String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/) || [])[1] || '';
+const videoCard = (m) => (m.video ? `<button type="button" class="vid" data-act="video-open" data-mid="${m.id}" aria-label="${esc(t('vid.play'))}: ${esc(tx(m.title))}"><span class="vid__play">${icon('play')}</span><span class="vid__label">${esc(t('vid.label'))}</span><span class="vid__len">${esc(m.video.length || '')}</span></button>` : '');
 function noteCard() { // the newest announcement; before the session, the welcome
   const all = [...announcements()].sort((a, b) => new Date(b.at) - new Date(a.at));
   const a = state.view === 'today' ? all[0] : all[all.length - 1];
@@ -136,7 +141,7 @@ function noteCard() { // the newest announcement; before the session, the welcom
       ${secHead(t('note.title'))}
       <div class="card note">
         <span class="note__tag">${esc(t('note.sample'))}</span>
-        ${a ? `<h3 class="note__title">${esc(tx(a.title))}</h3><p class="note__text">${esc(tx(a.body))}</p>` : `<p class="note__text">${esc(t('up.none'))}</p>`}
+        ${a ? `<h3 class="note__title">${esc(tx(a.title))}</h3><p class="note__text">${esc(tx(a.body))}</p>${videoCard(a)}` : `<p class="note__text">${esc(t('up.none'))}</p>`}
         ${state.view === 'today' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="chat" data-id="jitu">${icon('connect')}${esc(t('note.msg'))}</button>` : ''}
       </div>
     </section>`;
@@ -943,6 +948,7 @@ function bubble(m, c) {
       <span class="announce__top"><span class="sticker">${esc(t('msg.announce'))}</span>${m.sample ? `<span class="note__tag">${esc(t('note.sample'))}</span>` : ''}</span>
       <h3>${esc(tx(m.title))}</h3>
       <p>${esc(tx(m.body))}</p>
+      ${videoCard(m)}
       <span class="bub__meta">${esc(t('cn.jitu'))} · <time>${esc(clock(m.at))}</time></span>
     </li>`;
   }
@@ -1137,6 +1143,13 @@ function sheetHtml() {
       <button class="btn" type="submit">${esc(t('area.save'))}</button>
     </form>`;
   if (state.sheet === 'task-form' && state.taskForm) return `${head(t(state.taskForm.id ? 'tform.edit' : 'tform.new'))}${taskFormHtml()}`;
+  if (state.sheet === 'video') {
+    const m = announcements().find((x) => x.id === state.videoId);
+    const id = ytId(m?.video?.url);
+    return `${head(tx(m?.title) || t('vid.label'))}
+      <div class="vid__frame">${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1" title="${esc(tx(m.title))}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>` : `<div class="vid__ph"><span class="vid__play">${icon('play')}</span><b>${esc(t('vid.sample'))}</b><small>${esc(t('vid.sample.sub'))}</small></div>`}</div>
+      <p class="hint hint--sm">${esc(tx(m?.body))}</p>`;
+  }
   if (state.sheet === 'notifs') return `${head(t('nt.title'))}${notifsHtml()}`;
   if (state.sheet === 'pass') {
     const starts = new Date(event.startsAt);
@@ -1236,7 +1249,8 @@ function renderDemo() {
 function act(el) {
   const a = el.dataset.act;
   state.loading = false;
-  if (a === 'notifs-open') { // opening the list marks everything in it as seen
+  if (a === 'video-open') { state.videoId = el.dataset.mid; state.sheet = 'video'; }
+  else if (a === 'notifs-open') { // opening the list marks everything in it as seen
     state.notifNew = notifs().map((n) => n.id).filter((id) => !notifSeen().includes(id));
     state.data.notifSeen = [...notifSeen(), ...state.notifNew].slice(-200);
     state.sheet = 'notifs';

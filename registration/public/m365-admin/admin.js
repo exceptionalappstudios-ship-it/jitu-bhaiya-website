@@ -20,6 +20,7 @@ const PATHS = {
   dots: 'M5 12h.01 M12 12h.01 M19 12h.01',
   clip: 'M8 12.5l6-6a3 3 0 0 1 4.2 4.2l-7.5 7.5a4.5 4.5 0 0 1-6.4-6.4L11 5',
   plus: 'M12 5v14 M5 12h14',
+  play: 'M8 5.5v13l11-6.5z',
   pulse: 'M3 12h4l3-7 4 14 3-7h4',
   star: 'M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z',
   flag: 'M6 21V4 M6 4h11l-2.5 4.5L17 13H6',
@@ -30,7 +31,7 @@ const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><pat
 const FEATURES = [['goals', 'Goals'], ['todo', 'To-do'], ['habits', 'Habits'], ['connect', 'Connect'], ['review', 'Reflection']];
 const P = (id, name, av, city, joined, seen, days, used) => ({ id, name, av, city, joined, seen, days, used: used.split(' ').filter(Boolean), nudged: false, phone: `98XXX XXX${id.slice(1).padStart(2, '0')}` });
 const state = {
-  phone: true, tab: 'overview', convId: null, winFilter: 'both', draft: '', peopleTab: 'in', q: '',
+  phone: true, tab: 'overview', convId: null, winFilter: 'both', draft: '', annVideo: '', peopleTab: 'in', q: '',
   seats: 150,
   people: [
     P('p1', 'Riya', '', 'Vadodara', '21 Dec', 'Today', 0, 'goals todo habits connect review'), P('p2', 'Amit', 'b', 'Vadodara', '20 Dec', 'Today', 0, 'todo habits connect'),
@@ -60,6 +61,7 @@ const state = {
     { id: 'u1', who: 'p2', text: 'Up at 5:30 every day this week. Seven out of seven.', at: '12 Jan', cheers: 14, hidden: false },
   ],
   anns: [
+    { id: 'a3', title: 'A video message', body: 'A sample video message. Videos from Jitu bhaiya play right here in the app.', at: '16 Jan', video: true },
     { id: 'a2', title: 'Sunday is review day', body: 'A sample reminder. Take ten minutes this Sunday to look back at your week.', at: '15 Jan' },
     { id: 'a1', title: 'Welcome to MAGIC 365', body: 'Announcements from Jitu bhaiya and the team appear here.', at: '3 Jan' },
   ],
@@ -77,6 +79,7 @@ const BANDS = [
 ];
 const prog = (p) => PROGRESS[p.id] || [0, 0];
 const bandOf = (p) => BANDS.find((b) => prog(p)[1] >= b.min);
+const ytId = (url) => (String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/) || [])[1] || '';
 const person = (id) => (id === 'team' ? TEAM : state.people.find((p) => p.id === id));
 const av = (p) => `<span class="av ${p.av ? `av--${p.av}` : ''}">${esc(p.name[0])}</span>`;
 const waiting = () => state.convs.reduce((n, c) => n + c.unread, 0);
@@ -133,10 +136,10 @@ function community() {
 }
 
 function announce() {
-  return `${head('Announcements', 'One message to every participant. It appears on their home screen, in Community and in their notifications.')}
+  return `${head('Announcements', 'One message to every participant, with a video if you like. It appears on their home screen, in Community and in their notifications.')}
     <div class="cols">
-      <form class="card pad" data-form="ann"><div class="field"><label for="ann-title">Title</label><input id="ann-title" maxlength="60" placeholder="For example: Sunday is review day" /></div><div class="field"><label for="ann-body">Message</label><textarea id="ann-body" rows="4" maxlength="240" placeholder="A short message, up to 240 characters"></textarea></div><button class="btn" type="submit">${icon('bell')}Send to all ${state.people.length} participants</button></form>
-      <div><div class="card"><ul class="rows">${state.anns.map((a) => `<li class="ann"><b>${esc(a.title)}</b><span>${esc(a.body)}</span><div class="muted" style="margin-top:4px">Sent ${esc(a.at)} · everyone</div></li>`).join('')}</ul></div></div>
+      <form class="card pad" data-form="ann"><div class="field"><label for="ann-title">Title</label><input id="ann-title" maxlength="60" placeholder="For example: Sunday is review day" /></div><div class="field"><label for="ann-body">Message</label><textarea id="ann-body" rows="4" maxlength="240" placeholder="A short message, up to 240 characters"></textarea></div><div class="field"><label for="ann-video">YouTube video link (optional)</label><input id="ann-video" inputmode="url" placeholder="Paste a YouTube link" value="${esc(state.annVideo)}" /><p class="muted">Paste the link of a video you uploaded to YouTube. Participants watch it inside the app.</p>${state.annVideo ? (ytId(state.annVideo) ? `<div class="vid" style="margin-top:8px"><span class="vid__play">${icon('play')}</span><span class="vid__label">Video attached</span></div>` : '<p class="muted" style="color:var(--danger);font-weight:700">That does not look like a YouTube link.</p>') : ''}</div><button class="btn" type="submit">${icon('bell')}Send to all ${state.people.length} participants</button></form>
+      <div><div class="card"><ul class="rows">${state.anns.map((a) => `<li class="ann"><b>${esc(a.title)}</b><span>${esc(a.body)}</span>${a.video ? `<div class="vid vid--sm"><span class="vid__play">${icon('play')}</span><span class="vid__label">Video</span></div>` : ''}<div class="muted" style="margin-top:4px">Sent ${esc(a.at)} · everyone</div></li>`).join('')}</ul></div></div>
     </div>`;
 }
 
@@ -262,9 +265,15 @@ document.addEventListener('submit', (e) => {
   const val = (id) => $(id).value.trim();
   if (f === 'reply') { const text = val('#reply-input'); if (!text) return; state.draft = ''; state.convs.find((c) => c.id === state.convId).msgs.push({ from: 't', text, at: 'Just now' }); toast(SAVED); }
   else if (f === 'post') { const text = val('#post-input'); if (!text) return; state.posts.unshift({ id: `u${Date.now()}`, who: 'team', text, at: 'Just now', cheers: 0, hidden: false, team: true }); toast(SAVED); }
-  else if (f === 'ann') { const title = val('#ann-title'); const body = val('#ann-body'); if (!title || !body) { toast('Add a title and a message'); return; } state.anns.unshift({ id: `a${Date.now()}`, title, body, at: 'Just now' }); toast(SAVED); }
+  else if (f === 'ann') { const title = val('#ann-title'); const body = val('#ann-body'); if (!title || !body) { toast('Add a title and a message'); return; } if (state.annVideo && !ytId(state.annVideo)) { toast('Check the YouTube link'); return; } state.anns.unshift({ id: `a${Date.now()}`, title, body, at: 'Just now', video: Boolean(state.annVideo) }); state.annVideo = ''; toast(SAVED); }
   else if (f === 'ptr') { const text = val('#ptr-input'); if (!text) return; state.pointers.push(text); toast(SAVED); }
   render();
+});
+document.addEventListener('change', (e) => { // show the attached video once a link is pasted, keeping what was typed
+  if (e.target.id !== 'ann-video') return;
+  const keep = { t: $('#ann-title').value, b: $('#ann-body').value };
+  state.annVideo = e.target.value.trim(); render();
+  $('#ann-title').value = keep.t; $('#ann-body').value = keep.b;
 });
 document.addEventListener('input', (e) => {
   if (e.target.id !== 'search') return;

@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 12;
+export const DATA_V = 13;
 
 export function sample() {
   return {
@@ -97,6 +97,7 @@ export function sample() {
         { id: 'u2', from: 'p2', body: 's.u2', at: '2027-01-14T20:40:00+05:30', sample: true, win: true, cheers: 9, files: [] },
         { id: 'a2', from: 'jitu', announce: true, title: 's.a2t', body: 's.a2b', at: '2027-01-15T18:00:00+05:30', sample: true },
         { id: 'u3', from: 'p3', body: 's.u3', at: '2027-01-16T07:05:00+05:30', sample: true, win: true, cheers: 3, files: [] },
+        { id: 'a3', from: 'jitu', announce: true, title: 's.a3t', body: 's.a3b', at: '2027-01-16T07:30:00+05:30', sample: true, video: { url: '', length: '4:20' } },
       ] },
     ],
   };
