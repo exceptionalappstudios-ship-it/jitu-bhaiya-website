@@ -215,7 +215,7 @@ const MOODS = {
   dream: { root: 261.63, pad: [0, 7, 16, 23], scale: [12, 16, 19, 23, 26, 28], step: 1.7, wave: 'sine', len: 3.2, vol: 0.11 }, // soft and dreamy
   rise: { root: 293.66, pad: [-12, 0, 7, 16], scale: [0, 4, 7, 12, 16, 19, 24], step: 0.5, wave: 'triangle', len: 1.1, vol: 0.085, climb: true }, // rising, confident
   energy: { root: 220, pad: [-12, 0, 7], scale: [12, 14, 16, 19, 21, 24, 26, 28], step: 0.3, wave: 'triangle', len: 0.55, vol: 0.075, pulse: true }, // fresh, energetic
-  peace: { root: 207.65, pad: [0, 12], scale: [7, 12, 12, 0], step: 1.15, wave: 'sawtooth', len: 3.6, vol: 0.06, drone: true, bells: [24, 26, 28, 31, 33] }, // deep, tanpura-like
+  peace: { root: 207.65, pad: [0, 12], scale: [7, 12, 12, 0], step: 1.15, wave: 'sawtooth', len: 3.6, vol: 0.11, drone: true, bells: [24, 26, 28, 31, 33] }, // deep, tanpura-like
   calm: { root: 261.63, pad: [0, 7, 14, 18], scale: [12, 14, 18, 19, 23], step: 2.4, wave: 'sine', len: 4, vol: 0.1 }, // calm and steady
 };
 const MOOD_KEYS = Object.keys(MOODS);
@@ -224,17 +224,21 @@ const goalMood = (g) => (g && MOODS[g.music] ? g.music : AREA_MOOD[g?.area] || '
 const musicOn = () => state.data.vizMusic !== false;
 const hz = (root, semi) => root * 2 ** (semi / 12);
 let music = null; // { mood, out, nodes, timer }
-// iPhone and iPad keep browser-made sound silent while the mute switch is on. Marking the sound as "playback"
-// (and, on older versions, keeping a silent audio element playing) lets the music be heard like a music app's.
-let quiet;
-function soundAwake(on) {
-  try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch { /* not supported */ }
+// Tablets and phones treat sound made in the browser as a "ringer" sound, which mute and some browsers silence, while
+// media (like a video) plays. So the music goes out through a real audio element, the same road a video's sound takes.
+let bus; let speaker;
+function soundAwake(on) { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch { /* not supported */ } }
+function musicBus() {
+  if (bus) return bus; bus = audio.createGain();
   try {
-    if (!quiet) { const n = 4000; const b = new Uint8Array(44 + n); const v = new DataView(b.buffer); const w = (o, str) => [...str].forEach((c, i) => { b[o + i] = c.charCodeAt(0); });
-      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
-      quiet = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); quiet.loop = true; quiet.setAttribute('playsinline', ''); }
-    if (on) quiet.play().catch(() => {}); else quiet.pause();
-  } catch { /* no audio element here */ }
+    const dest = audio.createMediaStreamDestination(); speaker = new Audio(); speaker.srcObject = dest.stream; speaker.setAttribute('playsinline', ''); bus.connect(dest); bus.viaElement = true;
+  } catch { speaker = null; bus.connect(audio.destination); }
+  return bus;
+}
+function busPlay() { // must run inside the tap
+  if (!speaker || !bus.viaElement) return;
+  const direct = () => { if (!bus.viaElement) return; bus.viaElement = false; try { bus.disconnect(); } catch { /* */ } bus.connect(audio.destination); };
+  try { const p = speaker.play(); if (p?.catch) p.catch(direct); } catch { direct(); }
 }
 function musicStop() {
   if (!music) return; const m = music; music = null; clearInterval(m.timer); soundAwake(false);
@@ -242,17 +246,17 @@ function musicStop() {
   setTimeout(() => { m.nodes.forEach((n) => { try { n.stop(); } catch { /* not started */ } }); try { m.out.disconnect(); } catch { /* */ } if (music) soundAwake(true); }, 1400);
 }
 function musicPlay(mood) {
-  if (music?.mood === mood) { if (audio?.state === 'suspended') audio.resume(); return; } musicStop();
+  if (music?.mood === mood) { if (audio?.state === 'suspended') audio.resume(); busPlay(); return; } musicStop();
   if (navigator.userActivation?.hasBeenActive === false) return;
   try {
     soundAwake(true); audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume();
     const d = MOODS[mood]; const t0 = audio.currentTime; const nodes = [];
-    const out = audio.createGain(); out.gain.setValueAtTime(0.0001, t0); out.gain.setTargetAtTime(3, t0, 0.5); const lim = audio.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; out.connect(lim).connect(audio.destination); // loud enough for a phone speaker, without harshness
+    const out = audio.createGain(); out.gain.setValueAtTime(0.0001, t0); out.gain.setTargetAtTime(3, t0, 0.5); const lim = audio.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; out.connect(lim).connect(musicBus()); busPlay(); // loud enough for a phone speaker, without harshness
     const echo = audio.createDelay(1.5); echo.delayTime.value = d.step < 0.6 ? d.step * 1.5 : 0.42; const back = audio.createGain(); back.gain.value = 0.32; echo.connect(back).connect(echo); echo.connect(out);
     const warm = audio.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = d.drone ? 900 : 1500; warm.connect(out);
     d.pad.forEach((semi, i) => [-4, 4].forEach((cents) => { // the held chord under everything
       const o = audio.createOscillator(); const g = audio.createGain(); o.type = d.drone ? 'sawtooth' : 'sine'; o.frequency.value = hz(d.root, semi); o.detune.value = cents;
-      g.gain.value = (d.drone ? 0.018 : 0.03) / (1 + i * 0.25);
+      g.gain.value = (d.drone ? 0.03 : 0.03) / (1 + i * 0.25);
       const lfo = audio.createOscillator(); const lg = audio.createGain(); lfo.frequency.value = 0.07 + i * 0.03; lg.gain.value = g.gain.value * 0.5; lfo.connect(lg).connect(g.gain);
       o.connect(g).connect(warm); o.start(t0); lfo.start(t0); nodes.push(o, lfo);
     }));
