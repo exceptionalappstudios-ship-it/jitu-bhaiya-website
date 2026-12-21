@@ -1000,12 +1000,15 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 @media (prefers-reduced-motion: reduce) { .dcback__star { animation: none; } }
 
 .dcflip { display: block; width: min(72%, 270px); aspect-ratio: 5 / 7; margin: 6px auto 0; perspective: 1200px; background: none; border: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-.dcflip__in { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .85s cubic-bezier(.3, .9, .3, 1); }
-.dcflip.is-open .dcflip__in { transform: rotateY(180deg); }
-.dcface { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 18px; box-shadow: 0 16px 32px rgba(6, 51, 26, .3); }
-.dcfront { transform: rotateY(180deg); }
+.dcflip__in { position: relative; display: block; width: 100%; height: 100%; perspective: 1200px; }
+/* Each face turns on its own and is hidden while edge-on, so one never shows through the other (Safari ignores backface-visibility here). */
+.dcface { position: absolute; inset: 0; border-radius: 18px; box-shadow: 0 16px 32px rgba(6, 51, 26, .3); transition: transform .38s ease-in, opacity 0s linear .38s; }
+.dcback { transform: rotateY(0deg); opacity: 1; transition-timing-function: ease-out, linear; transition-delay: .38s, .38s; }
+.dcfront { transform: rotateY(-90deg); opacity: 0; pointer-events: none; }
+.dcflip.is-open .dcback { transform: rotateY(90deg); opacity: 0; transition-timing-function: ease-in, linear; transition-delay: 0s, .38s; }
+.dcflip.is-open .dcfront { transform: rotateY(0deg); opacity: 1; transition-timing-function: ease-out, linear; transition-delay: .38s, .38s; }
 .dc__hint { text-align: center; margin-top: 14px; }
-@media (prefers-reduced-motion: reduce) { .dcflip__in { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dcface { transition: none !important; } }
 /* ---------- daily nudge ---------- */
 .nudge { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 10px; right: 10px; z-index: 60; transform: translateY(-160%); transition: transform .5s cubic-bezier(.2, .9, .3, 1.1); pointer-events: none; }
 .nudge.is-on { transform: none; pointer-events: auto; }
