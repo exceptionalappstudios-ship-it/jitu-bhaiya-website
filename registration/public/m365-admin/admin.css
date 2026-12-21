@@ -174,3 +174,16 @@ tr:last-child td { border-bottom: 0; }
 .fdot.is-on { border: 1.5px solid var(--green); background: var(--green-tint); color: var(--emerald); }
 .tag--red { background: #fde4df; color: var(--danger); }
 @media (max-width: 860px) { .tiles--3 { grid-template-columns: 1fr 1fr; } .fbar { grid-template-columns: 84px minmax(0, 1fr) 60px; } }
+
+/* achievements + goal progress */
+.pg { flex-wrap: wrap; }
+.pg__bar { flex: 1 1 160px; max-width: 320px; height: 12px; border-radius: 999px; background: var(--ivory-deep); overflow: hidden; }
+.pg__bar i { display: block; height: 100%; border-radius: 999px; background: var(--green); }
+.pg__bar--mid i { background: var(--gold); } .pg__bar--low i { background: #e2553f; }
+.pg__pct { flex: none; width: 48px; text-align: right; font-family: var(--font-display); font-size: 24px; color: var(--emerald); }
+.tag--high { background: var(--green-tint); color: var(--emerald); } .tag--mid { background: var(--gold-tint); color: #6b4e00; } .tag--low { background: #fde4df; color: var(--danger); }
+.tile--high { border-top: 5px solid var(--green); } .tile--mid { border-top: 5px solid var(--gold); } .tile--low { border-top: 5px solid #e2553f; }
+.note { margin-top: 16px; display: flex; gap: 10px; align-items: flex-start; background: var(--gold-tint); border-color: rgba(185, 124, 0, .3); font-weight: 600; font-size: 14px; }
+.note .ic { margin-top: 2px; color: #6b4e00; }
+.tabs { flex-wrap: wrap; }
+@media (max-width: 860px) { .tabs { display: flex; flex-direction: column; } .tabs button + button { border-left: 0; border-top: 1.5px solid var(--line); } .pg__bar { order: 5; flex-basis: 100%; max-width: none; } }

@@ -19,6 +19,8 @@ const PATHS = {
   clip: 'M8 12.5l6-6a3 3 0 0 1 4.2 4.2l-7.5 7.5a4.5 4.5 0 0 1-6.4-6.4L11 5',
   plus: 'M12 5v14 M5 12h14',
   pulse: 'M3 12h4l3-7 4 14 3-7h4',
+  star: 'M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z',
+  flag: 'M6 21V4 M6 4h11l-2.5 4.5L17 13H6',
 };
 const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
 
@@ -26,7 +28,7 @@ const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><pat
 const FEATURES = [['goals', 'Goals'], ['todo', 'To-do'], ['habits', 'Habits'], ['connect', 'Connect'], ['review', 'Reflection']];
 const P = (id, name, av, city, joined, seen, days, used) => ({ id, name, av, city, joined, seen, days, used: used.split(' ').filter(Boolean), nudged: false, phone: `98XXX XXX${id.slice(1).padStart(2, '0')}` });
 const state = {
-  tab: 'overview', convId: null, peopleTab: 'in', q: '',
+  tab: 'overview', convId: null, winFilter: 'both', draft: '', peopleTab: 'in', q: '',
   seats: 150,
   people: [
     P('p1', 'Riya', '', 'Vadodara', '21 Dec', 'Today', 0, 'goals todo habits connect review'), P('p2', 'Amit', 'b', 'Vadodara', '20 Dec', 'Today', 0, 'todo habits connect'),
@@ -62,6 +64,15 @@ const state = {
   pointers: ['Every little step gets you closer to your goal.'],
 };
 const TEAM = { id: 'team', name: 'Team MAGIC 365', av: 'd' };
+// Goal progress per person: how many goals they set and the overall percent done. Never the goals themselves.
+const PROGRESS = { p1: [5, 92], p2: [4, 74], p3: [6, 61], p4: [3, 38], p5: [2, 10], p6: [0, 0] };
+const BANDS = [
+  { id: 'high', label: 'Celebrate', sub: '90% and above', min: 90, act: 'Congratulate', text: 'Congratulations! You have almost completed your goals for the year. So proud of you.' },
+  { id: 'mid', label: 'Boost', sub: '50% to 89%', min: 50, act: 'Boost', text: 'You are well on your way. Keep going, one step every day.' },
+  { id: 'low', label: 'Needs help', sub: 'Below 50%', min: 0, act: 'Offer help', text: 'How are your goals going? Tell me where you are stuck and we will work on it together.' },
+];
+const prog = (p) => PROGRESS[p.id] || [0, 0];
+const bandOf = (p) => BANDS.find((b) => prog(p)[1] >= b.min);
 const person = (id) => (id === 'team' ? TEAM : state.people.find((p) => p.id === id));
 const av = (p) => `<span class="av ${p.av ? `av--${p.av}` : ''}">${esc(p.name[0])}</span>`;
 const waiting = () => state.convs.reduce((n, c) => n + c.unread, 0);
@@ -69,7 +80,7 @@ let toastTimer;
 const toast = (text) => { const el = $('#toast'); el.textContent = text; el.classList.add('is-on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('is-on'), 2200); };
 const SAVED = 'Done in this preview only';
 
-const TABS = [['overview', 'Overview', 'home'], ['activity', 'Activity', 'pulse'], ['messages', 'Messages', 'chat'], ['community', 'Community', 'people'], ['announce', 'Announcements', 'bell'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
+const TABS = [['overview', 'Overview', 'home'], ['activity', 'Activity', 'pulse'], ['wins', 'Achievements', 'star'], ['progress', 'Goal progress', 'flag'], ['messages', 'Messages', 'chat'], ['community', 'Community', 'people'], ['announce', 'Announcements', 'bell'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
 const head = (title, sub, right = '') => `<header class="head"><div><h1 class="display">${esc(title)}</h1><p>${esc(sub)}</p></div>${right}</header>`;
 
 function overview() {
@@ -90,7 +101,7 @@ function overview() {
     </section>
     <div class="card privacy">
       <div class="yes"><h3>${icon('check')}What the team can see</h3><ul>
-        ${['Messages a participant sends to Jitu bhaiya', 'Achievements and posts shared with the community', 'Name, photo and phone number, to manage access', 'When the app was opened and which features were used'].map((x) => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul></div>
+        ${['Messages a participant sends to Jitu bhaiya', 'Achievements and posts shared with the community', 'Name, photo and phone number, to manage access', 'When the app was opened and which features were used', 'Overall goal progress as a percent'].map((x) => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul></div>
       <div class="no"><h3>${icon('lock')}Always private to the participant</h3><ul>
         ${['What their goals and milestones are', 'What is on their to-do list', 'Which habits they keep, and their streaks', 'Gratitude journal entries', 'Weekly reflection answers'].map((x) => `<li>${icon('x')}<span>${x}</span></li>`).join('')}</ul>
         <p class="muted" style="margin-top:8px">The team sees that a feature was used, never what is inside it.</p></div>
@@ -103,7 +114,7 @@ function messages() {
   const thread = open ? `
     <div class="thread__head"><button type="button" class="btn btn--quiet btn--sm thread__back" data-act="conv-back">${icon('back')}All</button>${av(person(open.who))}<div><b>${esc(person(open.who).name)}</b><div class="muted">${esc(person(open.who).city)} · ${esc(person(open.who).phone)}</div></div></div>
     <div class="thread__body" id="thread">${open.msgs.map((m) => `<div class="bub ${m.from === 't' ? 'bub--team' : ''}">${m.ach ? '<span class="tag tag--gold">Achievement</span><br>' : ''}${esc(m.text)}${m.file ? `<br><span class="bub__file">${icon('clip')}${esc(m.file)}</span>` : ''}<small>${m.from === 't' ? 'Jitu bhaiya · ' : ''}${esc(m.at)}</small></div>`).join('')}</div>
-    <form class="reply" data-form="reply"><textarea id="reply-input" rows="1" placeholder="Reply as Jitu bhaiya" aria-label="Reply"></textarea><button class="btn" type="submit">${icon('send')}Send</button></form>`
+    <form class="reply" data-form="reply"><textarea id="reply-input" rows="1" placeholder="Reply as Jitu bhaiya" aria-label="Reply">${esc(state.draft)}</textarea><button class="btn" type="submit">${icon('send')}Send</button></form>`
     : '<p class="empty" style="margin:auto">Choose a conversation to read and reply.</p>';
   return `${head('Messages', 'Private messages participants sent to Jitu bhaiya. Only the people he authorises can read and reply.')}
     <div class="card inbox ${open ? 'has-open' : ''}"><ul class="rows inbox__list">${list}</ul><div class="thread">${thread}</div></div>`;
@@ -160,7 +171,29 @@ function activity() {
       <div class="card"><table><thead><tr><th>Name</th><th>Opened the app</th><th>Used this week</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted" style="margin-top:10px">A nudge is a friendly notification from the team, for example "We miss you. Take two minutes for today's habits." A message opens a private chat.</p></section>`;
 }
-const VIEWS = { overview, activity, messages, community, announce, pointers, people };
+function wins() {
+  const mine = state.convs.flatMap((c) => c.msgs.filter((m) => m.ach).map((m) => ({ p: person(c.who), text: m.text, at: m.at, file: m.file, to: 'jitu', conv: c.id })));
+  const all = state.posts.filter((x) => !x.team && !x.hidden).map((x) => ({ p: person(x.who), text: x.text, at: x.at, to: 'all', cheers: x.cheers }));
+  const list = [...mine, ...all].filter((w) => state.winFilter === 'both' || w.to === state.winFilter);
+  const tab = (id, label, n) => `<button type="button" data-act="win-filter" data-f="${id}" aria-pressed="${state.winFilter === id}">${label} <i class="badge">${n}</i></button>`;
+  return `${head('Achievements', 'Every achievement participants chose to share, with Jitu bhaiya privately or with the whole community.')}
+    <div style="margin-bottom:14px"><div class="tabs">${tab('both', 'All', mine.length + all.length)}${tab('jitu', 'Shared with Jitu bhaiya', mine.length)}${tab('all', 'Shared with community', all.length)}</div></div>
+    <div class="card">${list.length ? `<ul class="rows">${list.map((w) => `<li class="post">${av(w.p)}<div class="post__main"><div class="post__top"><b>${esc(w.p.name)}</b><span class="tag ${w.to === 'jitu' ? 'tag--green' : 'tag--gold'}">${w.to === 'jitu' ? 'To Jitu bhaiya' : 'Community'}</span><span class="when">${esc(w.at)}</span></div><p>${esc(w.text)}</p>${w.file ? `<span class="bub__file" style="margin:0 0 8px">${icon('clip')}${esc(w.file)}</span>` : ''}<div class="post__foot">${w.to === 'all' ? `<span>${icon('heart')}${w.cheers} cheers</span>` : ''}<button type="button" class="btn btn--quiet btn--sm" data-act="msg-person" data-id="${w.p.id}" data-text="Congratulations! So happy to see this.">${icon('star')}Congratulate</button></div></div></li>`).join('')}</ul>` : '<p class="empty">Nothing shared here yet.</p>'}</div>`;
+}
+function progress() {
+  const withGoals = state.people.filter((p) => prog(p)[0] > 0);
+  const none = state.people.filter((p) => prog(p)[0] === 0);
+  const groups = BANDS.map((b) => { const ppl = withGoals.filter((p) => bandOf(p) === b).sort((x, y) => prog(y)[1] - prog(x)[1]); return `
+    <section class="sec"><div class="sec__row"><h2>${b.label} <span class="muted" style="font-family:var(--font-body);text-transform:none">${b.sub}</span></h2><span class="tag tag--${b.id}">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span></div>
+      <div class="card">${ppl.length ? `<ul class="rows">${ppl.map((p) => `<li class="row pg">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>${prog(p)[0]} goals set</span></span><div class="pg__bar pg__bar--${b.id}"><i style="width:${prog(p)[1]}%"></i></div><b class="pg__pct">${prog(p)[1]}%</b><button type="button" class="btn ${b.id === 'high' ? '' : 'btn--quiet'} btn--sm" data-act="msg-person" data-id="${p.id}" data-text="${esc(b.text)}">${icon(b.id === 'high' ? 'star' : 'chat')}${b.act}</button></li>`).join('')}</ul>` : '<p class="empty">No one here right now.</p>'}</div></section>`; }).join('');
+  const tile = (b) => `<div class="card tile tile--${b.id}"><b>${withGoals.filter((p) => bandOf(p) === b).length}<i>/${state.people.length}</i></b><span>${b.label}: ${b.sub}</span></div>`;
+  return `${head('Goal progress', 'How far each person is with their goals for the year, as one percent. You see the number, never the goals.')}
+    <div class="tiles tiles--3">${BANDS.map(tile).join('')}</div>
+    <p class="card pad note">${icon('lock')}<span>For this to be fair, the app will tell participants clearly: "Jitu bhaiya can see your overall progress percent, so he can cheer you on. Your goals stay private." It is not switched on anywhere yet.</span></p>
+    ${groups}
+    ${none.length ? `<section class="sec"><h2>No goals set yet</h2><div class="card"><ul class="rows">${none.map((p) => `<li class="row">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>Has not added a goal</span></span><button type="button" class="btn btn--quiet btn--sm" data-act="nudge" data-id="${p.id}">${icon('bell')}${p.nudged ? 'Nudge sent' : 'Nudge'}</button></li>`).join('')}</ul></div></section>` : ''}`;
+}
+const VIEWS = { wins, progress, overview, activity, messages, community, announce, pointers, people };
 function render() {
   const counts = { messages: waiting(), people: state.requests.length };
   $('#nav').innerHTML = TABS.map(([id, label, ic]) => `<button type="button" data-act="tab" data-tab="${id}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${counts[id] ? `<i class="badge">${counts[id]}</i>` : ''}</button>`).join('');
@@ -171,9 +204,10 @@ function render() {
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
-  if (a === 'tab') { state.tab = el.dataset.tab; state.convId = null; window.scrollTo(0, 0); }
+  if (a === 'tab') { state.tab = el.dataset.tab; state.convId = null; state.draft = ''; window.scrollTo(0, 0); }
   else if (a === 'conv') { state.tab = 'messages'; state.convId = el.dataset.id; state.convs.find((c) => c.id === state.convId).unread = 0; }
   else if (a === 'conv-back') state.convId = null;
+  else if (a === 'win-filter') state.winFilter = el.dataset.f;
   else if (a === 'nudge') { const p = person(el.dataset.id); p.nudged = true; toast(`Nudge sent to ${p.name} (preview only)`); }
   else if (a === 'nudge-all') { const q = quiet().filter((p) => !p.nudged); q.forEach((p) => { p.nudged = true; }); toast(`Nudge sent to ${q.length} people (preview only)`); }
   else if (a === 'post-hide') { const x = state.posts.find((k) => k.id === el.dataset.id); x.hidden = !x.hidden; toast(x.hidden ? 'Hidden from the community' : 'Showing again'); }
@@ -187,7 +221,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'msg-person') {
     let c = state.convs.find((k) => k.who === el.dataset.id);
     if (!c) { c = { id: `c${Date.now()}`, who: el.dataset.id, unread: 0, msgs: [] }; state.convs.unshift(c); }
-    state.tab = 'messages'; state.convId = c.id;
+    state.tab = 'messages'; state.convId = c.id; state.draft = el.dataset.text || '';
   }
   render();
 });
@@ -195,7 +229,7 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target.dataset.form;
   const val = (id) => $(id).value.trim();
-  if (f === 'reply') { const text = val('#reply-input'); if (!text) return; state.convs.find((c) => c.id === state.convId).msgs.push({ from: 't', text, at: 'Just now' }); toast(SAVED); }
+  if (f === 'reply') { const text = val('#reply-input'); if (!text) return; state.draft = ''; state.convs.find((c) => c.id === state.convId).msgs.push({ from: 't', text, at: 'Just now' }); toast(SAVED); }
   else if (f === 'post') { const text = val('#post-input'); if (!text) return; state.posts.unshift({ id: `u${Date.now()}`, who: 'team', text, at: 'Just now', cheers: 0, hidden: false, team: true }); toast(SAVED); }
   else if (f === 'ann') { const title = val('#ann-title'); const body = val('#ann-body'); if (!title || !body) { toast('Add a title and a message'); return; } state.anns.unshift({ id: `a${Date.now()}`, title, body, at: 'Just now' }); toast(SAVED); }
   else if (f === 'ptr') { const text = val('#ptr-input'); if (!text) return; state.pointers.push(text); toast(SAVED); }
