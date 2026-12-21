@@ -292,6 +292,7 @@ function more() {
     <div class="card more"><ul class="rows">${TABS.filter(([id]) => !MAIN.includes(id)).map(([id, label, ic]) => `<li><button type="button" class="row" data-act="tab" data-tab="${id}"><span class="nt">${icon(ic)}</span><span>${label}</span>${counts[id] ? `<i class="badge">${counts[id]}</i>` : ''}<span class="chev">${icon('chev')}</span></button></li>`).join('')}</ul></div>`;
 }
 const wide = window.matchMedia('(min-width: 861px)');
+const roomy = window.matchMedia('(min-width: 480px)'); // wider than a phone: the phone view sits in a phone frame, on tablets too
 const narrow = () => state.phone || !wide.matches;
 const VIEWS = { card, nudges, more, wins, progress, overview, activity, messages, community, announce, pointers, people };
 function render() {
@@ -299,7 +300,7 @@ function render() {
   const isNarrow = narrow();
   if (!isNarrow && state.tab === 'more') state.tab = 'overview';
   document.body.classList.toggle('narrow', isNarrow);
-  document.body.classList.toggle('framed', state.phone && wide.matches);
+  document.body.classList.toggle('framed', roomy.matches && (state.phone || !wide.matches));
   $('#pbar').innerHTML = wide.matches ? `<span>Preview · sample data · not live</span><div class="pbar__seg"><button type="button" data-act="view" data-v="phone" aria-pressed="${state.phone}">Phone app</button><button type="button" data-act="view" data-v="wide" aria-pressed="${!state.phone}">Computer</button></div>` : '<span>Preview · sample data · not live</span>';
   const btn = (id, label, ic, on, n) => `<button type="button" data-act="tab" data-tab="${id}" ${on ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`;
   $('#nav').innerHTML = isNarrow
@@ -374,3 +375,4 @@ document.addEventListener('input', (e) => {
 });
 render();
 wide.addEventListener('change', render);
+roomy.addEventListener('change', render);
