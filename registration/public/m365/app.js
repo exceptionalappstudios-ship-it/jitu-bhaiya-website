@@ -273,6 +273,18 @@ function musicPlay(mood) {
     music = { mood, out, nodes, timer: setInterval(tick, d.step * 1000) }; tick();
   } catch { music = null; /* no sound on this device */ }
 }
+// Phones only let sound start from a touch. The first touch anywhere wakes the sound, so music and chimes can follow.
+function soundUnlock() {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume();
+    const s = audio.createBufferSource(); s.buffer = audio.createBuffer(1, 1, 22050); s.connect(audio.destination); s.start(0);
+  } catch { /* no sound on this device */ }
+}
+['touchend', 'pointerup', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, soundUnlock, { capture: true, passive: true }));
+// Says honestly whether sound is coming out, so a silent phone is not a mystery.
+const soundState = () => (!audio ? 'none' : audio.state === 'running' ? (music ? 'playing' : 'ready') : 'blocked');
+function soundNote() { const el = $('#snd-note'); if (!el) return; const k = soundState(); el.textContent = t(`viz.snd.${k}`); el.dataset.k = k; }
+setInterval(soundNote, 700);
 // Keeps the music in step with the screen: plays the open goal's mood while Visualise is open, silent everywhere else.
 function musicSync(vizOn) { if (vizOn && musicOn() && vizGoal()) musicPlay(goalMood(vizGoal())); else musicStop(); }
 // Daily nudge: one in the morning to start the day (a different part of the app each weekday), one in the evening to close it.
@@ -1583,6 +1595,7 @@ function sheetHtml() {
       <p class="hint">${esc(t('viz.music.hint'))}</p>
       <button type="button" class="switchrow" data-act="viz-music-on" aria-pressed="${musicOn()}">${icon('music')}<span>${esc(t('viz.music.on'))}</span><i class="switch"></i></button>
       ${musicOn() ? `<div class="moods">${MOOD_KEYS.map((k) => `<button type="button" class="mood mood--${k} ${k === cur ? 'is-on' : ''}" data-act="viz-mood" data-mood="${k}" aria-pressed="${k === cur}"><span class="mood__dot">${k === cur ? '<span class="viz__eq"><i></i><i></i><i></i></span>' : icon('play')}</span><span class="mood__txt"><b>${esc(t(`viz.mood.${k}`))}</b><small>${esc(t(`viz.mood.${k}.d`))}${k === auto ? ` · ${esc(t('viz.music.auto', { area: areaName(g.area) }))}` : ''}</small></span>${k === cur ? icon('check') : ''}</button>`).join('')}</div>` : ''}
+      <p class="hint hint--sm sndnote" id="snd-note" data-k="${soundState()}">${esc(t(`viz.snd.${soundState()}`))}</p>
       <button type="button" class="btn" data-act="close">${esc(t('viz.music.done'))}</button>`; }
   if (state.sheet === 'viz-pic') return `${head(t('viz.pic'))}
     <button type="button" class="btn" data-act="viz-photos">${icon('camera')}${esc(t('viz.photos'))}</button>
