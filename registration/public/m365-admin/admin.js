@@ -16,6 +16,8 @@ const PATHS = {
   heart: 'M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.4-7 10-7 10z',
   send: 'M4 12l16-8-6 16-3-6z',
   back: 'M15 5l-7 7 7 7',
+  chev: 'M9 5l7 7-7 7',
+  dots: 'M5 12h.01 M12 12h.01 M19 12h.01',
   clip: 'M8 12.5l6-6a3 3 0 0 1 4.2 4.2l-7.5 7.5a4.5 4.5 0 0 1-6.4-6.4L11 5',
   plus: 'M12 5v14 M5 12h14',
   pulse: 'M3 12h4l3-7 4 14 3-7h4',
@@ -28,7 +30,7 @@ const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><pat
 const FEATURES = [['goals', 'Goals'], ['todo', 'To-do'], ['habits', 'Habits'], ['connect', 'Connect'], ['review', 'Reflection']];
 const P = (id, name, av, city, joined, seen, days, used) => ({ id, name, av, city, joined, seen, days, used: used.split(' ').filter(Boolean), nudged: false, phone: `98XXX XXX${id.slice(1).padStart(2, '0')}` });
 const state = {
-  tab: 'overview', convId: null, winFilter: 'both', draft: '', peopleTab: 'in', q: '',
+  phone: true, tab: 'overview', convId: null, winFilter: 'both', draft: '', peopleTab: 'in', q: '',
   seats: 150,
   people: [
     P('p1', 'Riya', '', 'Vadodara', '21 Dec', 'Today', 0, 'goals todo habits connect review'), P('p2', 'Amit', 'b', 'Vadodara', '20 Dec', 'Today', 0, 'todo habits connect'),
@@ -196,10 +198,28 @@ function progress() {
     ${groups}
     ${none.length ? `<section class="sec"><h2>No goals set yet</h2><div class="card"><ul class="rows">${none.map((p) => `<li class="row">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>Has not added a goal</span></span><button type="button" class="btn btn--quiet btn--sm" data-act="nudge" data-id="${p.id}">${icon('bell')}${p.nudged ? 'Nudge sent' : 'Nudge'}</button></li>`).join('')}</ul></div></section>` : ''}`;
 }
-const VIEWS = { wins, progress, overview, activity, messages, community, announce, pointers, people };
+// Phone view: four main tabs and "More" for the rest.
+const MAIN = ['overview', 'activity', 'messages', 'progress'];
+const SHORT = { overview: 'Home', activity: 'Activity', messages: 'Messages', progress: 'Goals' };
+function more() {
+  const counts = { people: state.requests.length };
+  return `${head('More', 'Everything else in the console.')}
+    <div class="card more"><ul class="rows">${TABS.filter(([id]) => !MAIN.includes(id)).map(([id, label, ic]) => `<li><button type="button" class="row" data-act="tab" data-tab="${id}"><span class="nt">${icon(ic)}</span><span>${label}</span>${counts[id] ? `<i class="badge">${counts[id]}</i>` : ''}<span class="chev">${icon('chev')}</span></button></li>`).join('')}</ul></div>`;
+}
+const wide = window.matchMedia('(min-width: 861px)');
+const narrow = () => state.phone || !wide.matches;
+const VIEWS = { more, wins, progress, overview, activity, messages, community, announce, pointers, people };
 function render() {
   const counts = { messages: waiting(), people: state.requests.length };
-  $('#nav').innerHTML = TABS.map(([id, label, ic]) => `<button type="button" data-act="tab" data-tab="${id}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${counts[id] ? `<i class="badge">${counts[id]}</i>` : ''}</button>`).join('');
+  const isNarrow = narrow();
+  if (!isNarrow && state.tab === 'more') state.tab = 'overview';
+  document.body.classList.toggle('narrow', isNarrow);
+  document.body.classList.toggle('framed', state.phone && wide.matches);
+  $('#pbar').innerHTML = wide.matches ? `<span>Preview · sample data · not live</span><div class="pbar__seg"><button type="button" data-act="view" data-v="phone" aria-pressed="${state.phone}">Phone app</button><button type="button" data-act="view" data-v="wide" aria-pressed="${!state.phone}">Computer</button></div>` : '<span>Preview · sample data · not live</span>';
+  const btn = (id, label, ic, on, n) => `<button type="button" data-act="tab" data-tab="${id}" ${on ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${n ? `<i class="badge">${n}</i>` : ''}</button>`;
+  $('#nav').innerHTML = isNarrow
+    ? TABS.filter(([id]) => MAIN.includes(id)).map(([id, , ic]) => btn(id, SHORT[id], ic, state.tab === id, counts[id])).join('') + btn('more', 'More', 'dots', !MAIN.includes(state.tab), counts.people)
+    : TABS.map(([id, label, ic]) => btn(id, label, ic, state.tab === id, counts[id])).join('');
   $('#main').innerHTML = VIEWS[state.tab]();
   const th = $('#thread'); if (th) th.scrollTop = th.scrollHeight;
 }
@@ -211,8 +231,9 @@ document.addEventListener('click', (e) => {
     $('#peek').innerHTML = `<div class="peek__box" role="dialog" aria-modal="true" aria-label="${esc(el.dataset.file)}"><div class="peek__head"><div><b>${esc(el.dataset.who)}</b><span>${esc(el.dataset.file)}</span></div><button type="button" class="peek__x" data-act="peek-close" aria-label="Close">${icon('x')}</button></div><div class="peek__img"><span>Sample photo</span><small>The participant's real photo shows here</small></div><p>${esc(el.dataset.text)}</p></div>`;
     $('#peek').hidden = false; return;
   }
+  if (a === 'view') { state.phone = el.dataset.v === 'phone'; render(); return; }
   if (a === 'peek-close') { $('#peek').hidden = true; return; }
-  if (a === 'tab') { state.tab = el.dataset.tab; state.convId = null; state.draft = ''; window.scrollTo(0, 0); }
+  if (a === 'tab') { state.tab = el.dataset.tab; state.convId = null; state.draft = ''; window.scrollTo(0, 0); $('#main').scrollTop = 0; }
   else if (a === 'conv') { state.tab = 'messages'; state.convId = el.dataset.id; state.convs.find((c) => c.id === state.convId).unread = 0; }
   else if (a === 'conv-back') state.convId = null;
   else if (a === 'win-filter') state.winFilter = el.dataset.f;
@@ -251,3 +272,4 @@ document.addEventListener('input', (e) => {
   const s = $('#search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length);
 });
 render();
+wide.addEventListener('change', render);
