@@ -183,7 +183,7 @@ const DC_STYLES = 6;
 const symSvg = (k) => `<svg class="dc__sym" viewBox="0 0 48 48" aria-hidden="true"><path d="${SYM[k] || SYM.star}"/></svg>`;
 const DC_STAR = '<svg class="dcback__star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z"/></svg>';
 const dcSize = (text) => (text.length < 36 ? 'xl' : text.length < 70 ? 'l' : text.length < 120 ? 'm' : 's');
-const dayCard = () => (state.data.cards || []).at(-1);
+const dayCard = () => (state.data.cards || []).filter((c) => isoDay(c.at) === todayISO()).at(-1); // only a card sent today; on a day with none, nothing about it is shown
 const cardOpen = (c) => (state.data.cardsOpen ||= []).includes(c.id);
 // The face: a small symbol, the message set in that card's own style, and who it is from.
 const cardFace = (c) => { const text = tx(c.text); return `<span class="dc dc--s${c.style % DC_STYLES} dc--${dcSize(text)}">${symSvg(c.symbol)}<span class="dc__text">${esc(text)}</span><span class="dc__by"><i></i>${esc(t('cn.jitu'))}<i></i></span></span>`; };
