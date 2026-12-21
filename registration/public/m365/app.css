@@ -1037,3 +1037,4 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 .jrow > .ic { flex: none; width: 18px; height: 18px; color: var(--ink-soft); }
 .sheet .dcsec { flex: none; padding-bottom: 8px; }
 .sheet .dcflip { width: min(78%, 300px); }
+.link--danger { color: var(--danger); align-self: flex-start; margin-top: 6px; font-size: 13.5px; }

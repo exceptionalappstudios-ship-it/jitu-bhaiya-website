@@ -1474,7 +1474,7 @@ function sheetHtml() {
   if (state.sheet === 'msg-form' && state.msgForm) return `${head(t('share.title'))}${msgFormHtml()}`;
   if (state.sheet === 'area-names') return `${head(t('area.rename'))}
     <form class="gform" data-form="area-names" novalidate>
-      ${allAreas().map((a) => `<div class="field"><label for="an-${a}">${esc(AREAS.includes(a) ? t(`area.${a}`) : t('area.yours.one'))}</label><input id="an-${a}" data-area="${a}" maxlength="24" value="${esc(areaName(a))}" autocomplete="off" /></div>`).join('')}
+      ${allAreas().map((a) => `<div class="field"><label for="an-${a}">${esc(AREAS.includes(a) ? t(`area.${a}`) : t('area.yours.one'))}</label><input id="an-${a}" data-area="${a}" maxlength="24" value="${esc(areaName(a))}" autocomplete="off" />${AREAS.includes(a) ? '' : `<button type="button" class="link link--danger" data-act="area-del" data-id="${a}" data-ask="1">${esc(t('area.remove'))}</button>`}</div>`).join('')}
       <p class="hint hint--sm">${esc(t('area.rename.hint'))}</p>
       <button class="btn" type="submit">${esc(t('focus.save'))}</button>
     </form>`;
@@ -1747,7 +1747,10 @@ function act(el) {
   else if (a === 'area-names') state.sheet = 'area-names';
   else if (a === 'area-del') { // goals and habits in it move back to Personal
     const id = el.dataset.id;
+    if (el.dataset.ask && !el.dataset.sure) { el.dataset.sure = '1'; el.textContent = t('area.remove.sure'); return; } // a second tap confirms
+    if (state.goalFilter === id) state.goalFilter = 'all';
     state.data.customAreas = ownAreas().filter((c) => c.id !== id);
+    toast(t('area.removed'));
     [...state.data.goals, ...state.data.habits].forEach((x) => { if (x.area === id) x.area = 'personal'; });
   }
   else if (a === 'add-open') state.adding = el.dataset.kind;
