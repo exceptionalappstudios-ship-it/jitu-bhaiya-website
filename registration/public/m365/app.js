@@ -143,7 +143,11 @@ function noteCard() { // the newest announcement; before the session, the welcom
       ${secHead(t('note.title'))}
       <div class="card note">
         <span class="note__tag">${esc(t('note.sample'))}</span>
-        ${a ? `<h3 class="note__title">${esc(tx(a.title))}</h3><p class="note__text">${esc(tx(a.body))}</p>${videoCard(a)}` : `<p class="note__text">${esc(t('up.none'))}</p>`}
+        ${a ? `<h3 class="note__title">${esc(tx(a.title))}</h3><p class="note__text">${esc(tx(a.body))}</p>` : `<p class="note__text">${esc(t('up.none'))}</p>`}
+        ${state.view === 'today' && (dayCard() || a?.video) ? `<div class="jrows">
+          ${dayCard() ? `<button type="button" class="jrow" data-act="card-open"><span class="jrow__ic">${icon('spark')}</span><span class="jrow__text"><b>${esc(t('dc.title'))}</b><small>${esc(t(cardOpen(dayCard()) ? 'dc.row.seen' : 'dc.row'))}</small></span>${cardOpen(dayCard()) ? '' : '<i class="jrow__dot"></i>'}${icon('go')}</button>` : ''}
+          ${a?.video ? `<button type="button" class="jrow" data-act="video-open" data-mid="${a.id}"><span class="jrow__ic jrow__ic--vid">${icon('play')}</span><span class="jrow__text"><b>${esc(t('vid.label'))}</b><small>${esc(a.video.length || t('vid.play'))}</small></span>${icon('go')}</button>` : ''}
+        </div>` : ''}
         ${state.view === 'today' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="chat" data-id="jitu">${icon('connect')}${esc(t('note.msg'))}</button>` : ''}
       </div>
     </section>`;
@@ -186,11 +190,11 @@ const cardFace = (c) => { const text = tx(c.text); return `<span class="dc dc--s
 function cardSection() { // face down until the person taps it, like drawing a card
   const c = dayCard(); if (!c) return '';
   const open = cardOpen(c);
-  return `<section class="dcsec">${secHead(t('dc.title'), shortDay(c.at.slice(0, 10)))}
+  return `<div class="dcsec">
     <button type="button" class="dcflip ${open ? 'is-open' : ''}" data-act="card-flip" aria-label="${esc(t('dc.aria'))}">
       <span class="dcflip__in"><span class="dcface dcback"><span class="dcback__in">${DC_STAR}<b>MAGIC 365</b><small>${esc(t('dc.back'))}</small></span></span><span class="dcface dcfront">${cardFace(c)}</span></span>
     </button>
-    <p class="hint hint--sm dc__hint">${esc(t(open ? 'dc.opened' : 'dc.tap'))}${c.sample ? ` · ${esc(t('dc.sample'))}` : ''}</p></section>`;
+    <p class="hint hint--sm dc__hint">${esc(t(open ? 'dc.opened' : 'dc.tap'))}${c.sample ? ` · ${esc(t('dc.sample'))}` : ''}</p></div>`;
 }
 // A soft chime made in the browser, so there is no sound file to load.
 let audio;
@@ -284,7 +288,6 @@ function homeToday() {
       <div class="focus"><p class="eyebrow">${esc(t('ptr.label'))}</p><div class="focus__row"><p class="focus__text">${esc(tx(data.pointers[(dayN - 1) % data.pointers.length]))}</p></div></div>
     </header>
     <div class="body">
-      ${cardSection()}
       <section>
         ${secHead(t('pri.title'), pris.length ? t('count', { d: priDone, n: pris.length }) : '')}
         <div class="card">${pris.length ? `<ul class="rows">${priorities}</ul>` : `<p class="empty">${esc(t('pri.none'))}</p>`}
@@ -1415,7 +1418,7 @@ function notifs() {
   const today = todayISO();
   const out = [];
   if (nudgeSet().on) { const n = dayNudge(); out.push({ id: n.id, ic: 'bell', title: n.title, text: n.text, when: n.when, go: n.go }); }
-  const card = dayCard(); if (card) out.push({ id: `card-${card.id}`, ic: 'spark', title: t('dc.title'), text: t('nt.card'), when: clock(card.at), go: 'home' });
+  const card = dayCard(); if (card) out.push({ id: `card-${card.id}`, ic: 'spark', title: t('dc.title'), text: t('nt.card'), when: clock(card.at), go: 'card' });
   state.data.conversations.forEach((c) => { // new messages, one line per chat
     if (!c.unread) return;
     const last = c.messages.filter((m) => m.from !== 'me').at(-1);
@@ -1444,6 +1447,7 @@ function sheetHtml() {
     return `${head(t('quick.title'))}<ul class="quick">${items.map(([k, ic, tab]) => `
       <li><button type="button" data-act="quick" data-k="${k}" data-tab="${tab}">${icon(ic)}<span>${esc(t(`quick.${k}`))}</span>${icon('go', 'go')}</button></li>`).join('')}</ul>`;
   }
+  if (state.sheet === 'card') return `${head(t('dc.title'))}${cardSection()}`;
   if (state.sheet === 'profile') {
     const u = state.data.user;
     return `${head(t('prof.title'))}
@@ -1613,6 +1617,7 @@ function act(el) {
     const h = el.parentNode.querySelector('.dc__hint'); if (h) h.textContent = `${t(was ? 'dc.tap' : 'dc.opened')}${c.sample ? ` · ${t('dc.sample')}` : ''}`;
     return;
   }
+  else if (a === 'card-open') state.sheet = 'card';
   else if (a === 'ng-on') nudgeSet().on = !nudgeSet().on;
   else if (a === 'ng-sound') { nudgeSet().sound = !nudgeSet().sound; if (nudgeSet().sound) chime(); }
   else if (a === 'ng-time') nudgeSet().time = el.dataset.time;
@@ -1626,7 +1631,7 @@ function act(el) {
     const [kind, id] = el.dataset.go.split(':');
     Object.assign(state, { sheet: null, review: false, vision: false, goalId: null, habId: null, convId: null });
     hideNudge();
-    if (kind === 'chat') { state.tab = 'connect'; openChat(id); } else if (kind === 'tab') state.tab = id; else if (kind === 'vision') { state.tab = 'home'; state.vision = true; } else if (kind === 'home') state.tab = 'home'; else { state.tab = 'home'; state.review = true; state.reviewWeek = null; }
+    if (kind === 'chat') { state.tab = 'connect'; openChat(id); } else if (kind === 'tab') state.tab = id; else if (kind === 'vision') { state.tab = 'home'; state.vision = true; } else if (kind === 'home') state.tab = 'home'; else if (kind === 'card') state.sheet = 'card'; else { state.tab = 'home'; state.review = true; state.reviewWeek = null; }
   } else if (a === 'tab' || a === 'quick') {
     Object.assign(state, { tab: el.dataset.tab, sheet: null, review: false, vision: false, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
     if (el.dataset.k === 'msg') openChat('jitu');

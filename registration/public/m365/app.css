@@ -1024,3 +1024,16 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 .nudge__streak .ic { width: 13px; height: 13px; }
 .ngset { display: grid; gap: 8px; }
 .ngset__time { display: grid; gap: 6px; font-size: 13.5px; font-weight: 700; color: var(--ink-soft); }
+
+/* slim rows on Home for the card of the day and a video: one line each, they open over the screen */
+.jrows { display: grid; gap: 8px; margin: 12px 0; }
+.jrow { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 11px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--ivory); text-align: left; }
+.jrow__ic { flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--emerald); color: var(--gold); display: grid; place-items: center; }
+.jrow__ic--vid { background: var(--gold); color: var(--emerald); }
+.jrow__ic .ic { width: 19px; height: 19px; }
+.jrow__text { flex: 1; min-width: 0; display: grid; }
+.jrow__text b { font-size: 15px; } .jrow__text small { font-size: 12.5px; color: var(--ink-soft); }
+.jrow__dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #e2553f; }
+.jrow > .ic { flex: none; width: 18px; height: 18px; color: var(--ink-soft); }
+.sheet .dcsec { flex: none; padding-bottom: 8px; }
+.sheet .dcflip { width: min(78%, 300px); }
