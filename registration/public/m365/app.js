@@ -693,6 +693,26 @@ const vbSrc = (x) => x.src || `./vb/${x.pic}.jpg`;
 const vbTile = (x, i) => (x.kind === 'word'
   ? `<button type="button" class="vb__tile vb__word vb--${x.tone || 'gold'} vb--r${i % 4}" data-act="vb-open" data-id="${x.id}"><span>${esc(tx(x.text))}</span></button>`
   : `<button type="button" class="vb__tile vb__pic vb--r${i % 4} vb--s${i % 3}" data-act="vb-open" data-id="${x.id}"><img src="${esc(vbSrc(x))}" alt="${esc(tx(x.cap) || t('vb.pic'))}" loading="lazy" />${x.cap ? `<span class="vb__cap">${esc(tx(x.cap))}</span>` : ''}</button>`);
+// Second style, "My sky": the board as a night sky. Pictures are glowing circles joined like a constellation.
+const SKY_X = [26, 70, 40, 74, 24, 62, 34, 72, 28, 66, 42, 74, 26, 60, 38, 70];
+const SKY_D = [150, 124, 136, 112, 142, 118, 130, 116, 146, 120, 132, 114, 140, 122, 128, 118];
+const SKY_STEP = 128; const SKY_TOP = 96;
+const skySpot = (i) => ({ x: SKY_X[i % 16], y: SKY_TOP + i * SKY_STEP, d: SKY_D[i % 16] });
+const vbStyle = () => state.data.visionStyle || 'wall';
+function skyBoard(v) {
+  const n = v.length + (v.length < VB_MAX ? 1 : 0);
+  const H = SKY_TOP + Math.max(0, n - 1) * SKY_STEP + 120;
+  const pts = Array.from({ length: n }, (_, i) => skySpot(i));
+  const stars = Array.from({ length: 34 }, (_, i) => `<i style="left:${(i * 37 + 11) % 97}%;top:${(i * 53 + 7) % 100}%;animation-delay:${(i % 7) * 0.5}s;${i % 5 === 0 ? 'width:4px;height:4px' : ''}"></i>`).join('');
+  const item = (x, i) => { const p = skySpot(i); const pos = `left:${p.x}%;top:${p.y}px;animation-delay:${(i % 5) * -1.3}s`;
+    return x.kind === 'word'
+      ? `<button type="button" class="sky__word" style="${pos}" data-act="vb-open" data-id="${x.id}"><span>${esc(tx(x.text))}</span></button>`
+      : `<button type="button" class="sky__orb" style="${pos};width:${p.d}px;height:${p.d}px" data-act="vb-open" data-id="${x.id}"><img src="${esc(vbSrc(x))}" alt="${esc(tx(x.cap) || t('vb.pic'))}" loading="lazy" />${x.cap ? `<span class="sky__cap">${esc(tx(x.cap))}</span>` : ''}</button>`; };
+  const add = v.length < VB_MAX ? (() => { const p = skySpot(v.length); return `<button type="button" class="sky__add" style="left:${p.x}%;top:${p.y}px" data-act="vb-add">${icon('plus')}<span>${esc(t('vb.add'))}</span></button>`; })() : '';
+  return `<div class="sky" style="height:${H}px"><div class="sky__stars">${stars}</div>
+    <svg class="sky__line" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map((p) => `${p.x},${p.y}`).join(' ')}" /></svg>
+    <span class="sky__year display">2027</span>${v.map(item).join('')}${add}</div>`;
+}
 function visionCard() {
   const v = vision();
   const pics = v.filter((x) => x.kind !== 'word').slice(0, 3);
@@ -714,7 +734,8 @@ function visionView() {
     </header>
     <div class="body">
       ${v.length ? '' : `<p class="card pad vb__hello">${esc(t('vb.hello'))}</p>`}
-      <div class="vb">${v.map(vbTile).join('')}${v.length < VB_MAX ? `<button type="button" class="vb__tile vb__add" data-act="vb-add">${icon('plus')}<span>${esc(t('vb.add'))}</span></button>` : ''}</div>
+      <div class="vbstyle" role="group" aria-label="${esc(t('vb.style'))}"><button type="button" data-act="vb-style" data-s="wall" aria-pressed="${vbStyle() === 'wall'}">${esc(t('vb.style.wall'))}</button><button type="button" data-act="vb-style" data-s="sky" aria-pressed="${vbStyle() === 'sky'}">${esc(t('vb.style.sky'))}</button></div>
+      ${vbStyle() === 'sky' ? skyBoard(v) : `<div class="vb">${v.map(vbTile).join('')}${v.length < VB_MAX ? `<button type="button" class="vb__tile vb__add" data-act="vb-add">${icon('plus')}<span>${esc(t('vb.add'))}</span></button>` : ''}</div>`}
       ${v.length ? `<button type="button" class="btn" data-act="vb-save">${icon('share')}${esc(t('vb.save'))}</button>` : ''}
     </div>`;
 }
@@ -746,7 +767,42 @@ function vbItemHtml() {
     <div class="actions"><button type="button" class="link" data-act="vb-del">${esc(t('vb.remove'))}</button></div>`;
 }
 // The board as one picture, drawn on a canvas so it can be kept in the phone's gallery.
+async function vbExportSky() {
+  const v = vision(); const W = 1080; const k = W / 360; // the phone layout, scaled up
+  const H = Math.round((SKY_TOP + Math.max(0, v.length - 1) * SKY_STEP + 150) * k) + 190;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#06331a'); bg.addColorStop(0.55, '#0b4a24'); bg.addColorStop(1, '#042413'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 160; i += 1) { g.fillStyle = `rgba(255,${i % 3 ? 255 : 220},${i % 3 ? 255 : 150},${0.25 + ((i * 7) % 10) / 16})`; g.beginPath(); g.arc((i * 397 + 31) % W, (i * 613 + 57) % H, i % 9 === 0 ? 3.2 : 1.6, 0, 7); g.fill(); }
+  await document.fonts?.ready;
+  const disp = getComputedStyle(document.documentElement).getPropertyValue('--font-display');
+  const body = getComputedStyle(document.documentElement).getPropertyValue('--font-body');
+  g.fillStyle = 'rgba(255,196,26,.14)'; g.font = `800 420px ${disp}`; g.textAlign = 'center'; g.fillText('2027', W / 2, H / 2 + 120);
+  g.fillStyle = '#fff'; g.font = `800 84px ${disp}`; g.textAlign = 'left'; g.fillText(t('vb.title').toUpperCase(), 56, 118);
+  g.fillStyle = '#ffc41a'; g.font = `800 34px ${disp}`; g.fillText(`${userName()} · 2027`, 56, 162);
+  const at = (i) => { const p = skySpot(i); return { x: (p.x / 100) * W, y: 190 + p.y * k, r: (p.d * k) / 2 }; };
+  g.strokeStyle = 'rgba(255,196,26,.7)'; g.lineWidth = 4; g.setLineDash([6, 16]); g.lineCap = 'round'; g.beginPath(); v.forEach((_, i) => { const p = at(i); if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.stroke(); g.setLineDash([]);
+  const load = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+  for (let i = 0; i < v.length; i += 1) {
+    const x = v[i]; const p = at(i);
+    if (x.kind === 'word') {
+      g.font = `800 46px ${disp}`; g.textAlign = 'center';
+      const words = tx(x.text).toUpperCase().split(/\s+/); const lines = []; let line = '';
+      words.forEach((w) => { const tryLine = line ? `${line} ${w}` : w; if (g.measureText(tryLine).width > 420 && line) { lines.push(line); line = w; } else line = tryLine; }); lines.push(line);
+      const bw = Math.max(...lines.map((l) => g.measureText(l).width)) + 70; const bh = lines.length * 52 + 44;
+      g.save(); g.shadowColor = 'rgba(255,196,26,.55)'; g.shadowBlur = 40; g.fillStyle = '#ffc41a'; g.beginPath(); g.roundRect(p.x - bw / 2, p.y - bh / 2, bw, bh, 26); g.fill(); g.restore();
+      g.fillStyle = '#0b4a24'; lines.forEach((l, j) => g.fillText(l, p.x, p.y - ((lines.length - 1) * 52) / 2 + j * 52 + 16));
+    } else {
+      g.save(); g.shadowColor = 'rgba(255,196,26,.6)'; g.shadowBlur = 46; g.fillStyle = '#ffc41a'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); g.restore();
+      const im = await load(vbSrc(x));
+      if (im) { g.save(); g.beginPath(); g.arc(p.x, p.y, p.r - 9, 0, 7); g.clip(); const r = Math.max(((p.r - 9) * 2) / im.width, ((p.r - 9) * 2) / im.height); g.drawImage(im, p.x - (im.width * r) / 2, p.y - (im.height * r) / 2, im.width * r, im.height * r); g.restore(); }
+      if (x.cap) { g.font = `700 26px ${body}`; g.textAlign = 'center'; const cw2 = g.measureText(tx(x.cap)).width + 36; g.fillStyle = 'rgba(4,36,19,.86)'; g.beginPath(); g.roundRect(p.x - cw2 / 2, p.y + p.r - 26, cw2, 46, 23); g.fill(); g.fillStyle = '#fff'; g.fillText(tx(x.cap), p.x, p.y + p.r + 6); }
+    }
+  }
+  g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.7)'; g.font = `700 26px ${body}`; g.fillText("MAGIC 365 · Let's create magic", 56, H - 44);
+  state.vbImage = cv.toDataURL('image/jpeg', 0.9); state.sheet = 'vb-image'; render();
+}
 async function vbExport() {
+  if (vbStyle() === 'sky') return vbExportSky();
   const v = vision();
   const W = 1080; const pad = 56; const gap = 22; const cols = v.length <= 4 ? 2 : 3;
   const cw = (W - pad * 2 - gap * (cols - 1)) / cols;
@@ -1378,6 +1434,7 @@ function act(el) {
   else if (a === 'vb-topic') state.vbQ = state.vbQ === el.dataset.q ? '' : el.dataset.q;
   else if (a === 'vb-tone') { state.vbTone = el.dataset.tone; const keep = $('#vb-text')?.value || ''; render(); if ($('#vb-text')) $('#vb-text').value = keep; return; }
   else if (a === 'vb-pick') { if (vision().length < VB_MAX) { vision().push({ id: `v${Date.now()}`, kind: 'pic', pic: el.dataset.pic, cap: '' }); toast(t('vb.added')); } if (vision().length >= VB_MAX) state.sheet = null; }
+  else if (a === 'vb-style') state.data.visionStyle = el.dataset.s;
   else if (a === 'vb-open') { state.vbId = el.dataset.id; state.sheet = 'vb-item'; }
   else if (a === 'vb-del') { state.data.vision = vision().filter((x) => x.id !== state.vbId); state.sheet = null; }
   else if (a === 'vb-save') { vbExport(); return; }
