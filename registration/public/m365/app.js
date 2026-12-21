@@ -144,9 +144,9 @@ function noteCard() { // the newest announcement; before the session, the welcom
       <div class="card note">
         <span class="note__tag">${esc(t('note.sample'))}</span>
         ${a ? `<h3 class="note__title">${esc(tx(a.title))}</h3><p class="note__text">${esc(tx(a.body))}</p>` : `<p class="note__text">${esc(t('up.none'))}</p>`}
-        ${state.view === 'today' && (dayCard() || a?.video) ? `<div class="jrows">
+        ${state.view === 'today' && (dayCard() || (a?.video && !state.bare)) ? `<div class="jrows">
           ${dayCard() ? `<button type="button" class="jrow" data-act="card-open"><span class="jrow__ic">${icon('spark')}</span><span class="jrow__text"><b>${esc(t('dc.title'))}</b><small>${esc(t(cardOpen(dayCard()) ? 'dc.row.seen' : 'dc.row'))}</small></span>${cardOpen(dayCard()) ? '' : '<i class="jrow__dot"></i>'}${icon('go')}</button>` : ''}
-          ${a?.video ? `<button type="button" class="jrow" data-act="video-open" data-mid="${a.id}"><span class="jrow__ic jrow__ic--vid">${icon('play')}</span><span class="jrow__text"><b>${esc(t('vid.label'))}</b><small>${esc(a.video.length || t('vid.play'))}</small></span>${icon('go')}</button>` : ''}
+          ${a?.video && !state.bare ? `<button type="button" class="jrow" data-act="video-open" data-mid="${a.id}"><span class="jrow__ic jrow__ic--vid">${icon('play')}</span><span class="jrow__text"><b>${esc(t('vid.label'))}</b><small>${esc(a.video.length || t('vid.play'))}</small></span>${icon('go')}</button>` : ''}
         </div>` : ''}
         ${state.view === 'today' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="chat" data-id="jitu">${icon('connect')}${esc(t('note.msg'))}</button>` : ''}
       </div>
@@ -183,7 +183,7 @@ const DC_STYLES = 6;
 const symSvg = (k) => `<svg class="dc__sym" viewBox="0 0 48 48" aria-hidden="true"><path d="${SYM[k] || SYM.star}"/></svg>`;
 const DC_STAR = '<svg class="dcback__star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z"/></svg>';
 const dcSize = (text) => (text.length < 36 ? 'xl' : text.length < 70 ? 'l' : text.length < 120 ? 'm' : 's');
-const dayCard = () => (state.data.cards || []).filter((c) => isoDay(c.at) === todayISO()).at(-1); // only a card sent today; on a day with none, nothing about it is shown
+const dayCard = () => (state.bare ? [] : state.data.cards || []).filter((c) => isoDay(c.at) === todayISO()).at(-1); // only a card sent today; on a day with none, nothing about it is shown
 const cardOpen = (c) => (state.data.cardsOpen ||= []).includes(c.id);
 // The face: a small symbol, the message set in that card's own style, and who it is from.
 const cardFace = (c) => { const text = tx(c.text); return `<span class="dc dc--s${c.style % DC_STYLES} dc--${dcSize(text)}">${symSvg(c.symbol)}<span class="dc__text">${esc(text)}</span><span class="dc__by"><i></i>${esc(t('cn.jitu'))}<i></i></span></span>`; };
@@ -1586,11 +1586,12 @@ const DEMO_VIEWS = [
   { id: 'load', label: 'Loading', set: { view: 'today', part: 'am' } },
   { id: 'splash', label: 'Splash' },
   { id: 'nudge', label: 'Daily nudge' },
+  { id: 'bare', label: 'Day with no card or video' },
 ];
 let loadTimer;
 function renderDemo() {
   const current = state.loading ? 'load' : state.view === 'today' ? state.part : state.view;
-  $('#demo-view').innerHTML = DEMO_VIEWS.map((v) => `<button type="button" data-demo="${v.id}" aria-pressed="${current === v.id}">${v.label}</button>`).join('');
+  $('#demo-view').innerHTML = DEMO_VIEWS.map((v) => `<button type="button" data-demo="${v.id}" aria-pressed="${v.id === 'bare' ? Boolean(state.bare) : current === v.id}">${v.label}</button>`).join('');
 }
 
 // ---------- actions ----------
@@ -1779,6 +1780,7 @@ document.addEventListener('click', (e) => {
     clearTimeout(loadTimer);
     if (demo.dataset.demo === 'splash') { playSplash(); return; }
     if (demo.dataset.demo === 'nudge') { showNudge(); return; }
+    if (demo.dataset.demo === 'bare') { state.bare = !state.bare; Object.assign(state, { view: 'today', tab: 'home', sheet: null, review: false, vision: false }); render(); document.querySelector('.note')?.scrollIntoView({ block: 'center' }); return; } // preview only: a day when the team sent nothing
     state.loading = demo.dataset.demo === 'load';
     if (state.loading) loadTimer = setTimeout(() => { state.loading = false; render(); }, 2600); // then the content arrives
     Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, review: false, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, taskForm: null, convId: null, msgForm: null });
