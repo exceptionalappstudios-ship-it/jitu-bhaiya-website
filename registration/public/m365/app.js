@@ -2204,6 +2204,12 @@ $('#photo-input').addEventListener('change', onPhoto);
 $('#camera-input').addEventListener('change', onPhoto);
 $('#vision-input').addEventListener('change', vbPhoto);
 $('#goal-pic-input').addEventListener('change', vizPhoto);
+// Like stories: a tap on the picture goes to the next goal (the left third goes back); after the last one it starts again.
+$('#screen').addEventListener('click', (e) => {
+  if (state.viz == null || state.sheet || vizTimer || e.target.closest('button, a, input') || !e.target.closest('.viz')) return;
+  const n = activeGoals().length; if (n < 2) return; const r = $('#screen').getBoundingClientRect(); const back = e.clientX < r.left + r.width / 3;
+  state.viz = ((state.viz || 0) + (back ? -1 : 1) + n) % n; render();
+});
 // Swipe left or right to move between goals while visualising.
 let swipeX = null;
 $('#screen').addEventListener('touchstart', (e) => { swipeX = state.viz != null && !vizTimer ? e.touches[0].clientX : null; }, { passive: true });
