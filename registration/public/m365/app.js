@@ -322,7 +322,8 @@ const AREAS = ['personal', 'career', 'health', 'social'];
 // The person's own categories sit after the four fixed ones: { id, name }.
 const ownAreas = () => (state.data.customAreas ||= []);
 const allAreas = () => [...AREAS, ...ownAreas().map((c) => c.id)];
-const areaName = (a) => (AREAS.includes(a) ? t(`area.${a}`) : ownAreas().find((c) => c.id === a)?.name || t('area.personal'));
+const areaName = (a) => (AREAS.includes(a) ? (state.data.areaNames || {})[a] || t(`area.${a}`) : // a built-in category keeps the person's own name for it, if they gave one
+  ownAreas().find((c) => c.id === a)?.name || t('area.personal'));
 const MAX_GOALS = 10;
 // Sample text is stored as a key; anything the person typed is stored as plain text.
 const gt = (o, f) => o[f] ?? (o[`${f}Key`] ? t(o[`${f}Key`]) : '');
@@ -380,7 +381,7 @@ function goalsList() {
       <p class="slots__text">${esc(t('goals.set', { n: active.length }))}</p>
     </header>
     <div class="body">
-      <div class="chips">${chip('all', t('goals.all'))}${used.map((a) => chip(a, areaName(a))).join('')}<button type="button" class="chips__add" data-act="area-add" aria-label="${esc(t('area.add'))}">${icon('plus')}</button></div>
+      <div class="chips">${chip('all', t('goals.all'))}${used.map((a) => chip(a, areaName(a))).join('')}<button type="button" class="chips__add" data-act="area-add" aria-label="${esc(t('area.add'))}">${icon('plus')}</button><button type="button" class="chips__add chips__edit" data-act="area-names" aria-label="${esc(t('area.rename'))}">${icon('pencil')}</button></div>
       <section><ul class="glist">${cards}</ul></section>
       ${add}
       ${arch}
@@ -1471,6 +1472,12 @@ function sheetHtml() {
   if (state.sheet === 'goal-form' && state.goalForm) return `${head(t(state.goalForm.id ? 'goal.edit' : 'form.new'))}${goalFormHtml()}`;
   if (state.sheet === 'habit-form' && state.habForm) return `${head(t(state.habForm.id ? 'hab.edit' : 'hform.new'))}${habitFormHtml()}`;
   if (state.sheet === 'msg-form' && state.msgForm) return `${head(t('share.title'))}${msgFormHtml()}`;
+  if (state.sheet === 'area-names') return `${head(t('area.rename'))}
+    <form class="gform" data-form="area-names" novalidate>
+      ${allAreas().map((a) => `<div class="field"><label for="an-${a}">${esc(AREAS.includes(a) ? t(`area.${a}`) : t('area.yours.one'))}</label><input id="an-${a}" data-area="${a}" maxlength="24" value="${esc(areaName(a))}" autocomplete="off" /></div>`).join('')}
+      <p class="hint hint--sm">${esc(t('area.rename.hint'))}</p>
+      <button class="btn" type="submit">${esc(t('focus.save'))}</button>
+    </form>`;
   if (state.sheet === 'area-form') return `${head(t('area.add'))}
     <form class="gform" data-form="area" novalidate>
       <div class="field"><label for="af-name">${esc(t('area.name'))}</label><input id="af-name" maxlength="24" placeholder="${esc(t('area.name.ph'))}" autocomplete="off" /></div>
@@ -1737,6 +1744,7 @@ function act(el) {
   else if (a === 'goal-back') { state.goalId = null; state.adding = null; }
   else if (a === 'goal-filter') state.goalFilter = el.dataset.area;
   else if (a === 'area-add') state.sheet = 'area-form';
+  else if (a === 'area-names') state.sheet = 'area-names';
   else if (a === 'area-del') { // goals and habits in it move back to Personal
     const id = el.dataset.id;
     state.data.customAreas = ownAreas().filter((c) => c.id !== id);
@@ -1858,6 +1866,14 @@ document.addEventListener('submit', (e) => {
   } else if (form === 'review') {
     if (state.reviewWeek) state.reviewWeek = null; else state.review = false;
     toast(t('toast.preview'));
+  } else if (form === 'area-names') { // an empty box puts the original name back
+    const names = (state.data.areaNames ||= {});
+    document.querySelectorAll('[data-form="area-names"] input').forEach((i) => {
+      const a = i.dataset.area; const name = i.value.trim().replace(/\s+/g, ' ');
+      if (AREAS.includes(a)) { if (name && name !== t(`area.${a}`)) names[a] = name; else delete names[a]; }
+      else if (name.length >= 2) ownAreas().find((c) => c.id === a).name = name;
+    });
+    state.sheet = null; toast(t('area.renamed'));
   } else if (form === 'area') {
     const name = $('#af-name').value.trim().replace(/\s+/g, ' ');
     const taken = allAreas().some((a) => areaName(a).toLowerCase() === name.toLowerCase());
