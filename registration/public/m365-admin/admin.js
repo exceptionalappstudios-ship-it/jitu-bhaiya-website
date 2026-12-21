@@ -66,7 +66,46 @@ const state = {
     { id: 'a1', title: 'Welcome to MAGIC 365', body: 'Announcements from Jitu bhaiya and the team appear here.', at: '3 Jan' },
   ],
   pointers: ['Every little step gets you closer to your goal.'],
+  // Card of the day: Jitu bhaiya's line, shown to participants as a card they turn over.
+  cards: [{ id: 'k1', text: 'Today is the time to meditate. Sit with yourself for 20 minutes.', symbol: 'lotus', style: 0, at: 'Today, 6:00 am', sample: true }],
+  cardDraft: { text: '', symbol: 'auto', style: 1 },
+  // Daily nudges: automatic reminders that bring people back to the app. plan: Monday first.
+  nudge: { on: true, sound: true, am: '7:00 am', pm: '8:30 pm', skip: true, day: 0, plan: [
+    ['Goals', 'One step on one goal', 'Open your goals and choose the one small step you will take today.'],
+    ['To-do', 'Plan your day', 'Write the three most important things for today. It takes one minute.'],
+    ['Habits', 'Your habits are waiting', 'Start with the easiest one and tick it off.'],
+    ['Vision board', 'See your 2027', 'Take one minute with your vision board before the day begins.'],
+    ['To-do', 'Plan your day', 'Write the three most important things for today. It takes one minute.'],
+    ['Gratitude', 'One thing you are grateful for', 'Write it down before the day gets busy.'],
+    ['Reflection', 'Sunday reflection', 'Take ten minutes to look back at your week.'],
+  ], evening: ['Close your day well', 'Tick your habits and add one achievement from today.'] },
 };
+const SYM = { // small line drawings for the card of the day
+  lotus: 'M24 11c-5 6-5 15 0 21 5-6 5-15 0-21z M24 32c-8 0-13-5-14-13 5 0 8 2 10 5 M24 32c8 0 13-5 14-13-5 0-8 2-10 5 M24 32c-8 3-15 1-19-5 3-1 5-1 7 0 M24 32c8 3 15 1 19-5-3-1-5-1-7 0 M15 39h18',
+  sun: 'M24 16a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M24 5v5 M24 38v5 M5 24h5 M38 24h5 M10.6 10.6l3.5 3.5 M33.9 33.9l3.5 3.5 M10.6 37.4l3.5-3.5 M33.9 14.1l3.5-3.5',
+  moon: 'M30 7a17 17 0 1 0 11 25A14 14 0 0 1 30 7z M11 9v5 M8.5 11.5h5 M40 12v3 M38.5 13.5h3',
+  diya: 'M24 6c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z M8 27h32c0 8-7 13-16 13S8 35 8 27z M24 23v4',
+  mountain: 'M4 39l13-21 6 9 5-8 16 20z M17 18l-3 9 4-2 3 4 M37 11a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  star: 'M24 4l3.6 16.4L44 24l-16.4 3.6L24 44l-3.6-16.4L4 24l16.4-3.6z M38 8v4 M36 10h4 M10 36v4 M8 38h4',
+  feather: 'M38 7C24 9 13 19 10 38 M38 7c1 11-5 22-19 26 M10 38l-3 4 M17 24h13 M13.5 30.5h11',
+  heart: 'M24 40S7 30 7 18a8.5 8.5 0 0 1 17-3 8.5 8.5 0 0 1 17 3c0 12-17 22-17 22z M24 15v0',
+};
+const DC_STYLES = 6;
+const symSvg = (k) => `<svg class="dc__sym" viewBox="0 0 48 48" aria-hidden="true"><path d="${SYM[k] || SYM.star}"/></svg>`;
+const DC_STAR = '<svg class="dcback__star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z"/></svg>';
+const dcSize = (text) => (text.length < 36 ? 'xl' : text.length < 70 ? 'l' : text.length < 120 ? 'm' : 's');
+const SYM_NAMES = { lotus: 'Lotus', sun: 'Sun', moon: 'Moon', diya: 'Diya', mountain: 'Mountain', star: 'Star', feather: 'Feather', heart: 'Heart' };
+const SYM_WORDS = { lotus: 'meditat|calm|peace|breath|silence|sit ', sun: 'morning|new day|rise|energy|smile|start', moon: 'sleep|rest|night|dream', diya: 'light|hope|pray|faith|diwali', mountain: 'goal|climb|step|dream big|impossible|achieve', heart: 'love|grateful|gratitude|thank|family|kind', feather: 'let go|write|light|free|forgive' };
+// "Auto" picks a drawing from the words of the message; with no match it follows the card's design number.
+const autoSym = (text, style) => { const low = ` ${text.toLowerCase()} `; return Object.keys(SYM_WORDS).find((k) => new RegExp(SYM_WORDS[k]).test(low)) || Object.keys(SYM)[style % 8]; };
+const cardFace = (c) => { const text = c.text || 'Your message appears here'; return `<span class="dc dc--s${c.style % DC_STYLES} dc--${dcSize(text)}">${symSvg(c.symbol === 'auto' ? autoSym(c.text, c.style) : c.symbol)}<span class="dc__text">${esc(text)}</span><span class="dc__by"><i></i>Jitu bhaiya<i></i></span></span>`; };
+let audio;
+function chime() { // the same soft chime the participant hears
+  try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume();
+    [783.99, 1046.5, 1568].forEach((f, i) => { const o = audio.createOscillator(); const g = audio.createGain(); const t0 = audio.currentTime + 0.03 + i * 0.17; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.1); o.connect(g).connect(audio.destination); o.start(t0); o.stop(t0 + 1.2); });
+  } catch { /* no sound on this device */ }
+}
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TEAM = { id: 'team', name: 'Team MAGIC 365', av: 'd' };
 // Goal progress per person: how many goals they set and the overall percent done. Never the goals themselves.
 const PROGRESS = { p1: [5, 92], p2: [4, 74], p3: [6, 61], p4: [3, 38], p5: [2, 5], p6: [0, 0] };
@@ -87,7 +126,7 @@ let toastTimer;
 const toast = (text) => { const el = $('#toast'); el.textContent = text; el.classList.add('is-on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('is-on'), 2200); };
 const SAVED = 'Done in this preview only';
 
-const TABS = [['overview', 'Overview', 'home'], ['activity', 'Activity', 'pulse'], ['wins', 'Achievements', 'star'], ['progress', 'Goal progress', 'flag'], ['messages', 'Messages', 'chat'], ['community', 'Community', 'people'], ['announce', 'Announcements', 'bell'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
+const TABS = [['overview', 'Overview', 'home'], ['activity', 'Activity', 'pulse'], ['wins', 'Achievements', 'star'], ['progress', 'Goal progress', 'flag'], ['messages', 'Messages', 'chat'], ['community', 'Community', 'people'], ['card', "Today's card", 'star'], ['announce', 'Announcements', 'bell'], ['nudges', 'Daily nudges', 'pulse'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
 const head = (title, sub, right = '') => `<header class="head"><div><h1 class="display">${esc(title)}</h1><p>${esc(sub)}</p></div>${right}</header>`;
 
 function overview() {
@@ -143,6 +182,49 @@ function announce() {
     </div>`;
 }
 
+function card() {
+  const d = state.cardDraft;
+  return `${head("Today's card", 'Write one line. It reaches every participant as a card they tap to turn over, with a small drawing and its own lettering. Each card looks different.')}
+    <div class="cols">
+      <form class="card pad" data-form="card">
+        <div class="field"><label for="card-text">Your message</label><textarea id="card-text" rows="3" maxlength="140" placeholder="For example: Today is the time to meditate. Sit with yourself for 20 minutes.">${esc(d.text)}</textarea><span class="muted" id="card-count">${d.text.length}/140 · short lines look best</span></div>
+        <div class="field"><label>Drawing</label><div class="syms"><button type="button" data-act="card-sym" data-s="auto" aria-pressed="${d.symbol === 'auto'}">Auto</button>${Object.keys(SYM).map((k) => `<button type="button" data-act="card-sym" data-s="${k}" aria-pressed="${d.symbol === k}" aria-label="${SYM_NAMES[k]}" title="${SYM_NAMES[k]}">${symSvg(k)}</button>`).join('')}</div></div>
+        <div class="field"><label>Design</label><div class="dsw">${Array.from({ length: DC_STYLES }, (_, i) => `<button type="button" class="dsw__b dsw__b--${i}" data-act="card-style" data-i="${i}" aria-pressed="${d.style === i}" aria-label="Design ${i + 1}"></button>`).join('')}<button type="button" class="link" data-act="card-shuffle">Surprise me</button></div></div>
+        <button class="btn" type="submit">${icon('send')}Send to everyone</button>
+        <p class="muted" style="margin-top:12px">Participants get a notification, then find the card face down on their home screen. One card a day works best. Nothing is sent from this preview.</p>
+      </form>
+      <div><p class="muted" style="margin-bottom:8px;font-weight:800">How participants will see it</p><div class="dcprev dcprev--live" id="card-prev">${cardFace(d)}</div></div>
+    </div>
+    <section class="sec"><h2>Sent cards</h2><div class="sent">${state.cards.map((c) => `<div class="sent__it"><div class="dcprev">${cardFace(c)}</div><span class="muted">${esc(c.at)}${c.sample ? ' · sample' : ''}</span></div>`).join('')}</div></section>`;
+}
+function nudges() {
+  const n = state.nudge; const [feat, title, text] = n.plan[n.day];
+  const sw = (key, label, sub) => `<button type="button" class="swrow" data-act="ng-sw" data-k="${key}" aria-pressed="${n[key]}"><span><b>${label}</b><small>${sub}</small></span><i class="sw"></i></button>`;
+  const times = (key, list) => `<div class="tabs">${list.map((x) => `<button type="button" data-act="ng-time" data-k="${key}" data-t="${x}" aria-pressed="${n[key] === x}">${x}</button>`).join('')}</div>`;
+  return `${head('Daily nudges', 'Automatic reminders that bring people back to the app every day, until using it becomes a habit. Each morning points to a different part of the app.')}
+    <div class="cols">
+      <div>
+        <div class="card pad" style="display:grid;gap:10px">
+          ${sw('on', 'Send daily nudges', 'A morning nudge to start the day and an evening one to close it')}
+          ${sw('sound', 'Play a sound', 'A soft chime with the nudge')}
+          ${sw('skip', 'Skip people who are already done', 'If someone has used that part of the app today, they are not reminded')}
+          <div class="field" style="margin:6px 0 0"><label>Morning nudge</label>${times('am', ['6:00 am', '7:00 am', '8:00 am'])}<span class="muted">Each participant can pick their own morning time in the app.</span></div>
+          <div class="field" style="margin:0"><label>Evening nudge</label>${times('pm', ['8:00 pm', '8:30 pm', '9:00 pm'])}</div>
+        </div>
+        <section class="sec"><h2>The week's mornings</h2>
+          <div class="card"><ul class="rows">${n.plan.map(([f, tt, bb], i) => `<li><button type="button" class="row ngday" data-act="ng-day" data-i="${i}" aria-current="${n.day === i}"><span class="ngday__d">${DAYS[i]}</span><span class="row__main"><b>${esc(tt)} <span class="tag tag--green" style="display:inline-block">${f}</span></b><span>${esc(bb)}</span></span></button></li>`).join('')}
+            <li><div class="row ngday"><span class="ngday__d ngday__d--pm">Eve</span><span class="row__main"><b>${esc(n.evening[0])} <span class="tag tag--gold" style="display:inline-block">Every evening</span></b><span>${esc(n.evening[1])}</span></span></div></li></ul></div>
+          <form class="card pad" data-form="ng-edit" style="margin-top:12px"><div class="field"><label for="ng-title">${DAYS[n.day]} morning: title</label><input id="ng-title" maxlength="40" value="${esc(title)}" /></div><div class="field"><label for="ng-text">Message</label><textarea id="ng-text" rows="2" maxlength="110">${esc(text)}</textarea></div><button class="btn btn--quiet btn--sm" type="submit">Save wording</button><p class="muted" style="margin-top:10px">These lines are my draft wording. Change any of them to Jitu bhaiya's own words.</p></form>
+        </section>
+      </div>
+      <div><p class="muted" style="margin-bottom:8px;font-weight:800">On the participant's phone</p>
+        <div class="ngphone"><div class="ngbanner"><span class="ngbanner__app">${DC_STAR}</span><span class="ngbanner__main"><span class="ngbanner__top"><b>MAGIC 365</b><time>${esc(n.am)}</time></span><b>${esc(title)}</b><span>${esc(text)}</span><span class="ngbanner__streak">${icon('spark')}5 days in a row</span></span></div></div>
+        <button type="button" class="btn btn--quiet btn--sm" data-act="ng-hear" style="margin-top:12px">${icon('play')}Hear the sound</button>
+        <p class="muted" style="margin-top:12px">The nudge shows how many days in a row the person has opened the app, so they want to keep the chain going. Tapping it opens ${esc(feat)} directly.</p>
+        <p class="card pad note">${icon('lock')}<span>The team sees who was reminded and who opened the app, never what anyone wrote.</span></p>
+      </div>
+    </div>`;
+}
 function pointers() {
   return `${head('Session pointers', 'Lines from the session, in Jitu bhaiya\'s words. Participants see one a day on their home screen, in this order, then the list starts again.')}
     <div class="cols">
@@ -211,7 +293,7 @@ function more() {
 }
 const wide = window.matchMedia('(min-width: 861px)');
 const narrow = () => state.phone || !wide.matches;
-const VIEWS = { more, wins, progress, overview, activity, messages, community, announce, pointers, people };
+const VIEWS = { card, nudges, more, wins, progress, overview, activity, messages, community, announce, pointers, people };
 function render() {
   const counts = { messages: waiting(), people: state.requests.length };
   const isNarrow = narrow();
@@ -240,6 +322,13 @@ document.addEventListener('click', (e) => {
   else if (a === 'conv') { state.tab = 'messages'; state.convId = el.dataset.id; state.convs.find((c) => c.id === state.convId).unread = 0; }
   else if (a === 'conv-back') state.convId = null;
   else if (a === 'win-filter') state.winFilter = el.dataset.f;
+  else if (a === 'card-sym') state.cardDraft.symbol = el.dataset.s;
+  else if (a === 'card-style') state.cardDraft.style = Number(el.dataset.i);
+  else if (a === 'card-shuffle') { state.cardDraft.style = (state.cardDraft.style + 1 + Math.floor(Math.random() * (DC_STYLES - 1))) % DC_STYLES; state.cardDraft.symbol = Object.keys(SYM)[Math.floor(Math.random() * 8)]; }
+  else if (a === 'ng-sw') { state.nudge[el.dataset.k] = !state.nudge[el.dataset.k]; if (el.dataset.k === 'sound' && state.nudge.sound) chime(); toast(SAVED); }
+  else if (a === 'ng-time') { state.nudge[el.dataset.k] = el.dataset.t; toast(SAVED); }
+  else if (a === 'ng-day') state.nudge.day = Number(el.dataset.i);
+  else if (a === 'ng-hear') { chime(); return; }
   else if (a === 'nudge') { const p = person(el.dataset.id); p.nudged = true; toast(`Nudge sent to ${p.name} (preview only)`); }
   else if (a === 'nudge-all') { const q = quiet().filter((p) => !p.nudged); q.forEach((p) => { p.nudged = true; }); toast(`Nudge sent to ${q.length} people (preview only)`); }
   else if (a === 'post-hide') { const x = state.posts.find((k) => k.id === el.dataset.id); x.hidden = !x.hidden; toast(x.hidden ? 'Hidden from the community' : 'Showing again'); }
@@ -266,6 +355,8 @@ document.addEventListener('submit', (e) => {
   if (f === 'reply') { const text = val('#reply-input'); if (!text) return; state.draft = ''; state.convs.find((c) => c.id === state.convId).msgs.push({ from: 't', text, at: 'Just now' }); toast(SAVED); }
   else if (f === 'post') { const text = val('#post-input'); if (!text) return; state.posts.unshift({ id: `u${Date.now()}`, who: 'team', text, at: 'Just now', cheers: 0, hidden: false, team: true }); toast(SAVED); }
   else if (f === 'ann') { const title = val('#ann-title'); const body = val('#ann-body'); if (!title || !body) { toast('Add a title and a message'); return; } if (state.annVideo && !ytId(state.annVideo)) { toast('Check the YouTube link'); return; } state.anns.unshift({ id: `a${Date.now()}`, title, body, at: 'Just now', video: Boolean(state.annVideo) }); state.annVideo = ''; toast(SAVED); }
+  else if (f === 'card') { const d = state.cardDraft; if (!d.text.trim()) { toast('Write your message first'); return; } state.cards.unshift({ id: `k${Date.now()}`, text: d.text.trim(), symbol: d.symbol === 'auto' ? autoSym(d.text, d.style) : d.symbol, style: d.style, at: 'Just now' }); state.cardDraft = { text: '', symbol: 'auto', style: (d.style + 1) % DC_STYLES }; toast('Card sent to everyone (preview only)'); }
+  else if (f === 'ng-edit') { const p = state.nudge.plan[state.nudge.day]; p[1] = val('#ng-title') || p[1]; p[2] = val('#ng-text') || p[2]; toast(SAVED); }
   else if (f === 'ptr') { const text = val('#ptr-input'); if (!text) return; state.pointers.push(text); toast(SAVED); }
   render();
 });
@@ -276,6 +367,7 @@ document.addEventListener('change', (e) => { // show the attached video once a l
   $('#ann-title').value = keep.t; $('#ann-body').value = keep.b;
 });
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'card-text') { state.cardDraft.text = e.target.value; $('#card-prev').innerHTML = cardFace(state.cardDraft); $('#card-count').textContent = `${e.target.value.length}/140 · short lines look best`; return; } // the card redraws as you type
   if (e.target.id !== 'search') return;
   state.q = e.target.value; render();
   const s = $('#search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length);

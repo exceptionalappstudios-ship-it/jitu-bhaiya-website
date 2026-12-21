@@ -165,6 +165,62 @@ function gratitudeCard(today) {
     </section>`;
 }
 
+const SYM = { // small line drawings for the card of the day
+  lotus: 'M24 11c-5 6-5 15 0 21 5-6 5-15 0-21z M24 32c-8 0-13-5-14-13 5 0 8 2 10 5 M24 32c8 0 13-5 14-13-5 0-8 2-10 5 M24 32c-8 3-15 1-19-5 3-1 5-1 7 0 M24 32c8 3 15 1 19-5-3-1-5-1-7 0 M15 39h18',
+  sun: 'M24 16a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M24 5v5 M24 38v5 M5 24h5 M38 24h5 M10.6 10.6l3.5 3.5 M33.9 33.9l3.5 3.5 M10.6 37.4l3.5-3.5 M33.9 14.1l3.5-3.5',
+  moon: 'M30 7a17 17 0 1 0 11 25A14 14 0 0 1 30 7z M11 9v5 M8.5 11.5h5 M40 12v3 M38.5 13.5h3',
+  diya: 'M24 6c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z M8 27h32c0 8-7 13-16 13S8 35 8 27z M24 23v4',
+  mountain: 'M4 39l13-21 6 9 5-8 16 20z M17 18l-3 9 4-2 3 4 M37 11a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  star: 'M24 4l3.6 16.4L44 24l-16.4 3.6L24 44l-3.6-16.4L4 24l16.4-3.6z M38 8v4 M36 10h4 M10 36v4 M8 38h4',
+  feather: 'M38 7C24 9 13 19 10 38 M38 7c1 11-5 22-19 26 M10 38l-3 4 M17 24h13 M13.5 30.5h11',
+  heart: 'M24 40S7 30 7 18a8.5 8.5 0 0 1 17-3 8.5 8.5 0 0 1 17 3c0 12-17 22-17 22z M24 15v0',
+};
+const DC_STYLES = 6;
+const symSvg = (k) => `<svg class="dc__sym" viewBox="0 0 48 48" aria-hidden="true"><path d="${SYM[k] || SYM.star}"/></svg>`;
+const DC_STAR = '<svg class="dcback__star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z"/></svg>';
+const dcSize = (text) => (text.length < 36 ? 'xl' : text.length < 70 ? 'l' : text.length < 120 ? 'm' : 's');
+const dayCard = () => (state.data.cards || []).at(-1);
+const cardOpen = (c) => (state.data.cardsOpen ||= []).includes(c.id);
+// The face: a small symbol, the message set in that card's own style, and who it is from.
+const cardFace = (c) => { const text = tx(c.text); return `<span class="dc dc--s${c.style % DC_STYLES} dc--${dcSize(text)}">${symSvg(c.symbol)}<span class="dc__text">${esc(text)}</span><span class="dc__by"><i></i>${esc(t('cn.jitu'))}<i></i></span></span>`; };
+function cardSection() { // face down until the person taps it, like drawing a card
+  const c = dayCard(); if (!c) return '';
+  const open = cardOpen(c);
+  return `<section class="dcsec">${secHead(t('dc.title'), shortDay(c.at.slice(0, 10)))}
+    <button type="button" class="dcflip ${open ? 'is-open' : ''}" data-act="card-flip" aria-label="${esc(t('dc.aria'))}">
+      <span class="dcflip__in"><span class="dcface dcback"><span class="dcback__in">${DC_STAR}<b>MAGIC 365</b><small>${esc(t('dc.back'))}</small></span></span><span class="dcface dcfront">${cardFace(c)}</span></span>
+    </button>
+    <p class="hint hint--sm dc__hint">${esc(t(open ? 'dc.opened' : 'dc.tap'))}${c.sample ? ` · ${esc(t('dc.sample'))}` : ''}</p></section>`;
+}
+// A soft chime made in the browser, so there is no sound file to load.
+let audio;
+function chime(kind = 'nudge') {
+  if (nudgeSet().sound === false || navigator.userActivation?.hasBeenActive === false) return;
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume();
+    const notes = kind === 'card' ? [659.25, 987.77, 1318.5, 1975.5] : [783.99, 1046.5, 1568];
+    notes.forEach((f, i) => { const o = audio.createOscillator(); const g = audio.createGain(); const t0 = audio.currentTime + 0.03 + i * (kind === 'card' ? 0.09 : 0.17);
+      o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.1);
+      o.connect(g).connect(audio.destination); o.start(t0); o.stop(t0 + 1.2); });
+  } catch { /* no sound on this device */ }
+}
+// Daily nudge: one in the morning to start the day (a different part of the app each weekday), one in the evening to close it.
+const NUDGE_WEEK = ['goals', 'todo', 'habits', 'vision', 'todo', 'gratitude', 'review']; // Monday first
+const NUDGE_GO = { goals: 'tab:goals', todo: 'tab:day', habits: 'tab:habits', vision: 'vision', gratitude: 'home', review: 'review', pm: 'tab:habits' };
+const NUDGE_TIMES = ['06:00', '07:00', '08:00'];
+const nudgeSet = () => (state.data.nudge ||= { on: true, sound: true, time: '07:00' });
+function dayNudge() {
+  const today = todayISO(); const evening = istParts(now()).h >= 17; const k = evening ? 'pm' : NUDGE_WEEK[wdOf(today)];
+  return { id: `nudge-${today}-${evening ? 'pm' : 'am'}`, k, title: t(`ng.${k}.t`), text: t(`ng.${k}.b`), go: NUDGE_GO[k], when: clock(`${today}T${evening ? '20:30' : nudgeSet().time}:00+05:30`) };
+}
+const hideNudge = () => $('#nudge').classList.remove('is-on');
+function showNudge() { // drops in from the top like a phone notification, with the chime
+  const n = dayNudge(); const el = $('#nudge');
+  el.innerHTML = `<button type="button" class="nudge__in" data-act="notif-go" data-go="${n.go}"><span class="nudge__app">${DC_STAR}</span><span class="nudge__main"><span class="nudge__top"><b>MAGIC 365</b><time>${esc(t('ng.now'))}</time></span><b class="nudge__title">${esc(n.title)}</b><span class="nudge__text">${esc(n.text)}</span><span class="nudge__streak">${icon('spark')}${esc(t('ng.streak', { n: state.data.streak || 1 }))}</span></span></button>`;
+  void el.offsetWidth; el.classList.add('is-on'); chime();
+  clearTimeout(showNudge.timer); showNudge.timer = setTimeout(hideNudge, 7000);
+}
+
 // ---------- home: during the year ----------
 function homeToday() {
   const d = now();
@@ -228,6 +284,7 @@ function homeToday() {
       <div class="focus"><p class="eyebrow">${esc(t('ptr.label'))}</p><div class="focus__row"><p class="focus__text">${esc(tx(data.pointers[(dayN - 1) % data.pointers.length]))}</p></div></div>
     </header>
     <div class="body">
+      ${cardSection()}
       <section>
         ${secHead(t('pri.title'), pris.length ? t('count', { d: priDone, n: pris.length }) : '')}
         <div class="card">${pris.length ? `<ul class="rows">${priorities}</ul>` : `<p class="empty">${esc(t('pri.none'))}</p>`}
@@ -1357,6 +1414,8 @@ const notifSeen = () => (state.data.notifSeen ||= []);
 function notifs() {
   const today = todayISO();
   const out = [];
+  if (nudgeSet().on) { const n = dayNudge(); out.push({ id: n.id, ic: 'bell', title: n.title, text: n.text, when: n.when, go: n.go }); }
+  const card = dayCard(); if (card) out.push({ id: `card-${card.id}`, ic: 'spark', title: t('dc.title'), text: t('nt.card'), when: clock(card.at), go: 'home' });
   state.data.conversations.forEach((c) => { // new messages, one line per chat
     if (!c.unread) return;
     const last = c.messages.filter((m) => m.from !== 'me').at(-1);
@@ -1392,6 +1451,12 @@ function sheetHtml() {
       <div class="photobtns"><button type="button" class="btn" data-act="camera">${icon('camera')}${esc(t('prof.camera'))}</button><button type="button" class="btn btn--quiet" data-act="photo">${icon('image')}${esc(t('prof.gallery'))}</button></div>
       <div><p class="eyebrow" style="margin-bottom:8px">${esc(t('prof.lang'))}</p>
         <div class="langs">${LANGS.map((l) => `<button type="button" data-act="lang" data-lang="${l.code}" aria-pressed="${state.lang === l.code}">${esc(l.label)}</button>`).join('')}</div></div>
+      <div class="ngset"><p class="eyebrow" style="margin-bottom:8px">${esc(t('ng.set'))}</p>
+        <button type="button" class="switchrow" data-act="ng-on" aria-pressed="${nudgeSet().on}">${icon('bell')}<span>${esc(t('ng.set.on'))}</span><i class="switch"></i></button>
+        ${nudgeSet().on ? `<button type="button" class="switchrow" data-act="ng-sound" aria-pressed="${nudgeSet().sound}">${icon('play')}<span>${esc(t('ng.set.sound'))}</span><i class="switch"></i></button>
+        <div class="ngset__time"><span>${esc(t('ng.set.time'))}</span><div class="areas">${NUDGE_TIMES.map((x) => `<button type="button" data-act="ng-time" data-time="${x}" aria-pressed="${nudgeSet().time === x}">${esc(clock(`2027-01-01T${x}:00+05:30`))}</button>`).join('')}</div></div>
+        <button type="button" class="link" data-act="ng-test">${esc(t('ng.set.test'))}</button>` : ''}
+        <p class="hint hint--sm">${esc(t('ng.set.note'))}</p></div>
       <dl class="kv">
         <div><dt>${esc(t('prof.whatsapp'))}</dt><dd>+91 ${esc(u.phone)}</dd></div>
         <div><dt>${esc(t('prof.access'))}</dt><dd>${esc(t('prof.accessVal'))}</dd></div>
@@ -1516,6 +1581,7 @@ const DEMO_VIEWS = [
   { id: 'gate', label: 'Locked', set: { view: 'gate' } },
   { id: 'load', label: 'Loading', set: { view: 'today', part: 'am' } },
   { id: 'splash', label: 'Splash' },
+  { id: 'nudge', label: 'Daily nudge' },
 ];
 let loadTimer;
 function renderDemo() {
@@ -1540,6 +1606,17 @@ function act(el) {
   else if (a === 'vb-save') { state.vbFmt = 'board'; vbExport(); return; }
   else if (a === 'vb-fmt') { state.vbFmt = el.dataset.f; vbExport(); return; }
   else if (a === 'vb-share') { vbShare(); return; }
+  else if (a === 'card-flip') { // the card turns in place; the screen is not redrawn, so the turn is seen
+    const c = dayCard(); const o = (state.data.cardsOpen ||= []); const was = o.includes(c.id);
+    if (was) o.splice(o.indexOf(c.id), 1); else { o.push(c.id); chime('card'); }
+    el.classList.toggle('is-open', !was);
+    const h = el.parentNode.querySelector('.dc__hint'); if (h) h.textContent = `${t(was ? 'dc.tap' : 'dc.opened')}${c.sample ? ` · ${t('dc.sample')}` : ''}`;
+    return;
+  }
+  else if (a === 'ng-on') nudgeSet().on = !nudgeSet().on;
+  else if (a === 'ng-sound') { nudgeSet().sound = !nudgeSet().sound; if (nudgeSet().sound) chime(); }
+  else if (a === 'ng-time') nudgeSet().time = el.dataset.time;
+  else if (a === 'ng-test') { state.sheet = null; render(); showNudge(); return; }
   else if (a === 'video-open') { state.videoId = el.dataset.mid; state.sheet = 'video'; }
   else if (a === 'notifs-open') { // opening the list marks everything in it as seen
     state.notifNew = notifs().map((n) => n.id).filter((id) => !notifSeen().includes(id));
@@ -1547,8 +1624,9 @@ function act(el) {
     state.sheet = 'notifs';
   } else if (a === 'notif-go') {
     const [kind, id] = el.dataset.go.split(':');
-    Object.assign(state, { sheet: null, review: false, goalId: null, habId: null, convId: null });
-    if (kind === 'chat') { state.tab = 'connect'; openChat(id); } else if (kind === 'tab') state.tab = id; else { state.tab = 'home'; state.review = true; state.reviewWeek = null; }
+    Object.assign(state, { sheet: null, review: false, vision: false, goalId: null, habId: null, convId: null });
+    hideNudge();
+    if (kind === 'chat') { state.tab = 'connect'; openChat(id); } else if (kind === 'tab') state.tab = id; else if (kind === 'vision') { state.tab = 'home'; state.vision = true; } else if (kind === 'home') state.tab = 'home'; else { state.tab = 'home'; state.review = true; state.reviewWeek = null; }
   } else if (a === 'tab' || a === 'quick') {
     Object.assign(state, { tab: el.dataset.tab, sheet: null, review: false, vision: false, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
     if (el.dataset.k === 'msg') openChat('jitu');
@@ -1695,6 +1773,7 @@ document.addEventListener('click', (e) => {
   if (demo) {
     clearTimeout(loadTimer);
     if (demo.dataset.demo === 'splash') { playSplash(); return; }
+    if (demo.dataset.demo === 'nudge') { showNudge(); return; }
     state.loading = demo.dataset.demo === 'load';
     if (state.loading) loadTimer = setTimeout(() => { state.loading = false; render(); }, 2600); // then the content arrives
     Object.assign(state, DEMO_VIEWS.find((v) => v.id === demo.dataset.demo).set, { tab: 'home', sheet: null, review: false, focusEditing: false, winEditing: false, goalId: null, adding: null, goalForm: null, habId: null, habDay: null, habForm: null, taskForm: null, convId: null, msgForm: null });
@@ -1935,6 +2014,7 @@ async function playSplash(again = true) {
   el.classList.add('is-out');
   await wait(calm ? 0 : 700);
   if (run === splashRun) el.hidden = true;
+  if (run === splashRun && !again && state.view === 'today' && nudgeSet().on) setTimeout(showNudge, 900); // the day's nudge, once per opening
 }
 
 // Keep the preview's place if the page is republished while someone has it open.

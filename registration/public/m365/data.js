@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 14;
+export const DATA_V = 15;
 
 export function sample() {
   return {
@@ -76,6 +76,11 @@ export function sample() {
       { id: 't6', title: 's.t6', due: '2027-01-16', pri: 'normal', repeat: null, done: true },
     ],
     gratitude: {},
+    // Card of the day: a line Jitu bhaiya writes in the team's app. symbol and style choose the drawing and the look.
+    cards: [{ id: 'k1', text: 's.card1', symbol: 'lotus', style: 0, at: '2027-01-16T06:00:00+05:30', sample: true }],
+    cardsOpen: [], // cards the person has turned over
+    nudge: { on: true, sound: true, time: '07:00' }, // the daily nudge, set under the profile
+    streak: 5, // days in a row the app was opened
     // Vision board: pictures (pic = a sample from ./vb, or src = the person's own photo) and word cards.
     vision: [
       { id: 'v1', kind: 'pic', pic: 'mountain', cap: '' }, { id: 'v2', kind: 'word', text: 's.v1', tone: 'gold' },
