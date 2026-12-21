@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 15;
+export const DATA_V = 16;
 
 export function sample() {
   return {
@@ -46,13 +46,13 @@ export function sample() {
     // Goals: text fields hold keys in the sample; anything the person types is stored as plain text.
     // Progress is the share of milestones done, so one tick moves the bar.
     goals: [
-      { id: 'g1', area: 'health', titleKey: 's.g1', whyKey: 's.g1w', target: '2027-10-29', shared: true, archived: false, moved: true,
-        milestones: [{ id: 'g1a', textKey: 's.g1a', done: true }, { id: 'g1b', textKey: 's.g1n', done: false }, { id: 'g1c', textKey: 's.g1c', done: false }, { id: 'g1d', textKey: 's.g1d', done: false }],
+      { id: 'g1', pic: 'fitness', area: 'health', titleKey: 's.g1', whyKey: 's.g1w', target: '2027-10-29', shared: true, archived: false, moved: true,
+        milestones: [{ id: 'g1a', textKey: 's.g1a', done: true }, { id: 'g1b', textKey: 's.g1n', done: false, due: '2027-01-20', time: '06:30' }, { id: 'g1c', textKey: 's.g1c', done: false, due: '2027-04-30' }, { id: 'g1d', textKey: 's.g1d', done: false }],
         updates: [{ id: 'u1', textKey: 's.g1u', at: '2027-01-14T07:10:00+05:30' }] },
-      { id: 'g2', area: 'career', titleKey: 's.g2', whyKey: 's.g2w', target: '2027-06-30', shared: false, archived: false, moved: true,
+      { id: 'g2', pic: 'career', area: 'career', titleKey: 's.g2', whyKey: 's.g2w', target: '2027-06-30', shared: false, archived: false, moved: true,
         milestones: [{ id: 'g2a', textKey: 's.g2a', done: true }, { id: 'g2b', textKey: 's.g2n', done: false }, { id: 'g2c', textKey: 's.g2c', done: false }],
         updates: [] },
-      { id: 'g3', area: 'personal', titleKey: 's.g3', whyKey: 's.g3w', target: '2027-12-31', shared: false, archived: false, moved: false,
+      { id: 'g3', pic: 'travel', area: 'personal', titleKey: 's.g3', whyKey: 's.g3w', target: '2027-12-31', shared: false, archived: false, moved: false,
         milestones: [{ id: 'g3a', textKey: 's.g3a', done: true }, { id: 'g3b', textKey: 's.g3n', done: false }, { id: 'g3c', textKey: 's.g3c', done: false }],
         updates: [] },
       { id: 'g4', area: 'personal', titleKey: 's.g4', whyKey: 's.g4w', target: '2027-12-31', shared: false, archived: false, moved: true,
@@ -81,6 +81,7 @@ export function sample() {
     cardsOpen: [], // cards the person has turned over
     nudge: { on: true, sound: true, time: '07:00' }, // the daily nudge, set under the profile
     streak: 5, // days in a row the app was opened
+    privacySeen: false, // the privacy welcome is shown once, at the first opening
     // Vision board: pictures (pic = a sample from ./vb, or src = the person's own photo) and word cards.
     vision: [
       { id: 'v1', kind: 'pic', pic: 'mountain', cap: '' }, { id: 'v2', kind: 'word', text: 's.v1', tone: 'gold' },

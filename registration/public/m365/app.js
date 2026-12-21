@@ -382,21 +382,59 @@ function goalsList() {
     </header>
     <div class="body">
       <div class="chips">${chip('all', t('goals.all'))}${used.map((a) => chip(a, areaName(a))).join('')}<button type="button" class="chips__add" data-act="area-add" aria-label="${esc(t('area.add'))}">${icon('plus')}</button><button type="button" class="chips__add chips__edit" data-act="area-names" aria-label="${esc(t('area.rename'))}">${icon('pencil')}</button></div>
+      ${active.length ? `<button type="button" class="vizbtn" data-act="viz-open">${icon('eye')}<span><b>${esc(t('viz.open'))}</b><small>${esc(t('viz.open.sub'))}</small></span>${icon('go')}</button>` : ''}
       <section><ul class="glist">${cards}</ul></section>
       ${add}
       ${arch}
     </div>`;
 }
 
+// ---------- visualise: one goal fills the screen at a time ----------
+const goalPic = (g) => g.src || (g.pic ? `./vb/${g.pic}.jpg` : '');
+const vizGoal = () => { const a = activeGoals(); return a[Math.max(0, Math.min(a.length - 1, state.viz || 0))]; };
+function vizView() {
+  const all = activeGoals(); const g = vizGoal(); const i = all.indexOf(g); const pic = goalPic(g); const why = gt(g, 'why'); const n = nextMs(g);
+  return `<div class="viz ${pic ? 'has-pic' : ''}" data-area="${g.area}">
+    ${pic ? `<img class="viz__img" src="${esc(pic)}" alt="" />` : ''}<span class="viz__shade"></span>
+    <div class="viz__top"><button type="button" class="viz__x" data-act="viz-close" aria-label="${esc(t('close'))}">${icon('x')}</button><span class="viz__dots">${all.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><button type="button" class="viz__picbtn" data-act="viz-pic">${icon('image')}${esc(t(pic ? 'viz.pic.change' : 'viz.pic'))}</button></div>
+    ${pic ? '' : `<button type="button" class="viz__empty" data-act="viz-pic">${icon('image')}<span>${esc(t('viz.nopic'))}</span></button>`}
+    <div class="viz__main">
+      <span class="sticker">${esc(areaName(g.area))}</span>
+      <h1 class="viz__title display">${esc(gt(g, 'title'))}</h1>
+      ${why ? `<p class="viz__why">${esc(why)}</p>` : ''}
+      ${g.milestones.length ? `<div class="viz__prog">${bar(g, 'bar--hero')}<b>${pct(g)}%</b></div>` : ''}
+      ${n ? `<p class="viz__next">${esc(t('map.next'))}: <b>${esc(gt(n, 'text'))}</b>${n.due ? ` · ${esc(msWhen(n))}` : ''}</p>` : ''}
+      <div class="viz__btns"><button type="button" class="viz__arrow" data-act="viz-step" data-d="-1" ${i ? '' : 'disabled'} aria-label="${esc(t('viz.prev'))}">${icon('back')}</button><button type="button" class="btn" data-act="viz-minute">${icon('eye')}${esc(t('viz.minute'))}</button><button type="button" class="viz__arrow" data-act="viz-step" data-d="1" ${i < all.length - 1 ? '' : 'disabled'} aria-label="${esc(t('viz.nextgoal'))}">${icon('chev')}</button></div>
+      <p class="viz__count">${esc(t('viz.of', { i: i + 1, n: all.length }))}</p>
+    </div>
+    <div class="viz__calm" id="viz-calm" hidden><span class="viz__ring"></span><p class="viz__see">${esc(t('viz.see'))}</p><p class="viz__left" id="viz-left">60</p><button type="button" class="btn btn--quiet btn--sm" data-act="viz-stop">${esc(t('viz.stop'))}</button></div>
+  </div>`;
+}
+let vizTimer;
+function vizStop(done = false) { // the quiet minute ends: by itself with the chime, or when the person stops it
+  clearInterval(vizTimer); vizTimer = null; const c = $('#viz-calm'); if (c) c.hidden = true;
+  if (done) { chime('card'); toast(t('viz.done')); }
+}
+function vizMinute() {
+  const c = $('#viz-calm'); if (!c) return; let left = 60; c.hidden = false; $('#viz-left').textContent = left;
+  clearInterval(vizTimer); vizTimer = setInterval(() => { left -= 1; const el = $('#viz-left'); if (!el) return vizStop(); el.textContent = left; if (left <= 0) vizStop(true); }, 1000);
+}
+async function vizPhoto(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const g = vizGoal(); g.src = (await shrink(f, 900)).url; delete g.pic; state.sheet = null; render(); } catch { toast(t('toast.photoErr')); }
+}
+// A step can have a day, and a time on that day, so the goal has dates to work towards.
+const msWhen = (m) => `${dayLabel(m.due, { day: 'numeric', month: 'short' })}${m.time ? `, ${clock(`${m.due}T${m.time}:00+05:30`)}` : ''}`;
+const openMs = () => openGoal()?.milestones.find((m) => m.id === state.msId);
 function goalDetail(g) {
   const left = dayStamp(istParts(dayOf(g.target))) - dayStamp(istParts(now()));
   const done = g.milestones.filter((m) => m.done).length;
   const ms = g.milestones.map((m) => `
-    <li><button type="button" class="row" data-act="ms" data-id="${m.id}" aria-pressed="${m.done}">
+    <li class="msli"><button type="button" class="row" data-act="ms" data-id="${m.id}" aria-pressed="${m.done}">
       <span class="tick ${state.just === m.id ? 'just' : ''}">${icon('check')}</span><span class="row__text">${esc(gt(m, 'text'))}</span>
-    </button></li>`).join('');
+    </button><button type="button" class="mswhen ${m.due ? 'is-set' : ''} ${m.due && !m.done && m.due < todayISO() ? 'is-late' : ''}" data-act="ms-when" data-id="${m.id}" aria-label="${esc(t('ms.when'))}">${icon('cal')}${m.due ? `<span>${esc(msWhen(m))}</span>` : ''}</button></li>`).join('');
   const addBox = (kind, label, ph) => (state.adding === kind
-    ? `<form class="addform" data-form="${kind}"><input id="${kind}-input" maxlength="120" placeholder="${esc(ph)}" aria-label="${esc(label)}" /><button class="btn btn--green btn--sm" type="submit">${esc(t('focus.save'))}</button></form>`
+    ? `<form class="addform" data-form="${kind}"><input id="${kind}-input" maxlength="120" placeholder="${esc(ph)}" aria-label="${esc(label)}" /><button class="btn btn--green btn--sm" type="submit">${esc(t('focus.save'))}</button>${kind === 'ms' ? `<div class="addform__when"><span>${esc(t('ms.bywhen'))}</span><input id="ms-date" type="date" min="${todayISO()}" aria-label="${esc(t('ms.date'))}" /><input id="ms-time" type="time" aria-label="${esc(t('ms.time'))}" /></div>` : ''}</form>`
     : `<button type="button" class="addline" data-act="add-open" data-kind="${kind}">${icon('plus')}${esc(label)}</button>`);
   const ups = g.updates.map((u) => `<li><time>${esc(fmt(new Date(u.at), { day: 'numeric', month: 'short' }))}</time><p>${esc(gt(u, 'text'))}</p></li>`).join('');
   const why = gt(g, 'why');
@@ -413,6 +451,7 @@ function goalDetail(g) {
       ${bar(g, 'bar--hero')}
     </header>
     <div class="body">
+      <button type="button" class="vizbtn" data-act="viz-open" data-id="${g.id}">${icon('eye')}<span><b>${esc(t('viz.open.one'))}</b><small>${esc(t('viz.open.sub'))}</small></span>${icon('go')}</button>
       ${why ? `<section>${secHead(t('goal.why'))}<p class="card why">${esc(why)}</p></section>` : ''}
       <section>
         ${secHead(t('goal.ms'), g.milestones.length ? t('count', { d: done, n: g.milestones.length }) : '')}
@@ -1428,6 +1467,7 @@ function notifs() {
   announcements().slice(-2).reverse().forEach((m) => out.push({ id: `ann-${m.id}`, ic: 'bell', title: t('msg.announce'), text: tx(m.title), when: shortDay(m.at.slice(0, 10)), go: 'chat:community' }));
   state.data.tasks.filter((x) => !x.done && x.due === today && x.time).forEach((x) => out.push({ id: `task-${x.id}-${today}`, ic: 'day', title: t('nt.todo'), text: tx(x.title), when: timeOf(x), go: 'tab:day' }));
   liveHabits().filter((h) => h.remind && h.remindOn && plannedOn(h, today) && h.logs[today] !== 'done').forEach((h) => out.push({ id: `hab-${h.id}-${today}`, ic: 'habits', title: t('nt.habit'), text: gt(h, 'name'), when: clock(`${today}T${h.remind}:00+05:30`), go: 'tab:habits' }));
+  activeGoals().forEach((g) => g.milestones.filter((m) => !m.done && m.due === today).forEach((m) => out.push({ id: `ms-${m.id}-${today}`, ic: 'goals', title: t('nt.step'), text: gt(m, 'text'), when: m.time ? clock(`${today}T${m.time}:00+05:30`) : '', go: 'tab:goals' })));
   if (wdOf(today) === 6 && !state.data.reviews[weekOf(today)[0]]) out.push({ id: `rev-${weekOf(today)[0]}`, ic: 'goals', title: t('rev.title'), text: t('nt.review'), when: '', go: 'review' });
   return out;
 }
@@ -1448,6 +1488,33 @@ function sheetHtml() {
     return `${head(t('quick.title'))}<ul class="quick">${items.map(([k, ic, tab]) => `
       <li><button type="button" data-act="quick" data-k="${k}" data-tab="${tab}">${icon(ic)}<span>${esc(t(`quick.${k}`))}</span>${icon('go', 'go')}</button></li>`).join('')}</ul>`;
   }
+  if (state.sheet === 'ms-when') { const m = openMs(); if (!m) return ''; return `${head(t('ms.when'))}
+    <p class="mw__text">${esc(gt(m, 'text'))}</p>
+    <form class="gform" data-form="ms-when" novalidate>
+      <div class="mw__row"><div class="field"><label for="mw-date">${esc(t('ms.date'))}</label><input id="mw-date" type="date" value="${esc(m.due || '')}" /></div><div class="field"><label for="mw-time">${esc(t('ms.time'))}</label><input id="mw-time" type="time" value="${esc(m.time || '')}" /></div></div>
+      <p class="hint hint--sm">${esc(t('ms.hint'))}</p>
+      <button class="btn" type="submit">${esc(t('focus.save'))}</button>
+      ${m.due ? `<button type="button" class="link" data-act="ms-when-clear">${esc(t('ms.clear'))}</button>` : ''}
+    </form>`; }
+  if (state.sheet === 'privacy-hello') { // the promise in one screen: shown at the first opening, and always under the profile
+    const list = (k, n, ic) => `<ul class="pp__list">${Array.from({ length: n }, (_, i) => `<li>${icon(ic)}<span>${esc(t(`pp.${k}.${i + 1}`))}</span></li>`).join('')}</ul>`;
+    return `${head(t('pp.title'))}
+      <p class="pp__lead">${esc(t('pp.lead'))}</p>
+      <div class="pp__box pp__box--you"><h3>${icon('lock')}${esc(t('pp.you'))}</h3>${list('you', 6, 'check')}</div>
+      <div class="pp__box pp__box--team"><h3>${icon('eye')}${esc(t('pp.team'))}</h3>${list('team', 5, 'eye')}</div>
+      <div class="pp__box pp__box--never"><h3>${icon('heart')}${esc(t('pp.never'))}</h3>${list('never', 3, 'check')}</div>
+      <button type="button" class="btn" data-act="close">${esc(t('pp.ok'))}</button>
+      <button type="button" class="link pp__more" data-act="sheet" data-sheet="privacy">${esc(t('pp.full'))}</button>`;
+  }
+  if (state.sheet === 'privacy') return `${head(t('pp.full.title'))}
+      <span class="note__tag pp__draft">Draft for the team's approval</span>
+      ${Array.from({ length: 10 }, (_, i) => `<section class="pp__sec"><h3>${i + 1}. ${esc(t(`pp.f${i + 1}.t`))}</h3>${t(`pp.f${i + 1}.b`).split('\n').map((l) => (l.startsWith('- ') ? `<p class="pp__li">${esc(l.slice(2))}</p>` : `<p>${esc(l)}</p>`)).join('')}</section>`).join('')}
+      <button type="button" class="btn btn--quiet" data-act="sheet" data-sheet="privacy-hello">${icon('back')}${esc(t('pp.back'))}</button>`;
+  if (state.sheet === 'viz-pic') return `${head(t('viz.pic'))}
+    <button type="button" class="btn" data-act="viz-photos">${icon('camera')}${esc(t('viz.photos'))}</button>
+    <div class="vbgrid">${VB_LIB.map(([k]) => `<button type="button" data-act="viz-pick" data-pic="${k}" aria-label="${esc(k)}"><img src="./vb/${k}.jpg" alt="" loading="lazy" /></button>`).join('')}</div>
+    <p class="hint hint--sm">${esc(t('vb.search.note'))}</p>
+    ${goalPic(vizGoal()) ? `<button type="button" class="link" data-act="viz-nopic">${esc(t('viz.pic.none'))}</button>` : ''}`;
   if (state.sheet === 'card') return `${head(t('dc.title'))}${cardSection()}`;
   if (state.sheet === 'profile') {
     const u = state.data.user;
@@ -1462,6 +1529,7 @@ function sheetHtml() {
         <div class="ngset__time"><span>${esc(t('ng.set.time'))}</span><div class="areas">${NUDGE_TIMES.map((x) => `<button type="button" data-act="ng-time" data-time="${x}" aria-pressed="${nudgeSet().time === x}">${esc(clock(`2027-01-01T${x}:00+05:30`))}</button>`).join('')}</div></div>
         <button type="button" class="link" data-act="ng-test">${esc(t('ng.set.test'))}</button>` : ''}
         <p class="hint hint--sm">${esc(t('ng.set.note'))}</p></div>
+      <button type="button" class="switchrow pp__row" data-act="sheet" data-sheet="privacy-hello">${icon('lock')}<span>${esc(t('pp.row'))}<small>${esc(t('pp.row.sub'))}</small></span>${icon('go')}</button>
       <dl class="kv">
         <div><dt>${esc(t('prof.whatsapp'))}</dt><dd>+91 ${esc(u.phone)}</dd></div>
         <div><dt>${esc(t('prof.access'))}</dt><dd>${esc(t('prof.accessVal'))}</dd></div>
@@ -1527,7 +1595,8 @@ function render() {
   t = TEST ? (k, v) => words(k === 'toast.preview' ? 'toast.test' : k, v) : words; // the test build keeps entries on the phone
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
-  const key = `${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? `${state.review}${state.review ? state.reviewWeek : ''}${state.vision ? 'vb' : ''}` : ''}`;
+  const vizOn = state.view === 'today' && state.tab === 'goals' && state.viz != null && !state.loading;
+  const key = `${vizOn ? `viz${state.viz}/` : ''}${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? `${state.review}${state.review ? state.reviewWeek : ''}${state.vision ? 'vb' : ''}` : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   const entering = key !== lastKey; // a new screen arrives piece by piece; a redraw of the same one does not move
@@ -1536,7 +1605,7 @@ function render() {
     : state.view === 'gate' ? gate()
     : state.view === 'before' ? homeBefore()
       : state.tab === 'home' ? (state.review ? reviewView() : state.vision ? visionView() : homeToday())
-        : state.tab === 'goals' ? (openGoal() ? goalDetail(openGoal()) : goalsList())
+        : state.tab === 'goals' ? (state.viz != null && activeGoals().length ? vizView() : openGoal() ? goalDetail(openGoal()) : goalsList())
           : state.tab === 'habits' ? (openHabit() ? habitDetail(openHabit()) : habitsList())
             : state.tab === 'day' ? myDay()
               : openConv() ? convView(openConv()) : connect();
@@ -1550,7 +1619,8 @@ function render() {
   if (entering && !calm) scr.querySelectorAll('.day__num b').forEach((b) => { const n = Number(b.textContent); if (n > 3) countTo(b, n, 650); });
   state.just = null;
 
-  $('#tabbar').hidden = !inApp || inThread;
+  $('#tabbar').hidden = !inApp || inThread || vizOn;
+  scr.classList.toggle('is-viz', vizOn);
   $('#tabbar').innerHTML = inApp ? tabbar() : '';
   const fab = $('#fab');
   fab.hidden = !(inApp && state.tab === 'home' && !state.review && !state.vision && !state.loading);
@@ -1594,6 +1664,7 @@ const DEMO_VIEWS = [
   { id: 'splash', label: 'Splash' },
   { id: 'nudge', label: 'Daily nudge' },
   { id: 'bare', label: 'Day with no card or video' },
+  { id: 'privacy', label: 'Privacy welcome' },
 ];
 let loadTimer;
 function renderDemo() {
@@ -1641,7 +1712,7 @@ function act(el) {
     hideNudge();
     if (kind === 'chat') { state.tab = 'connect'; openChat(id); } else if (kind === 'tab') state.tab = id; else if (kind === 'vision') { state.tab = 'home'; state.vision = true; } else if (kind === 'home') state.tab = 'home'; else if (kind === 'card') state.sheet = 'card'; else { state.tab = 'home'; state.review = true; state.reviewWeek = null; }
   } else if (a === 'tab' || a === 'quick') {
-    Object.assign(state, { tab: el.dataset.tab, sheet: null, review: false, vision: false, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
+    vizStop(); Object.assign(state, { tab: el.dataset.tab, viz: null, sheet: null, review: false, vision: false, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
     if (el.dataset.k === 'msg') openChat('jitu');
     if (el.dataset.k === 'task') state.focusTask = true;
   }
@@ -1740,6 +1811,15 @@ function act(el) {
     f.days = f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d].sort();
   } else if (a === 'hform-times') state.habForm.times = Math.min(6, Math.max(1, state.habForm.times + Number(el.dataset.d))); else if (a === 'focus-edit') state.focusEditing = true;
   else if (a === 'win-add') state.winEditing = true;
+  else if (a === 'viz-open') { state.viz = el.dataset.id ? Math.max(0, activeGoals().findIndex((g) => g.id === el.dataset.id)) : 0; state.tab = 'goals'; state.goalId = null; }
+  else if (a === 'viz-close') { vizStop(); state.viz = null; }
+  else if (a === 'viz-step') { vizStop(); state.viz = Math.max(0, Math.min(activeGoals().length - 1, (state.viz || 0) + Number(el.dataset.d))); }
+  else if (a === 'viz-minute') { vizMinute(); return; }
+  else if (a === 'viz-stop') { vizStop(); return; }
+  else if (a === 'viz-pic') state.sheet = 'viz-pic';
+  else if (a === 'viz-pick') { const g = vizGoal(); g.pic = el.dataset.pic; delete g.src; state.sheet = null; }
+  else if (a === 'viz-photos') { $('#goal-pic-input').click(); return; }
+  else if (a === 'viz-nopic') { const g = vizGoal(); delete g.pic; delete g.src; state.sheet = null; }
   else if (a === 'goal-open') { state.tab = 'goals'; state.goalId = el.dataset.id; state.adding = null; }
   else if (a === 'goal-back') { state.goalId = null; state.adding = null; }
   else if (a === 'goal-filter') state.goalFilter = el.dataset.area;
@@ -1754,6 +1834,8 @@ function act(el) {
     [...state.data.goals, ...state.data.habits].forEach((x) => { if (x.area === id) x.area = 'personal'; });
   }
   else if (a === 'add-open') state.adding = el.dataset.kind;
+  else if (a === 'ms-when') { state.msId = el.dataset.id; state.sheet = 'ms-when'; }
+  else if (a === 'ms-when-clear') { const m = openMs(); delete m.due; delete m.time; state.sheet = null; }
   else if (a === 'ms') {
     const g = openGoal();
     const m = g.milestones.find((x) => x.id === el.dataset.id);
@@ -1791,6 +1873,7 @@ document.addEventListener('click', (e) => {
     clearTimeout(loadTimer);
     if (demo.dataset.demo === 'splash') { playSplash(); return; }
     if (demo.dataset.demo === 'nudge') { showNudge(); return; }
+    if (demo.dataset.demo === 'privacy') { Object.assign(state, { view: 'today', sheet: 'privacy-hello' }); render(); return; }
     if (demo.dataset.demo === 'bare') { state.bare = !state.bare; Object.assign(state, { view: 'today', tab: 'home', sheet: null, review: false, vision: false }); render(); document.querySelector('.note')?.scrollIntoView({ block: 'center' }); return; } // preview only: a day when the team sent nothing
     state.loading = demo.dataset.demo === 'load';
     if (state.loading) loadTimer = setTimeout(() => { state.loading = false; render(); }, 2600); // then the content arrives
@@ -1937,11 +2020,15 @@ document.addEventListener('submit', (e) => {
       state.sheet = null; state.taskForm = null;
       toast(t('toast.preview'));
     }
+  } else if (form === 'ms-when') {
+    const m = openMs(); const due = $('#mw-date').value; const time = $('#mw-time').value;
+    if (due || time) { m.due = due || todayISO(); m.time = time || ''; } else { delete m.due; delete m.time; }
+    state.sheet = null; toast(t('toast.preview'));
   } else if (form === 'ms' || form === 'up') {
     const g = openGoal();
     const text = $(`#${form}-input`).value.trim();
     if (!text) state.adding = null; // an empty box closes
-    else if (form === 'ms') g.milestones.push({ id: `m${Date.now()}`, text, done: false }); // stays open for the next step
+    else if (form === 'ms') { const due = $('#ms-date').value || ''; const time = $('#ms-time').value || ''; g.milestones.push({ id: `m${Date.now()}`, text, done: false, ...(due || time ? { due: due || todayISO(), time } : {}) }); } // stays open for the next step; a time with no day means today
     else { g.updates.unshift({ id: `u${Date.now()}`, text, at: now().toISOString() }); g.moved = true; state.adding = null; }
     if (text) toast(t('toast.preview'));
   } else if (form === 'habit') {
@@ -2009,6 +2096,15 @@ const onPhoto = async (e) => {
 $('#photo-input').addEventListener('change', onPhoto);
 $('#camera-input').addEventListener('change', onPhoto);
 $('#vision-input').addEventListener('change', vbPhoto);
+$('#goal-pic-input').addEventListener('change', vizPhoto);
+// Swipe left or right to move between goals while visualising.
+let swipeX = null;
+$('#screen').addEventListener('touchstart', (e) => { swipeX = state.viz != null && !vizTimer ? e.touches[0].clientX : null; }, { passive: true });
+$('#screen').addEventListener('touchend', (e) => {
+  if (swipeX == null || state.viz == null || state.sheet) return;
+  const dx = e.changedTouches[0].clientX - swipeX; swipeX = null;
+  if (Math.abs(dx) > 60) { state.viz = Math.max(0, Math.min(activeGoals().length - 1, state.viz + (dx < 0 ? 1 : -1))); render(); }
+}, { passive: true });
 
 // ---------- opening screen ----------
 // The mark draws itself, the name rises, 365 counts up, twelve months fill, then the
@@ -2040,7 +2136,10 @@ async function playSplash(again = true) {
   el.classList.add('is-out');
   await wait(calm ? 0 : 700);
   if (run === splashRun) el.hidden = true;
-  if (run === splashRun && !again && state.view === 'today' && nudgeSet().on) setTimeout(showNudge, 900); // the day's nudge, once per opening
+  if (run === splashRun && !again && state.view === 'today') { // the first opening explains privacy; later ones bring the day's nudge
+    if (!state.data.privacySeen) { state.data.privacySeen = true; if (!state.sheet) { state.sheet = 'privacy-hello'; render(); } }
+    else if (nudgeSet().on) setTimeout(showNudge, 900);
+  }
 }
 
 // Keep the preview's place if the page is republished while someone has it open.
