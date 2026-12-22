@@ -1156,3 +1156,4 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 .fchips button[aria-pressed="true"] { background: var(--emerald); color: #fff; }
 .sheet .fprev { flex: none; } .fprev { padding: 14px; display: grid; gap: 10px; }
 .fann .jrow { width: 100%; }
+.focus--card { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; } .focus__sym { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--gold); color: var(--emerald-900); display: grid; place-items: center; } .focus__sym .ic { width: 20px; height: 20px; } .focus__col { flex: 1; min-width: 0; display: grid; gap: 2px; } .focus--card > .ic { flex: none; width: 18px; height: 18px; color: var(--ink-soft); } .focus--card .jrow__dot { flex: none; }

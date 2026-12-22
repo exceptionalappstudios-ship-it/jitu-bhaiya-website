@@ -146,8 +146,8 @@ function noteCard() { // the newest announcement; before the session, the welcom
       <div class="card note">
         <span class="note__tag">${esc(t('note.sample'))}</span>
         ${a ? `<h3 class="note__title">${esc(tx(a.title))}</h3><p class="note__text">${esc(tx(a.body))}</p>` : `<p class="note__text">${esc(t('up.none'))}</p>`}
-        ${state.view === 'today' && (dayCard() || (a?.video && !state.bare)) ? `<div class="jrows">
-          ${dayCard() ? `<button type="button" class="jrow" data-act="card-open"><span class="jrow__ic">${icon('spark')}</span><span class="jrow__text"><b>${esc(t('dc.title'))}</b><small>${esc(t(cardOpen(dayCard()) ? 'dc.row.seen' : 'dc.row'))}</small></span>${cardOpen(dayCard()) ? '' : '<i class="jrow__dot"></i>'}${icon('go')}</button>` : ''}
+        ${state.view === 'today' && a?.video && !state.bare ? `<div class="jrows">
+${''}
           ${a?.video && !state.bare ? `<button type="button" class="jrow" data-act="video-open" data-mid="${a.id}"><span class="jrow__ic jrow__ic--vid">${icon('play')}</span><span class="jrow__text"><b>${esc(t('vid.label'))}</b><small>${esc(a.video.length || t('vid.play'))}</small></span>${icon('go')}</button>` : ''}
         </div>` : ''}
         ${state.view === 'today' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="chat" data-id="jitu">${icon('connect')}${esc(t('note.msg'))}</button>` : ''}
@@ -383,7 +383,7 @@ function homeToday() {
         </div>
         <div class="months" aria-hidden="true">${months}</div>
       </div>
-      <div class="focus"><p class="eyebrow">${esc(t('ptr.label'))}</p><div class="focus__row"><p class="focus__text">${esc(tx(data.pointers[(dayN - 1) % data.pointers.length]))}</p></div></div>
+      ${dayCard() ? `<button type="button" class="focus focus--card" data-act="card-open"><span class="focus__sym">${icon('spark')}</span><span class="focus__col"><span class="eyebrow">${esc(t('dc.today'))}</span><span class="focus__text">${esc(cardOpen(dayCard()) ? tx(dayCard().text) : t('dc.row'))}</span></span>${cardOpen(dayCard()) ? '' : '<i class="jrow__dot"></i>'}${icon('go')}</button>` : ''}
     </header>
     <div class="body">
       <section>
