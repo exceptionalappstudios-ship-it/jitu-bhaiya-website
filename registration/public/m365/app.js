@@ -397,13 +397,13 @@ function homeToday() {
         ${secHead(t('hab.title'), t('count', { d: habDone, n: planned.length }))}
         <div class="card"><ul class="rows">${habits}</ul></div>
       </section>
+      ${visionCard()}
       <section>
         ${secHead(t('map.title'), t('map.sub', { n: active.length, m: active.filter((g) => g.moved).length }))}
         <div class="goals">${goals}
           <button type="button" class="card goal goal--all" data-act="tab" data-tab="goals">${icon('go')}<span>${esc(t('map.all'))}</span></button>
         </div>
       </section>
-      ${visionCard()}
       ${win}
       ${gratitudeCard(today)}
       ${noteCard()}
