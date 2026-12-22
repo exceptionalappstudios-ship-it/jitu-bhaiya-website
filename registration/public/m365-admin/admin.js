@@ -24,6 +24,12 @@ const PATHS = {
   pulse: 'M3 12h4l3-7 4 14 3-7h4',
   star: 'M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z',
   flag: 'M6 21V4 M6 4h11l-2.5 4.5L17 13H6',
+  chart: 'M4 20V10 M10 20V4 M16 20v-7 M22 20H2',
+  fire: 'M12 21c4 0 6.5-2.8 6.5-6.2 0-3-2-4.8-3.2-7.3-.6 1.6-1.6 2.3-2.6 2.6.3-2.6-.6-5-2.7-7.1.2 3.2-4.5 5.6-4.5 10.9C5.5 18.300 8 21 12 21z',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 12h.01',
+  eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  todo: 'M5 5h14v14H5z M8.5 12l2.5 2.5 4.5-5',
+  loop: 'M4 12a8 8 0 0 1 13.5-5.800L20 8 M20 4v4h-4 M20 12a8 8 0 0 1-13.5 5.800L4 16 M4 20v-4h4',
 };
 const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
 
@@ -128,22 +134,23 @@ let toastTimer;
 const toast = (text) => { const el = $('#toast'); el.textContent = text; el.classList.add('is-on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('is-on'), 2200); };
 const SAVED = 'Done in this preview only';
 
-const TABS = [['overview', 'Overview', 'home'], ['activity', 'Activity', 'pulse'], ['wins', 'Achievements', 'star'], ['progress', 'Goal progress', 'flag'], ['messages', 'Messages', 'chat'], ['community', 'Feed', 'people'], ['card', "Today's card", 'star'], ['announce', 'Announcements', 'bell'], ['nudges', 'Daily nudges', 'pulse'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
+const TABS = [['overview', 'Overview', 'home'], ['analytics', 'Analytics', 'chart'], ['activity', 'Activity', 'pulse'], ['wins', 'Achievements', 'star'], ['progress', 'Goal progress', 'flag'], ['messages', 'Messages', 'chat'], ['community', 'Feed', 'people'], ['card', "Today's card", 'star'], ['announce', 'Announcements', 'bell'], ['nudges', 'Daily nudges', 'pulse'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
 const head = (title, sub, right = '') => `<header class="head"><div><h1 class="display">${esc(title)}</h1><p>${esc(sub)}</p></div>${right}</header>`;
 
 function overview() {
-  const tile = (n, label, tab, of = '') => `<button type="button" class="card tile" data-act="tab" data-tab="${tab}"><b>${n}${of ? `<i>/${of}</i>` : ''}</b><span>${esc(label)}</span></button>`;
+  const tile = (n, label, tab, of = '', ic = 'user', tone = 'green') => `<button type="button" class="card astat astat--${tone}" data-act="tab" data-tab="${tab}"><span class="astat__ic">${icon(ic)}</span><b>${n}${of ? `<i>/${of}</i>` : ''}</b><span>${esc(label)}</span></button>`;
   const needs = [
     ...state.convs.filter((c) => c.unread).map((c) => ({ p: person(c.who), text: c.msgs.at(-1).text, at: c.msgs.at(-1).at, act: `data-act="conv" data-id="${c.id}"`, label: 'New message' })),
     ...state.requests.map((r) => ({ p: r, text: r.note, at: r.at, act: 'data-act="people-tab" data-t="req"', label: 'Access request' })),
   ];
   return `${head('Overview', 'What needs the team today.')}
-    <div class="tiles">
-      ${tile(state.people.length, 'Participants in the app', 'people', state.seats)}
-      ${tile(waiting(), 'Messages waiting for a reply', 'messages')}
-      ${tile(state.posts.filter((x) => !x.hidden).length, 'Feed posts', 'community')}
-      ${tile(state.people.filter((p) => p.days < 7).length, 'Active this week', 'activity', state.people.length)}
+    <div class="astats">
+      ${tile(state.people.length, 'Participants in the app', 'people', state.seats, 'user', 'green')}
+      ${tile(waiting(), 'Messages waiting for a reply', 'messages', '', 'chat', 'blue')}
+      ${tile(state.posts.filter((x) => !x.hidden).length, 'Feed posts', 'community', '', 'people', 'saffron')}
+      ${tile(state.people.filter((p) => p.days < 7).length, 'Active this week', 'activity', state.people.length, 'pulse', 'violet')}
     </div>
+    <button type="button" class="card alink" data-act="tab" data-tab="analytics"><span class="astat__ic">${icon('chart')}</span><span><b>Analytics</b><small>App opens, features, goal progress and reactions in charts</small></span>${icon('chev')}</button>
     <section class="sec"><h2>Needs you</h2>
       <div class="card">${needs.length ? `<ul class="rows">${needs.map((n) => `<li><button type="button" class="row" ${n.act}>${av(n.p)}<span class="row__main"><b>${esc(n.p.name)} <span class="tag tag--gold" style="display:inline-block">${n.label}</span></b><span>${esc(n.text)}</span></span><time>${esc(n.at)}</time></button></li>`).join('')}</ul>` : '<p class="empty">All caught up.</p>'}</div>
     </section>
@@ -311,6 +318,40 @@ function progress() {
 // Phone view: four main tabs and "More" for the rest.
 const MAIN = ['overview', 'activity', 'messages', 'progress'];
 const SHORT = { overview: 'Home', activity: 'Activity', messages: 'Messages', progress: 'Goals' };
+// Analytics: the whole group in numbers. Totals only, with sample figures in this preview; never anything a person wrote.
+const WEEK = [['Sun', 3], ['Mon', 5], ['Tue', 4], ['Wed', 6], ['Thu', 5], ['Fri', 4], ['Sat', 6]]; // people who opened the app each day (sample)
+const REACTS = [['❤️', 'Love', 46], ['👏', 'Clap', 31], ['🔥', 'Fire', 24], ['🙏', 'Thanks', 17], ['💪', 'Strong', 12]]; // sample
+const FEAT_IC = { goals: 'target', todo: 'todo', habits: 'loop', connect: 'people', review: 'spark' };
+function analytics() {
+  const n = state.people.length; const week = state.people.filter((p) => p.days < 7).length; const today = state.people.filter((p) => p.days === 0).length;
+  const withGoals = state.people.filter((p) => prog(p)[0] > 0); const avg = withGoals.length ? Math.round(withGoals.reduce((a, p) => a + prog(p)[1], 0) / withGoals.length) : 0;
+  const posts = state.posts.filter((x) => !x.hidden && !x.team).length; const wins = state.convs.reduce((a, c) => a + c.msgs.filter((m) => m.ach).length, 0) + posts;
+  const reacts = REACTS.reduce((a, r) => a + r[2], 0); const top = Math.max(...WEEK.map((d) => d[1]));
+  const stat = (ic, tone, value, label, tab) => `<button type="button" class="card astat astat--${tone}" data-act="tab" data-tab="${tab}"><span class="astat__ic">${icon(ic)}</span><b>${value}</b><span>${esc(label)}</span></button>`;
+  const bands = BANDS.map((b) => ({ b, c: withGoals.filter((p) => bandOf(p) === b).length })).filter((x) => x.c);
+  return `${head('Analytics', 'The whole group at a glance. Totals only, never what anyone wrote. Numbers in this preview are samples.')}
+    <div class="astats">
+      ${stat('user', 'green', `${today}<i>/${n}</i>`, 'Active today', 'activity')}
+      ${stat('pulse', 'blue', `${week}<i>/${n}</i>`, 'Active this week', 'activity')}
+      ${stat('fire', 'coral', '6', 'Average days in a row', 'activity')}
+      ${stat('target', 'violet', `${avg}%`, 'Average goal progress', 'progress')}
+      ${stat('people', 'saffron', posts, 'Feed posts this week', 'community')}
+      ${stat('heart', 'coral', reacts, 'Reactions given', 'community')}
+      ${stat('star', 'gold', wins, 'Achievements shared', 'wins')}
+      ${stat('eye', 'green', '4<i>/' + n + '</i>', "Opened today's card", 'card')}
+    </div>
+    <section class="sec"><h2>${icon('pulse')}App opens, last 7 days</h2>
+      <div class="card pad"><div class="abars" role="img" aria-label="People who opened the app each day this week">${WEEK.map(([d, v], i) => `<div class="abar ${i === WEEK.length - 1 ? 'is-today' : ''}"><b>${v}</b><i style="height:${Math.round((v / top) * 100)}%"></i><span>${d}</span></div>`).join('')}</div>
+      <p class="muted" style="margin-top:10px">People who opened the app on each day.</p></div></section>
+    <section class="sec"><h2>${icon('chart')}Features used this week</h2>
+      <div class="card pad"><ul class="fbars">${FEATURES.map(([k, label]) => { const c = state.people.filter((p) => p.used.includes(k)).length; return `<li class="fbar fbar--ic"><span><em class="fic fic--${k}">${icon(FEAT_IC[k])}</em>${k === 'connect' ? 'Feed' : label}</span><div class="fbar__track"><i style="width:${Math.round((c / n) * 100)}%"></i></div><b>${c} of ${n}</b></li>`; }).join('')}</ul></div></section>
+    <section class="sec"><h2>${icon('target')}Goal progress of the group</h2>
+      <div class="card pad"><div class="astack">${bands.map(({ b, c }) => `<i class="astack--${b.id}" style="flex:${c}" title="${b.label}">${c}</i>`).join('')}</div>
+      <ul class="alegend">${bands.map(({ b, c }) => `<li><i class="astack--${b.id}"></i><b>${b.label}</b><span>${b.sub}</span><em>${c}</em></li>`).join('')}</ul>
+      <p class="muted" style="margin-top:10px">Only each person's overall percent is counted, never the goals themselves.</p></div></section>
+    <section class="sec"><h2>${icon('heart')}Reactions on the Feed</h2>
+      <div class="card pad"><div class="areacts">${REACTS.map(([e, label, c]) => `<div><span>${e}</span><b>${c}</b><small>${label}</small></div>`).join('')}</div></div></section>`;
+}
 function more() {
   const counts = { people: state.requests.length };
   return `${head('More', 'Everything else in the console.')}
@@ -319,7 +360,7 @@ function more() {
 const wide = window.matchMedia('(min-width: 861px)');
 const roomy = window.matchMedia('(min-width: 480px)'); // wider than a phone: the phone view sits in a phone frame, on tablets too
 const narrow = () => state.phone || !wide.matches;
-const VIEWS = { card, nudges, more, wins, progress, overview, activity, messages, community, announce, pointers, people };
+const VIEWS = { analytics, card, nudges, more, wins, progress, overview, activity, messages, community, announce, pointers, people };
 function render() {
   const counts = { messages: waiting(), people: state.requests.length };
   const isNarrow = narrow();
