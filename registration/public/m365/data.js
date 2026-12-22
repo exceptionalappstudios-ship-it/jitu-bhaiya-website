@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 17;
+export const DATA_V = 18;
 
 export function sample() {
   return {
@@ -110,7 +110,8 @@ export function sample() {
     feedSeen: ['f1', 'f2', 'f4', 'l1'],
     feedLikes: [{ id: 'l1', post: 'f3', from: 'p1', k: 'congrats', at: '2027-01-15T09:00:00+05:30' }, { id: 'l2', post: 'f3', from: 'p3', r: 'heart', at: '2027-01-16T06:30:00+05:30' }],
     // What the Refresh button brings in (preview only; the server will do this for real).
-    feedPending: [{ id: 'f7', from: 'p1', kind: 'progress', stats: { habits: [5, 5], todo: [2, 3], goals: 48, streak: 15 }, sample: true, reacts: { heart: 1 }, cheers: [] }, { id: 'f8', from: 'p3', kind: 'streak', n: 10, sample: true, reacts: {}, cheers: [] }],
+    feedDigest: [{ id: 'dg1', at: '2027-01-15T21:00:00+05:30', who: ['p3', 'p1'], more: 6, goals: 3 }, { id: 'dg2', at: '2027-01-16T06:00:00+05:30', who: ['p1', 'p2'], more: 4, goals: 2 }],
+    feedPending: [{ id: 'f7', from: 'p2', kind: 'win', body: 's.u2', sample: true, reacts: {}, cheers: [] }, { id: 'f9', from: 'p1', kind: 'progress', stats: { habits: [5, 5], todo: [2, 3], goals: 48, streak: 15 }, sample: true, reacts: { heart: 1 }, cheers: [] }, { id: 'f8', from: 'p3', kind: 'streak', n: 10, sample: true, reacts: {}, cheers: [] }],
     feedLikesPending: [{ id: 'l3', post: 'f3', from: 'p2', r: 'fire' }, { id: 'l4', post: 'f3', from: 'p2', k: 'keep' }],
     feedAuto: false,
     conversations: [

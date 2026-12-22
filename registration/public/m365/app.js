@@ -315,6 +315,12 @@ function dayNudge() {
   const today = todayISO(); const evening = istParts(now()).h >= 17; const k = evening ? 'pm' : NUDGE_WEEK[wdOf(today)];
   return { id: `nudge-${today}-${evening ? 'pm' : 'am'}`, k, title: t(`ng.${k}.t`), text: t(`ng.${k}.b`), go: NUDGE_GO[k], when: clock(`${today}T${evening ? '20:30' : nudgeSet().time}:00+05:30`) };
 }
+function pushBanner(title, text, go) { // how an alert will look when it arrives on the phone
+  const el = $('#nudge');
+  el.innerHTML = `<button type="button" class="nudge__in" data-act="notif-go" data-go="${go}"><span class="nudge__app">${DC_STAR}</span><span class="nudge__main"><span class="nudge__top"><b>MAGIC 365</b><time>${esc(t('ng.now'))}</time></span><b class="nudge__title">${esc(title)}</b><span class="nudge__text">${esc(text)}</span></span></button>`;
+  void el.offsetWidth; el.classList.add('is-on'); chime();
+  clearTimeout(showNudge.timer); showNudge.timer = setTimeout(hideNudge, 7000);
+}
 const hideNudge = () => $('#nudge').classList.remove('is-on');
 function showNudge() { // drops in from the top like a phone notification, with the chime
   const n = dayNudge(); const el = $('#nudge');
@@ -1469,7 +1475,7 @@ function feedNewHtml() {
 }
 function feedRefresh() { // in this preview "refresh" brings in the waiting sample posts and reactions; later it asks the server
   const d = state.data; const post = (d.feedPending || []).shift(); const like = (d.feedLikesPending || []).shift(); let n = 0;
-  if (post) { feed().push({ ...post, at: now().toISOString() }); n += 1; }
+  if (post) { feed().push({ ...post, at: now().toISOString() }); n += 1; if (post.kind === 'win') setTimeout(() => pushBanner(t('nt.win', { name: whoName(post.from) }), tx(post.body), 'tab:connect'), 1200); }
   if (like) { const x = feed().find((f) => f.id === like.post); if (x) { if (like.r) (x.reacts ||= {})[like.r] = (x.reacts[like.r] || 0) + 1; if (like.k) (x.cheers ||= []).push({ from: like.from, k: like.k }); feedLikes().push({ ...like, at: now().toISOString() }); n += 1; } }
   state.feedBusy = false; render(); toast(t(n ? 'fd.fresh.new' : 'fd.fresh.none', { n })); if (n) chime();
 }
@@ -1632,9 +1638,11 @@ function notifs() {
     const last = c.messages.filter((m) => m.from !== 'me').at(-1);
     out.push({ id: `msg-${c.id}-${last?.id}`, ic: c.id === 'jitu' ? 'connect' : 'people', title: t(`cn.${c.id}`), text: t('nt.msgs', { n: Number(c.unread) }), when: last ? clock(last.at) : '', go: `chat:${c.id}` });
   });
-  announcements().slice(-2).reverse().forEach((m) => out.push({ id: `ann-${m.id}`, ic: 'bell', title: t('msg.announce'), text: tx(m.title), when: shortDay(m.at.slice(0, 10)), go: 'tab:connect' }));
-  feedLikes().slice(-5).reverse().forEach((l) => out.push({ id: `fl-${l.id}`, ic: 'heart', title: l.r ? t('nt.like', { name: whoName(l.from), e: REACTS.find(([k]) => k === l.r)[1] }) : t('nt.cheer', { name: whoName(l.from) }), text: l.r ? t('nt.like.sub') : t(`fd.c.${l.k}`), when: when(l.at), go: 'tab:connect' }));
-  { const n = feed().filter((x) => x.from !== 'me' && !feedSeen().includes(x.id)).length; if (n) out.push({ id: `feed-${feed().at(-1).id}`, ic: 'people', title: t('tab.connect'), text: t('nt.feed', { n }), when: '', go: 'tab:connect' }); }
+  announcements().slice(-2).reverse().forEach((m) => out.push({ id: `ann-${m.id}`, grp: 'feed', ic: 'bell', title: t('msg.announce'), text: tx(m.title), when: shortDay(m.at.slice(0, 10)), go: 'tab:connect' }));
+  // From the Feed: an achievement is told at once with its words; habits and goal progress come as one combined line every three hours.
+  feed().filter((x) => x.from !== 'me' && x.kind === 'win').slice(-4).reverse().forEach((x) => out.push({ id: `fw-${x.id}`, grp: 'feed', ic: 'spark', title: t('nt.win', { name: whoName(x.from) }), text: tx(x.body) || t('nt.win.photo'), when: when(x.at), go: 'tab:connect' }));
+  feedLikes().slice(-5).reverse().forEach((l) => out.push({ id: `fl-${l.id}`, grp: 'feed', ic: 'heart', title: l.r ? t('nt.like', { name: whoName(l.from), e: REACTS.find(([k]) => k === l.r)[1] }) : t('nt.cheer', { name: whoName(l.from) }), text: l.r ? t('nt.like.sub') : t(`fd.c.${l.k}`), when: when(l.at), go: 'tab:connect' }));
+  (state.data.feedDigest || []).slice(-3).reverse().forEach((d) => out.push({ id: `fd-${d.id}`, grp: 'feed', ic: 'people', title: t('nt.digest'), text: `${t('nt.digest.h', { names: d.who.map(whoName).join(', '), n: d.more })}${d.goals ? ` ${t('nt.digest.g', { n: d.goals })}` : ''}`, when: when(d.at), go: 'tab:connect' }));
   state.data.tasks.filter((x) => !x.done && x.due === today && x.time).forEach((x) => out.push({ id: `task-${x.id}-${today}`, ic: 'day', title: t('nt.todo'), text: tx(x.title), when: timeOf(x), go: 'tab:day' }));
   liveHabits().filter((h) => h.remind && h.remindOn && plannedOn(h, today) && h.logs[today] !== 'done').forEach((h) => out.push({ id: `hab-${h.id}-${today}`, ic: 'habits', title: t('nt.habit'), text: gt(h, 'name'), when: clock(`${today}T${h.remind}:00+05:30`), go: 'tab:habits' }));
   activeGoals().forEach((g) => g.milestones.filter((m) => !m.done && m.due === today).forEach((m) => out.push({ id: `ms-${m.id}-${today}`, ic: 'goals', title: t('nt.step'), text: gt(m, 'text'), when: m.time ? clock(`${today}T${m.time}:00+05:30`) : '', go: 'tab:goals' })));
@@ -1642,14 +1650,23 @@ function notifs() {
   return out;
 }
 function notifsHtml() {
-  const list = notifs();
+  const all = notifs();
   const fresh = state.notifNew || [];
-  return list.length ? `<ul class="rows rows--clip ntlist">${list.map((n) => `
+  const part = (label, list) => (list.length ? `<section>${secHead(label)}<div class="card"><ul class="rows rows--clip ntlist">${list.map((n) => `
     <li><button type="button" class="row nt ${fresh.includes(n.id) ? 'is-new' : ''}" data-act="notif-go" data-go="${n.go}">
       <span class="nt__ic">${icon(n.ic)}</span>
-      <span class="row__text"><span class="nt__top"><b>${esc(n.title)}</b>${n.when ? `<time>${esc(n.when)}</time>` : ''}</span><span class="row__sub">${esc(n.text)}</span></span>
-    </button></li>`).join('')}</ul>
-    <p class="hint hint--sm">${esc(t('nt.hint'))}</p>` : `<p class="empty">${esc(t('nt.empty'))}</p>`;
+      <span class="row__text"><span class="nt__top"><b>${esc(n.title)}</b>${n.when ? `<time>${esc(n.when)}</time>` : ''}</span><span class="row__sub nt__sub">${esc(n.text)}</span></span>
+    </button></li>`).join('')}</ul></div></section>` : '');
+  return all.length ? `${part(t('nt.grp.feed'), all.filter((n) => n.grp === 'feed'))}${part(t('nt.grp.day'), all.filter((n) => n.grp !== 'feed'))}<p class="hint hint--sm">${esc(t('nt.hint'))}</p>` : `<p class="card empty">${esc(t('nt.empty'))}</p>`;
+}
+// Notifications are a page of their own, opened from the bell.
+function notifPage() {
+  return `
+    <header class="hero hero--slim">
+      <div class="nbar"><button type="button" class="back" data-act="notifs-close">${icon('back')}${esc(t('nt.back'))}</button></div>
+      <h1 class="display soon__title">${esc(t('nt.title'))}</h1>
+    </header>
+    <div class="body">${notifsHtml()}</div>`;
 }
 function sheetHtml() {
   const head = (title) => `<span class="sheet__grip"></span><div class="sheet__head"><h2 class="display sheet__title">${esc(title)}</h2><button type="button" class="sheet__x" data-act="close" aria-label="${esc(t('close'))}">${icon('x')}</button></div>`;
@@ -1775,7 +1792,7 @@ function render() {
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
   const vizOn = state.view === 'today' && state.tab === 'goals' && state.viz != null && !state.loading;
-  const key = `${vizOn ? `viz${state.viz}/` : ''}${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? `${state.review}${state.review ? state.reviewWeek : ''}${state.vision ? 'vb' : ''}` : ''}`;
+  const key = `${state.notifPage ? 'nt/' : ''}${vizOn ? `viz${state.viz}/` : ''}${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? `${state.review}${state.review ? state.reviewWeek : ''}${state.vision ? 'vb' : ''}` : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   const entering = key !== lastKey; // a new screen arrives piece by piece; a redraw of the same one does not move
@@ -1783,6 +1800,7 @@ function render() {
   scr.innerHTML = state.loading && inApp ? skeleton()
     : state.view === 'gate' ? gate()
     : state.view === 'before' ? homeBefore()
+    : state.notifPage ? notifPage()
       : state.tab === 'home' ? (state.review ? reviewView() : state.vision ? visionView() : homeToday())
         : state.tab === 'goals' ? (state.viz != null && activeGoals().length ? vizView() : openGoal() ? goalDetail(openGoal()) : goalsList())
           : state.tab === 'habits' ? (openHabit() ? habitDetail(openHabit()) : habitsList())
@@ -1802,8 +1820,8 @@ function render() {
   scr.classList.toggle('is-viz', vizOn); musicSync(vizOn);
   $('#tabbar').innerHTML = inApp ? tabbar() : '';
   const fab = $('#fab');
-  const fabFeed = inApp && state.tab === 'connect' && !openConv() && !state.loading;
-  fab.hidden = !(fabFeed || (inApp && state.tab === 'home' && !state.review && !state.vision && !state.loading));
+  const fabFeed = inApp && !state.notifPage && state.tab === 'connect' && !openConv() && !state.loading;
+  fab.hidden = !(fabFeed || (inApp && !state.notifPage && state.tab === 'home' && !state.review && !state.vision && !state.loading));
   fab.innerHTML = icon('plus');
   fab.setAttribute('aria-label', t('aria.quick'));
   fab.dataset.act = 'sheet';
@@ -1886,14 +1904,15 @@ function act(el) {
   else if (a === 'notifs-open') { // opening the list marks everything in it as seen
     state.notifNew = notifs().map((n) => n.id).filter((id) => !notifSeen().includes(id));
     state.data.notifSeen = [...notifSeen(), ...state.notifNew].slice(-200);
-    state.sheet = 'notifs';
-  } else if (a === 'notif-go') {
+    state.sheet = null; state.notifPage = true;
+  } else if (a === 'notifs-close') state.notifPage = false;
+  else if (a === 'notif-go') {
     const [kind, id] = el.dataset.go.split(':');
-    Object.assign(state, { sheet: null, review: false, vision: false, goalId: null, habId: null, convId: null });
+    Object.assign(state, { notifPage: false, sheet: null, review: false, vision: false, goalId: null, habId: null, convId: null });
     hideNudge();
     if (kind === 'chat') { state.tab = 'connect'; openChat(id); } else if (kind === 'tab') state.tab = id; else if (kind === 'vision') { state.tab = 'home'; state.vision = true; } else if (kind === 'home') state.tab = 'home'; else if (kind === 'card') state.sheet = 'card'; else { state.tab = 'home'; state.review = true; state.reviewWeek = null; }
   } else if (a === 'tab' || a === 'quick') {
-    vizStop(); Object.assign(state, { tab: el.dataset.tab, viz: null, sheet: null, review: false, vision: false, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
+    vizStop(); Object.assign(state, { tab: el.dataset.tab, notifPage: false, viz: null, sheet: null, review: false, vision: false, focusEditing: false, winEditing: false, goalId: null, adding: null, habId: null, habDay: null, convId: null, msgForm: null });
     if (el.dataset.k === 'msg') openChat('jitu');
     if (el.dataset.k === 'task') state.focusTask = true;
   }
