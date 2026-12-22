@@ -24,6 +24,7 @@ const PATHS = {
   pulse: 'M3 12h4l3-7 4 14 3-7h4',
   star: 'M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z',
   flag: 'M6 21V4 M6 4h11l-2.5 4.5L17 13H6',
+  moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
   chart: 'M4 20V10 M10 20V4 M16 20v-7 M22 20H2',
   fire: 'M12 21c4 0 6.5-2.8 6.5-6.2 0-3-2-4.8-3.2-7.3-.6 1.6-1.6 2.3-2.6 2.6.3-2.6-.6-5-2.7-7.1.2 3.2-4.5 5.6-4.5 10.9C5.5 18.300 8 21 12 21z',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 12h.01',
@@ -281,14 +282,14 @@ function activity() {
   const n = state.people.length;
   const today = state.people.filter((p) => p.days === 0).length;
   const week = state.people.filter((p) => p.days < 7).length;
-  const tile = (v, label, of) => `<div class="card tile"><b>${v}<i>/${of}</i></b><span>${esc(label)}</span></div>`;
-  const bars = FEATURES.map(([k, label]) => { const c = state.people.filter((p) => p.used.includes(k)).length; return `<li class="fbar"><span>${label}</span><div class="fbar__track"><i style="width:${Math.round((c / n) * 100)}%"></i></div><b>${c} of ${n}</b></li>`; }).join('');
-  const rows = [...state.people].sort((a, b) => b.days - a.days).map((p) => `<tr><td><span class="who">${av(p)}${esc(p.name)}</span></td><td data-l="Opened the app">${p.days >= 7 ? `<span class="tag tag--red">${esc(p.seen)}</span>` : esc(p.seen)}</td><td data-l="Used this week"><span class="fdots">${FEATURES.map(([k, label]) => `<span class="fdot ${p.used.includes(k) ? 'is-on' : ''}" title="${label}">${label}</span>`).join('')}</span></td><td><div class="acts">${p.nudged ? '<span class="tag tag--green">Nudge sent</span>' : `<button type="button" class="btn btn--quiet btn--sm" data-act="nudge" data-id="${p.id}">${icon('bell')}Nudge</button>`}<button type="button" class="btn btn--quiet btn--sm" data-act="msg-person" data-id="${p.id}">${icon('chat')}Message</button></div></td></tr>`).join('');
+  const tile = (v, label, of, ic, tone) => `<div class="card astat astat--${tone}"><span class="astat__ic">${icon(ic)}</span><b>${v}<i>/${of}</i></b><span>${esc(label)}</span></div>`;
+  const bars = FEATURES.map(([k, label]) => { const c = state.people.filter((p) => p.used.includes(k)).length; return `<li class="fbar fbar--ic"><span><em class="fic fic--${k}">${icon(FEAT_IC[k])}</em>${k === 'connect' ? 'Feed' : label}</span><div class="fbar__track"><i style="width:${Math.round((c / n) * 100)}%"></i></div><b>${c} of ${n}</b></li>`; }).join('');
+  const rows = [...state.people].sort((a, b) => b.days - a.days).map((p) => `<tr><td><span class="who">${av(p)}${esc(p.name)}</span></td><td data-l="Opened the app">${p.days >= 7 ? `<span class="tag tag--red">${esc(p.seen)}</span>` : esc(p.seen)}</td><td data-l="Used this week"><span class="fdots">${FEATURES.map(([k, label]) => `<span class="fdot fdot--ic ${p.used.includes(k) ? 'is-on' : ''}" title="${label}">${icon(FEAT_IC[k])}${k === 'connect' ? 'Feed' : label}</span>`).join('')}</span></td><td><div class="acts">${p.nudged ? '<span class="tag tag--green">Nudge sent</span>' : `<button type="button" class="btn btn--quiet btn--sm" data-act="nudge" data-id="${p.id}">${icon('bell')}Nudge</button>`}<button type="button" class="btn btn--quiet btn--sm" data-act="msg-person" data-id="${p.id}">${icon('chat')}Message</button></div></td></tr>`).join('');
   const q = quiet().filter((p) => !p.nudged);
   return `${head('Activity', 'Who is using the app and which features, so the team can encourage the quiet ones. It shows use only, never what anyone wrote.')}
-    <div class="tiles tiles--3">${tile(today, 'Active today', n)}${tile(week, 'Active this week', n)}${tile(quiet().length, 'Quiet for 7 days or more', n)}</div>
-    <section class="sec"><h2>Features used this week</h2><div class="card pad"><ul class="fbars">${bars}</ul><p class="muted" style="margin-top:10px">Counts people who used the feature at least once this week.</p></div></section>
-    <section class="sec"><div class="sec__row"><h2>By participant</h2>${q.length ? `<button type="button" class="btn btn--sm" data-act="nudge-all">${icon('bell')}Nudge all ${q.length} quiet</button>` : ''}</div>
+    <div class="astats astats--3">${tile(today, 'Active today', n, 'user', 'green')}${tile(week, 'Active this week', n, 'pulse', 'blue')}${tile(quiet().length, 'Quiet for 7 days or more', n, 'moon', 'coral')}</div>
+    <section class="sec"><h2>${icon('chart')}Features used this week</h2><div class="card pad"><ul class="fbars">${bars}</ul><p class="muted" style="margin-top:10px">Counts people who used the feature at least once this week.</p></div></section>
+    <section class="sec"><div class="sec__row"><h2>${icon('people')}By participant</h2>${q.length ? `<button type="button" class="btn btn--sm" data-act="nudge-all">${icon('bell')}Nudge all ${q.length} quiet</button>` : ''}</div>
       <div class="card"><table><thead><tr><th>Name</th><th>Opened the app</th><th>Used this week</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted" style="margin-top:10px">A nudge is a friendly notification from the team, for example "We miss you. Take two minutes for today's habits." A message opens a private chat.</p></section>`;
 }
