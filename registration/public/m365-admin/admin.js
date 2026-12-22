@@ -136,7 +136,10 @@ const toast = (text) => { const el = $('#toast'); el.textContent = text; el.clas
 const SAVED = 'Done in this preview only';
 
 const TABS = [['overview', 'Overview', 'home'], ['analytics', 'Analytics', 'chart'], ['activity', 'Activity', 'pulse'], ['wins', 'Achievements', 'star'], ['progress', 'Goal progress', 'flag'], ['messages', 'Messages', 'chat'], ['community', 'Feed', 'people'], ['card', "Today's card", 'star'], ['announce', 'Announcements', 'bell'], ['nudges', 'Daily nudges', 'pulse'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
-const head = (title, sub, right = '') => `<header class="head"><div><h1 class="display">${esc(title)}</h1><p>${esc(sub)}</p></div>${right}</header>`;
+const HEAD_IC = { Overview: ['home', 'green'], Analytics: ['chart', 'gold'], Activity: ['pulse', 'blue'], Achievements: ['star', 'gold'], 'Goal progress': ['target', 'violet'], Messages: ['chat', 'blue'], Feed: ['people', 'saffron'], "Today's card": ['spark', 'violet'], Announcements: ['bell', 'coral'], 'Daily nudges': ['bell', 'saffron'], 'Session pointers': ['spark', 'green'], Participants: ['user', 'green'], More: ['dots', 'gold'] };
+const TAB_TONE = { analytics: 'gold', wins: 'gold', community: 'saffron', card: 'violet', announce: 'coral', nudges: 'saffron', pointers: 'green', people: 'blue' };
+const BAND_IC = { high: 'star', near: 'fire', mid: 'pulse', low: 'heart', start: 'flag' };
+const head = (title, sub, right = '') => `<header class="head"><div><h1 class="display">${HEAD_IC[title] ? `<span class="hic astat--${HEAD_IC[title][1]}">${icon(HEAD_IC[title][0])}</span>` : ''}${esc(title)}</h1><p>${esc(sub)}</p></div>${right}</header>`;
 
 function overview() {
   const tile = (n, label, tab, of = '', ic = 'user', tone = 'green') => `<button type="button" class="card astat astat--${tone}" data-act="tab" data-tab="${tab}"><span class="astat__ic">${icon(ic)}</span><b>${n}${of ? `<i>/${of}</i>` : ''}</b><span>${esc(label)}</span></button>`;
@@ -152,7 +155,7 @@ function overview() {
       ${tile(state.people.filter((p) => p.days < 7).length, 'Active this week', 'activity', state.people.length, 'pulse', 'violet')}
     </div>
     <button type="button" class="card alink" data-act="tab" data-tab="analytics"><span class="astat__ic">${icon('chart')}</span><span><b>Analytics</b><small>App opens, features, goal progress and reactions in charts</small></span>${icon('chev')}</button>
-    <section class="sec"><h2>Needs you</h2>
+    <section class="sec"><h2>${icon('bell')}Needs you</h2>
       <div class="card">${needs.length ? `<ul class="rows">${needs.map((n) => `<li><button type="button" class="row" ${n.act}>${av(n.p)}<span class="row__main"><b>${esc(n.p.name)} <span class="tag tag--gold" style="display:inline-block">${n.label}</span></b><span>${esc(n.text)}</span></span><time>${esc(n.at)}</time></button></li>`).join('')}</ul>` : '<p class="empty">All caught up.</p>'}</div>
     </section>
     <div class="card privacy">
@@ -214,7 +217,7 @@ function card() {
       </form>
       <div><p class="muted" style="margin-bottom:8px;font-weight:800">How participants will see it</p><div class="dcprev dcprev--live" id="card-prev">${cardFace(d)}</div></div>
     </div>
-    <section class="sec"><h2>Schedule many cards</h2>
+    <section class="sec"><h2>${icon('plus')}Schedule many cards</h2>
       <div class="cols">
         <form class="card pad" data-form="card-bulk">
           <div class="field"><label for="bulk-text">Paste your messages, one on each line</label><textarea id="bulk-text" rows="7" placeholder="Paste 30 messages here, one on each line.\nEach line becomes one card.\nOne card goes out every morning."></textarea><span class="muted">Up to 140 characters a line. Numbers or bullets at the start of a line are removed.</span></div>
@@ -228,7 +231,7 @@ function card() {
       </div>
       ${state.queue.length ? `<div class="sent sent--q">${state.queue.map((c, i) => `<div class="sent__it"><button type="button" class="dcprev" data-act="q-style" data-id="${c.id}" aria-label="Change the design">${cardFace(c)}</button><b>${queueDay(i)}</b><span class="qacts"><button type="button" class="link" data-act="q-up" data-id="${c.id}" ${i ? '' : 'disabled'}>Earlier</button><button type="button" class="link" data-act="q-del" data-id="${c.id}">Remove</button></span></div>`).join('')}</div><p class="muted" style="margin-top:10px">Tap a card to change its design.</p>` : ''}
     </section>
-    <section class="sec"><h2>Sent cards</h2><div class="sent">${state.cards.map((c) => `<div class="sent__it"><div class="dcprev">${cardFace(c)}</div><span class="muted">${esc(c.at)}${c.sample ? ' · sample' : ''}</span></div>`).join('')}</div></section>`;
+    <section class="sec"><h2>${icon('send')}Sent cards</h2><div class="sent">${state.cards.map((c) => `<div class="sent__it"><div class="dcprev">${cardFace(c)}</div><span class="muted">${esc(c.at)}${c.sample ? ' · sample' : ''}</span></div>`).join('')}</div></section>`;
 }
 function nudges() {
   const n = state.nudge; const [feat, title, text] = n.plan[n.day];
@@ -244,7 +247,7 @@ function nudges() {
           <div class="field" style="margin:6px 0 0"><label>Morning nudge</label>${times('am', ['6:00 am', '7:00 am', '8:00 am'])}<span class="muted">Each participant can pick their own morning time in the app.</span></div>
           <div class="field" style="margin:0"><label>Evening nudge</label>${times('pm', ['8:00 pm', '8:30 pm', '9:00 pm'])}</div>
         </div>
-        <section class="sec"><h2>The week's mornings</h2>
+        <section class="sec"><h2>${icon('bell')}The week's mornings</h2>
           <div class="card"><ul class="rows">${n.plan.map(([f, tt, bb], i) => `<li><button type="button" class="row ngday" data-act="ng-day" data-i="${i}" aria-current="${n.day === i}"><span class="ngday__d">${DAYS[i]}</span><span class="row__main"><b>${esc(tt)} <span class="tag tag--green" style="display:inline-block">${f}</span></b><span>${esc(bb)}</span></span></button></li>`).join('')}
             <li><div class="row ngday"><span class="ngday__d ngday__d--pm">Eve</span><span class="row__main"><b>${esc(n.evening[0])} <span class="tag tag--gold" style="display:inline-block">Every evening</span></b><span>${esc(n.evening[1])}</span></span></div></li></ul></div>
           <form class="card pad" data-form="ng-edit" style="margin-top:12px"><div class="field"><label for="ng-title">${DAYS[n.day]} morning: title</label><input id="ng-title" maxlength="40" value="${esc(title)}" /></div><div class="field"><label for="ng-text">Message</label><textarea id="ng-text" rows="2" maxlength="110">${esc(text)}</textarea></div><button class="btn btn--quiet btn--sm" type="submit">Save wording</button><p class="muted" style="margin-top:10px">These lines are my draft wording. Change any of them to Jitu bhaiya's own words.</p></form>
@@ -306,15 +309,15 @@ function progress() {
   const withGoals = state.people.filter((p) => prog(p)[0] > 0);
   const none = state.people.filter((p) => prog(p)[0] === 0);
   const groups = BANDS.map((b) => { const ppl = withGoals.filter((p) => bandOf(p) === b).sort((x, y) => prog(y)[1] - prog(x)[1]); return `
-    <section class="sec"><div class="sec__row"><h2>${b.label} <span class="muted" style="font-family:var(--font-body);text-transform:none">${b.sub}</span></h2><span class="tag tag--${b.id}">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span></div>
+    <section class="sec"><div class="sec__row"><h2>${icon(BAND_IC[b.id] || 'flag')}${b.label} <span class="muted" style="font-family:var(--font-body);text-transform:none">${b.sub}</span></h2><span class="tag tag--${b.id}">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span></div>
       <p class="todo todo--${b.id}">${icon('spark')}<span><b>What to do:</b> ${b.todo}</span></p>
       <div class="card">${ppl.length ? `<ul class="rows">${ppl.map((p) => `<li class="row pg">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>${prog(p)[0]} goals set</span></span><div class="pg__bar pg__bar--${b.id}"><i style="width:${prog(p)[1]}%"></i></div><b class="pg__pct">${prog(p)[1]}%</b><button type="button" class="btn ${b.id === 'high' ? '' : 'btn--quiet'} btn--sm" data-act="msg-person" data-id="${p.id}" data-text="${esc(b.text)}">${icon(b.id === 'high' ? 'star' : 'chat')}${b.act}</button></li>`).join('')}</ul>` : '<p class="empty">No one here right now.</p>'}</div></section>`; }).join('');
-  const tile = (b) => `<div class="card tile tile--${b.id}"><b>${withGoals.filter((p) => bandOf(p) === b).length}<i>/${state.people.length}</i></b><span>${b.label}<br>${b.sub}</span></div>`;
+  const tile = (b) => `<div class="card tile tile--${b.id}"><span class="astat__ic bic--${b.id}">${icon(BAND_IC[b.id])}</span><b>${withGoals.filter((p) => bandOf(p) === b).length}<i>/${state.people.length}</i></b><span>${b.label}<br>${b.sub}</span></div>`;
   return `${head('Goal progress', 'How far each person is with their goals for the year, as one percent. You see the number, never the goals.')}
     <div class="tiles tiles--5">${BANDS.map(tile).join('')}</div>
     <p class="card pad note">${icon('lock')}<span>For this to be fair, the app will tell participants clearly: "Jitu bhaiya can see your overall progress percent, so he can cheer you on. Your goals stay private." It is not switched on anywhere yet.</span></p>
     ${groups}
-    ${none.length ? `<section class="sec"><h2>No goals set yet</h2><div class="card"><ul class="rows">${none.map((p) => `<li class="row">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>Has not added a goal</span></span><button type="button" class="btn btn--quiet btn--sm" data-act="nudge" data-id="${p.id}">${icon('bell')}${p.nudged ? 'Nudge sent' : 'Nudge'}</button></li>`).join('')}</ul></div></section>` : ''}`;
+    ${none.length ? `<section class="sec"><h2>${icon('flag')}No goals set yet</h2><div class="card"><ul class="rows">${none.map((p) => `<li class="row">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>Has not added a goal</span></span><button type="button" class="btn btn--quiet btn--sm" data-act="nudge" data-id="${p.id}">${icon('bell')}${p.nudged ? 'Nudge sent' : 'Nudge'}</button></li>`).join('')}</ul></div></section>` : ''}`;
 }
 // Phone view: four main tabs and "More" for the rest.
 const MAIN = ['overview', 'activity', 'messages', 'progress'];
@@ -356,7 +359,7 @@ function analytics() {
 function more() {
   const counts = { people: state.requests.length };
   return `${head('More', 'Everything else in the console.')}
-    <div class="card more"><ul class="rows">${TABS.filter(([id]) => !MAIN.includes(id)).map(([id, label, ic]) => `<li><button type="button" class="row" data-act="tab" data-tab="${id}"><span class="nt">${icon(ic)}</span><span>${label}</span>${counts[id] ? `<i class="badge">${counts[id]}</i>` : ''}<span class="chev">${icon('chev')}</span></button></li>`).join('')}</ul></div>`;
+    <div class="card more"><ul class="rows">${TABS.filter(([id]) => !MAIN.includes(id)).map(([id, label, ic]) => `<li><button type="button" class="row" data-act="tab" data-tab="${id}"><span class="nt astat--${TAB_TONE[id] || 'green'}">${icon(ic)}</span><span>${label}</span>${counts[id] ? `<i class="badge">${counts[id]}</i>` : ''}<span class="chev">${icon('chev')}</span></button></li>`).join('')}</ul></div>`;
 }
 const wide = window.matchMedia('(min-width: 861px)');
 const roomy = window.matchMedia('(min-width: 480px)'); // wider than a phone: the phone view sits in a phone frame, on tablets too
