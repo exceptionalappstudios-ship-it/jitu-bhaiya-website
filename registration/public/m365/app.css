@@ -1161,3 +1161,7 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 .femoji { position: fixed; z-index: 90; pointer-events: none; opacity: 0; line-height: 1; will-change: transform, opacity; animation: femoji 1.5s cubic-bezier(.2, .7, .3, 1) forwards; }
 @keyframes femoji { 0% { opacity: 0; transform: translate(0, 0) scale(.4) rotate(0); } 12% { opacity: 1; transform: translate(calc(var(--dx) * .12), calc(var(--dy) * .12)) scale(1.15) rotate(calc(var(--rot) * -.5)); } 55% { opacity: 1; transform: translate(calc(var(--dx) * .7), calc(var(--dy) * .6)) scale(1) rotate(var(--rot)); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.85) rotate(calc(var(--rot) * -1)); } }
 .freacts button[aria-pressed="true"] span { display: inline-block; animation: fpop .35s ease; } @keyframes fpop { 0% { transform: scale(.6); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.vb [data-act="vb-open"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: pan-y; } .vb [data-act="vb-open"] img { pointer-events: none; -webkit-user-drag: none; }
+.vb .is-drag { position: relative; z-index: 20; pointer-events: none; opacity: .92; box-shadow: 0 18px 30px rgba(0, 0, 0, .35); transition: none; }
+.vb .is-over { outline: 3px dashed var(--gold); outline-offset: 3px; }
+.vbmove { display: flex; gap: 8px; } .vbmove .btn { flex: 1; }

@@ -968,8 +968,36 @@ function vbItemHtml() {
   if (!x) return '';
   return `${x.kind === 'word' ? `<div class="vb__big vb__word vb--${x.tone || 'gold'}"><span>${esc(tx(x.text))}</span></div>` : `<img class="vb__big" src="${esc(vbSrc(x))}" alt="" />
     <div class="field"><label for="vb-cap">${esc(t('vb.cap'))}</label><input id="vb-cap" maxlength="40" value="${esc(tx(x.cap))}" placeholder="${esc(t('vb.cap.ph'))}" /></div>`}
+    <div class="vbmove"><button type="button" class="btn btn--quiet btn--sm" data-act="vb-move" data-d="-1" ${vision().indexOf(x) > 0 ? '' : 'disabled'}>${icon('back')}${esc(t('vb.move.up'))}</button><button type="button" class="btn btn--quiet btn--sm" data-act="vb-move" data-d="1" ${vision().indexOf(x) < vision().length - 1 ? '' : 'disabled'}>${esc(t('vb.move.down'))}${icon('chev')}</button></div>
+    <p class="hint hint--sm">${esc(t('vb.move.hint'))}</p>
     <div class="actions"><button type="button" class="link" data-act="vb-del">${esc(t('vb.remove'))}</button></div>`;
 }
+// Cards on the board can be moved: press and hold one, then drag it onto the place you want.
+const vbDrag = { id: null, el: null, timer: null, x: 0, y: 0, over: null, at: 0 };
+function vbDragEnd(drop) {
+  clearTimeout(vbDrag.timer); vbDrag.timer = null;
+  if (!vbDrag.id) return;
+  const v = vision(); const from = v.findIndex((k) => k.id === vbDrag.id); const to = drop && vbDrag.over ? v.findIndex((k) => k.id === vbDrag.over) : -1;
+  if (from >= 0 && to >= 0 && from !== to) { const [it] = v.splice(from, 1); v.splice(to, 0, it); }
+  vbDrag.id = null; vbDrag.el = null; vbDrag.over = null; vbDrag.at = Date.now(); render();
+}
+$('#screen').addEventListener('pointerdown', (e) => {
+  const tile = state.vision && !state.sheet ? e.target.closest('.vb [data-act="vb-open"][data-id]') : null;
+  if (!tile || vision().length < 2) return;
+  vbDrag.x = e.clientX; vbDrag.y = e.clientY; clearTimeout(vbDrag.timer);
+  vbDrag.timer = setTimeout(() => { vbDrag.id = tile.dataset.id; vbDrag.el = tile; tile.classList.add('is-drag'); $('#screen').classList.add('is-vbdrag'); try { navigator.vibrate?.(12); } catch { /* no buzz here */ } }, 320);
+});
+document.addEventListener('pointermove', (e) => {
+  if (!vbDrag.id) { if (vbDrag.timer && Math.hypot(e.clientX - vbDrag.x, e.clientY - vbDrag.y) > 9) { clearTimeout(vbDrag.timer); vbDrag.timer = null; } return; }
+  vbDrag.el.style.transform = `translate(${e.clientX - vbDrag.x}px, ${e.clientY - vbDrag.y}px) scale(1.05) rotate(-2deg)`;
+  const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.vb [data-act="vb-open"][data-id]');
+  const over = under && under.dataset.id !== vbDrag.id ? under.dataset.id : null;
+  if (over !== vbDrag.over) { $('#screen').querySelectorAll('.vb .is-over').forEach((n) => n.classList.remove('is-over')); if (under && over) under.classList.add('is-over'); vbDrag.over = over; }
+});
+document.addEventListener('pointerup', () => vbDragEnd(true));
+document.addEventListener('pointercancel', () => vbDragEnd(false));
+document.addEventListener('touchmove', (e) => { if (vbDrag.id) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', (e) => { if (vbDrag.id || vbDrag.timer) e.preventDefault(); });
 // Sizes of the saved picture: the board as it is, an A4 sheet at print quality (300 dpi), a tall phone screen.
 const VB_FMT = { board: [0, 0, 'my-vision-board-2027.jpg'], a4: [2480, 3508, 'my-vision-board-2027-a4-print.jpg'], phone: [1290, 2796, 'my-vision-board-2027-wallpaper.jpg'] };
 let vbBlob = null;
@@ -1894,7 +1922,8 @@ function act(el) {
   else if (a === 'vb-tone') { state.vbTone = el.dataset.tone; const keep = $('#vb-text')?.value || ''; render(); if ($('#vb-text')) $('#vb-text').value = keep; return; }
   else if (a === 'vb-pick') { if (vision().length < VB_MAX) { vision().push({ id: `v${Date.now()}`, kind: 'pic', pic: el.dataset.pic, cap: '' }); toast(t('vb.added')); } if (vision().length >= VB_MAX) state.sheet = null; }
   else if (a === 'vb-style') state.data.visionStyle = el.dataset.s;
-  else if (a === 'vb-open') { state.vbId = el.dataset.id; state.sheet = 'vb-item'; }
+  else if (a === 'vb-open') { if (Date.now() - vbDrag.at < 450) return; state.vbId = el.dataset.id; state.sheet = 'vb-item'; }
+  else if (a === 'vb-move') { const v = vision(); const i = v.findIndex((k) => k.id === state.vbId); const j = i + Number(el.dataset.d); if (i >= 0 && j >= 0 && j < v.length) { const [it] = v.splice(i, 1); v.splice(j, 0, it); } }
   else if (a === 'vb-del') { state.data.vision = vision().filter((x) => x.id !== state.vbId); state.sheet = null; }
   else if (a === 'vb-save') { state.vbFmt = 'board'; vbExport(); return; }
   else if (a === 'vb-fmt') { state.vbFmt = el.dataset.f; vbExport(); return; }
