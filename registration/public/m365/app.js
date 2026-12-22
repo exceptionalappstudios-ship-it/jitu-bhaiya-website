@@ -2336,7 +2336,9 @@ async function playSplash(again = true) {
   await wait(calm ? 0 : 700);
   if (run === splashRun) el.hidden = true;
   if (run === splashRun && !again && state.view === 'today') { // the first opening explains privacy; later ones bring the day's nudge
-    if (!state.data.privacySeen) { state.data.privacySeen = true; if (!state.sheet) { state.sheet = 'privacy-hello'; render(); } }
+    // The privacy welcome is shown once on this phone, ever. It stays under the profile for later.
+    let seen = state.data.privacySeen; try { seen ||= localStorage.getItem('m365-privacy-seen') === '1'; localStorage.setItem('m365-privacy-seen', '1'); } catch { /* storage is off: falls back to the data flag */ }
+    if (!seen) { state.data.privacySeen = true; if (!state.sheet) { state.sheet = 'privacy-hello'; render(); } }
     else if (nudgeSet().on) setTimeout(showNudge, 900);
   }
 }
