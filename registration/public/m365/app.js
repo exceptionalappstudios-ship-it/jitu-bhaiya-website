@@ -73,6 +73,7 @@ const PATHS = {
   minus: 'M5 12h14',
   chev: 'M9 5l7 7-7 7',
   music: 'M9 18V6l10-2v12 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7',
   eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M15.5 15.5 21 21',
   clip: 'M21.4 11 12.2 20.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5',
@@ -1367,7 +1368,7 @@ const chatPic = (id) => `<span class="chat__pic chat__pic--${id}">${id === 'jitu
 const chat = (id) => state.data.conversations.find((c) => c.id === id);
 const openConv = () => chat(state.convId);
 const lastMsg = (c) => c.messages[c.messages.length - 1];
-const unreadCount = () => state.data.conversations.filter((c) => c.unread).length;
+const unreadCount = () => feedBadge();
 const chatName = (id) => t(id === 'community' ? 'cn.community' : `cn.${id}`);
 const whoName = (from) => (from === 'me' ? t('cn.you') : from === 'jitu' ? t('cn.jitu') : tx(state.data.people[from]?.name || ''));
 const announcements = () => chat('community').messages.filter((m) => m.announce);
@@ -1391,17 +1392,86 @@ function chatRow(c) {
       ${c.unread ? `<i class="ucount">${Number(c.unread) > 9 ? '9+' : Number(c.unread)}</i>` : ''}
     </button>`;
 }
+// ---------- feed: everyone's progress and achievements; the only chat is with Jitu bhaiya ----------
+// A post never names a goal or a habit: only numbers (4 of 5 habits, 35%), a streak, or an achievement the person wrote.
+// People answer with one reaction and one ready-made cheer. There is no free comment box.
+const REACTS = [['heart', '❤️'], ['clap', '👏'], ['fire', '🔥'], ['pray', '🙏'], ['strong', '💪']];
+const CHEERS = ['great', 'keep', 'congrats', 'go'];
+const feed = () => (state.data.feed ||= []);
+const feedSeen = () => (state.data.feedSeen ||= []);
+const feedLikes = () => (state.data.feedLikes ||= []); // reactions and cheers other people gave to my posts
+const feedNew = () => feed().filter((x) => x.from !== 'me' && !feedSeen().includes(x.id)).length + feedLikes().filter((l) => !feedSeen().includes(l.id)).length;
+const feedBadge = () => feedNew() + (chat('jitu').unread ? Number(chat('jitu').unread) || 1 : 0);
+function feedVisit() { // opening the Feed reads it; what was new stays marked "New" until the person leaves
+  if (state.view === 'today' && state.tab === 'connect' && !state.loading) {
+    const fresh = [...feed().filter((x) => x.from !== 'me'), ...feedLikes()].map((x) => x.id).filter((id) => !feedSeen().includes(id));
+    if (fresh.length) { state.feedFresh = [...(state.feedFresh || []), ...fresh]; feedSeen().push(...fresh); }
+  } else if (state.feedFresh?.length) state.feedFresh = [];
+}
+function myStats() { // today's numbers only, never what the goals, habits or to-dos are
+  const d = todayISO(); const hs = liveHabits().filter((h) => plannedOn(h, d) && h.logs[d] !== 'skip'); const ts = state.data.tasks.filter((x) => x.due === d || (!x.due && x.done && x.doneAt === d)); const gs = activeGoals();
+  return { habits: [hs.filter((h) => h.logs[d] === 'done').length, hs.length], todo: [ts.filter((x) => x.done).length, ts.length], goals: gs.length ? Math.round(gs.reduce((n, g) => n + pct(g), 0) / gs.length) : 0, streak: state.data.streak || 1 };
+}
+const whoPic = (from) => (from === 'me' ? avatar('fav') : from === 'jitu' ? '<span class="fav fav--jitu"><img src="./jitu.jpg" alt="" /></span>' : `<span class="fav fav--${from}">${esc(whoName(from).slice(0, 1))}</span>`);
+function statsCard(st) {
+  const cell = (ic, label, val) => `<span class="fstat"><span class="fstat__ic">${icon(ic)}</span><b>${val}</b><small>${esc(label)}</small></span>`;
+  return `<div class="fstats">${cell('habits', t('fd.habits'), `${st.habits[0]}/${st.habits[1]}`)}${cell('day', t('fd.todo'), `${st.todo[0]}/${st.todo[1]}`)}${cell('goals', t('fd.goals'), `${st.goals}%`)}${cell('spark', t('fd.streak'), st.streak)}</div>`;
+}
+function feedPost(x) {
+  const mine = x.from === 'me'; const fresh = (state.feedFresh || []).includes(x.id); const open = state.feedCheer === x.id; const cheers = x.cheers || [];
+  const body = x.kind === 'progress' ? `<p class="fpost__say">${esc(t('fd.progress'))}</p>${statsCard(x.stats)}`
+    : x.kind === 'streak' ? `<div class="fbadge"><b>${x.n}</b><span>${esc(t('fd.streak.days'))}</span>${spark()}</div>`
+    : x.kind === 'goal' ? `<p class="fpost__say">${esc(t('fd.goal', { n: x.pct }))}</p><div class="fbar"><i style="width:${x.pct}%"></i></div>`
+    : `${x.body ? `<p class="fpost__text">${esc(tx(x.body))}</p>` : ''}${x.pic ? `<img class="fpost__img" src="./vb/${x.pic}.jpg" alt="" loading="lazy" />` : ''}${(x.files || []).filter((f) => f.thumb).map((f) => `<img class="fpost__img" src="${f.thumb}" alt="${esc(f.name)}" />`).join('')}`;
+  const total = REACTS.reduce((n, [k]) => n + (x.reacts?.[k] || 0), 0);
+  return `
+    <li class="card fpost ${fresh ? 'is-new' : ''}" data-fid="${x.id}">
+      <div class="fpost__head">${whoPic(x.from)}<span class="fpost__who"><b>${esc(whoName(x.from))}</b><time>${esc(when(x.at))}${x.kind === 'win' ? ` · ${esc(t('share.tag'))}` : ''}</time></span>${fresh ? `<span class="sticker fpost__new">${esc(t('fd.new'))}</span>` : x.sample ? `<span class="note__tag">${esc(t('msg.sample.post'))}</span>` : ''}</div>
+      ${body}
+      <div class="freacts" role="group" aria-label="${esc(t('fd.react'))}">${REACTS.map(([k, e]) => `<button type="button" data-act="feed-react" data-id="${x.id}" data-r="${k}" aria-pressed="${x.my === k}" ${mine ? 'disabled' : ''}><span>${e}</span>${x.reacts?.[k] ? `<b>${x.reacts[k]}</b>` : ''}</button>`).join('')}</div>
+      <div class="fpost__foot"><span class="fpost__count">${total ? esc(t('fd.likes', { n: total })) : esc(t(mine ? 'fd.nolikes.me' : 'fd.nolikes'))}</span><button type="button" class="fcheerbtn" data-act="feed-cheer-open" data-id="${x.id}" aria-expanded="${open}">${icon('connect')}${cheers.length ? `<b>${cheers.length}</b>` : ''}<span>${esc(t(mine ? 'fd.cheers' : 'fd.cheer'))}</span></button></div>
+      ${open ? `<div class="fcheers">${cheers.map((c) => `<p><b>${esc(whoName(c.from))}</b> ${esc(t(`fd.c.${c.k}`))}</p>`).join('')}${mine ? (cheers.length ? '' : `<p class="hint hint--sm">${esc(t('fd.cheers.none'))}</p>`) : `<div class="fchips">${CHEERS.map((k) => `<button type="button" data-act="feed-cheer" data-id="${x.id}" data-k="${k}" aria-pressed="${x.myCheer === k}">${esc(t(`fd.c.${k}`))}</button>`).join('')}</div>`}</div>` : ''}
+    </li>`;
+}
+// An announcement in the Feed stays compact: the video opens on a tap.
+function feedAnnounce(m) {
+  return `
+    <li class="card announce fann" data-mid="${m.id}">
+      <span class="announce__top"><span class="sticker">${esc(t('msg.announce'))}</span>${m.sample ? `<span class="note__tag">${esc(t('note.sample'))}</span>` : ''}</span>
+      <h3>${esc(tx(m.title))}</h3>
+      <p>${esc(tx(m.body))}</p>
+      ${m.video ? `<button type="button" class="jrow" data-act="video-open" data-mid="${m.id}"><span class="jrow__ic jrow__ic--vid">${icon('play')}</span><span class="jrow__text"><b>${esc(t('vid.label'))}</b><small>${esc(m.video.length || t('vid.play'))}</small></span>${icon('go')}</button>` : ''}
+      <span class="bub__meta">${esc(t('cn.jitu'))} · <time>${esc(when(m.at))}</time></span>
+    </li>`;
+}
 function connect() {
+  const j = chat('jitu'); const stamp = (at) => new Date(at).getTime(); // newest first; of two at the same minute, the one posted later
+  const items = [...announcements().map((m) => ({ at: stamp(m.at), i: -1, html: () => feedAnnounce(m) })), ...feed().map((x, i) => ({ at: stamp(x.at), i, html: () => feedPost(x) }))].sort((a, b) => b.at - a.at || b.i - a.i);
   return `
     <header class="hero">
       ${top('MAGIC 365', userName())}
-      <h1 class="display soon__title">${esc(t('tab.connect'))}</h1>
+      <div class="fhead"><h1 class="display soon__title">${esc(t('tab.connect'))}</h1><button type="button" class="frefresh ${state.feedBusy ? 'is-busy' : ''}" data-act="feed-refresh" aria-label="${esc(t('fd.refresh'))}">${icon('refresh')}<span>${esc(t('fd.refresh'))}</span></button></div>
       <p class="slots__text">${esc(t('cn.lead'))}</p>
     </header>
     <div class="body">
-      <div class="nlist nlist--flat">${CHATS.map((id) => chatRow(chat(id))).join('')}</div>
-      <button type="button" class="card gadd gadd--flush" data-act="share-new">${icon('share')}<span><b>${esc(t('share.title'))}</b><small>${esc(t('share.sub'))}</small></span></button>
+      <div class="nlist nlist--flat">${chatRow(j)}</div>
+      <ol class="feed">${items.map((x) => x.html()).join('')}</ol>
+      <p class="private">${icon('eye')}<span>${esc(t('fd.privacy'))}</span></p>
     </div>`;
+}
+// What the person can post: today's numbers, or an achievement in their own words with a photo.
+function feedNewHtml() {
+  return `<p class="hint">${esc(t('fd.new.hint'))}</p>
+    <div class="card fprev"><div class="fpost__head">${whoPic('me')}<span class="fpost__who"><b>${esc(userName())}</b><time>${esc(t('hab.today'))}</time></span></div><p class="fpost__say">${esc(t('fd.progress'))}</p>${statsCard(myStats())}</div>
+    <button type="button" class="btn" data-act="feed-post-progress">${icon('share')}${esc(t('fd.post.progress'))}</button>
+    <button type="button" class="btn btn--quiet" data-act="feed-post-win">${icon('camera')}${esc(t('fd.post.win'))}</button>
+    <button type="button" class="switchrow pp__row" data-act="feed-auto" aria-pressed="${Boolean(state.data.feedAuto)}">${icon('refresh')}<span>${esc(t('fd.auto'))}<small>${esc(t('fd.auto.sub'))}</small></span><i class="switch"></i></button>`;
+}
+function feedRefresh() { // in this preview "refresh" brings in the waiting sample posts and reactions; later it asks the server
+  const d = state.data; const post = (d.feedPending || []).shift(); const like = (d.feedLikesPending || []).shift(); let n = 0;
+  if (post) { feed().push({ ...post, at: now().toISOString() }); n += 1; }
+  if (like) { const x = feed().find((f) => f.id === like.post); if (x) { if (like.r) (x.reacts ||= {})[like.r] = (x.reacts[like.r] || 0) + 1; if (like.k) (x.cheers ||= []).push({ from: like.from, k: like.k }); feedLikes().push({ ...like, at: now().toISOString() }); n += 1; } }
+  state.feedBusy = false; render(); toast(t(n ? 'fd.fresh.new' : 'fd.fresh.none', { n })); if (n) chime();
 }
 
 // One chat, oldest message first, with the writing box docked under it.
@@ -1546,7 +1616,7 @@ function skeleton() {
 
 function tabbar() {
   return ['home', 'goals', 'day', 'habits', 'connect'].map((id) => `
-    <button type="button" data-act="tab" data-tab="${id}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(id)}${id === 'connect' && unreadCount() ? '<i class="tabdot"></i>' : ''}<span>${esc(t(`tab.${id}`))}</span></button>`).join('');
+    <button type="button" data-act="tab" data-tab="${id}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(id)}${id === 'connect' && unreadCount() ? `<i class="tabnum">${unreadCount() > 9 ? '9+' : unreadCount()}</i>` : ''}<span>${esc(t(`tab.${id}`))}</span></button>`).join('');
 }
 
 // ---------- sheets ----------
@@ -1557,12 +1627,14 @@ function notifs() {
   const out = [];
   if (nudgeSet().on) { const n = dayNudge(); out.push({ id: n.id, ic: 'bell', title: n.title, text: n.text, when: n.when, go: n.go }); }
   const card = dayCard(); if (card) out.push({ id: `card-${card.id}`, ic: 'spark', title: t('dc.title'), text: t('nt.card'), when: clock(card.at), go: 'card' });
-  state.data.conversations.forEach((c) => { // new messages, one line per chat
-    if (!c.unread) return;
+  state.data.conversations.forEach((c) => { // new messages from Jitu bhaiya
+    if (!c.unread || c.id !== 'jitu') return;
     const last = c.messages.filter((m) => m.from !== 'me').at(-1);
     out.push({ id: `msg-${c.id}-${last?.id}`, ic: c.id === 'jitu' ? 'connect' : 'people', title: t(`cn.${c.id}`), text: t('nt.msgs', { n: Number(c.unread) }), when: last ? clock(last.at) : '', go: `chat:${c.id}` });
   });
-  announcements().slice(-2).reverse().forEach((m) => out.push({ id: `ann-${m.id}`, ic: 'bell', title: t('msg.announce'), text: tx(m.title), when: shortDay(m.at.slice(0, 10)), go: 'chat:community' }));
+  announcements().slice(-2).reverse().forEach((m) => out.push({ id: `ann-${m.id}`, ic: 'bell', title: t('msg.announce'), text: tx(m.title), when: shortDay(m.at.slice(0, 10)), go: 'tab:connect' }));
+  feedLikes().slice(-5).reverse().forEach((l) => out.push({ id: `fl-${l.id}`, ic: 'heart', title: l.r ? t('nt.like', { name: whoName(l.from), e: REACTS.find(([k]) => k === l.r)[1] }) : t('nt.cheer', { name: whoName(l.from) }), text: l.r ? t('nt.like.sub') : t(`fd.c.${l.k}`), when: when(l.at), go: 'tab:connect' }));
+  { const n = feed().filter((x) => x.from !== 'me' && !feedSeen().includes(x.id)).length; if (n) out.push({ id: `feed-${feed().at(-1).id}`, ic: 'people', title: t('tab.connect'), text: t('nt.feed', { n }), when: '', go: 'tab:connect' }); }
   state.data.tasks.filter((x) => !x.done && x.due === today && x.time).forEach((x) => out.push({ id: `task-${x.id}-${today}`, ic: 'day', title: t('nt.todo'), text: tx(x.title), when: timeOf(x), go: 'tab:day' }));
   liveHabits().filter((h) => h.remind && h.remindOn && plannedOn(h, today) && h.logs[today] !== 'done').forEach((h) => out.push({ id: `hab-${h.id}-${today}`, ic: 'habits', title: t('nt.habit'), text: gt(h, 'name'), when: clock(`${today}T${h.remind}:00+05:30`), go: 'tab:habits' }));
   activeGoals().forEach((g) => g.milestones.filter((m) => !m.done && m.due === today).forEach((m) => out.push({ id: `ms-${m.id}-${today}`, ic: 'goals', title: t('nt.step'), text: gt(m, 'text'), when: m.time ? clock(`${today}T${m.time}:00+05:30`) : '', go: 'tab:goals' })));
@@ -1608,6 +1680,7 @@ function sheetHtml() {
       <span class="note__tag pp__draft">Draft for the team's approval</span>
       ${Array.from({ length: 10 }, (_, i) => `<section class="pp__sec"><h3>${i + 1}. ${esc(t(`pp.f${i + 1}.t`))}</h3>${t(`pp.f${i + 1}.b`).split('\n').map((l) => (l.startsWith('- ') ? `<p class="pp__li">${esc(l.slice(2))}</p>` : `<p>${esc(l)}</p>`)).join('')}</section>`).join('')}
       <button type="button" class="btn btn--quiet" data-act="sheet" data-sheet="privacy-hello">${icon('back')}${esc(t('pp.back'))}</button>`;
+  if (state.sheet === 'feed-new') return `${head(t('fd.new.title'))}${feedNewHtml()}`;
   if (state.sheet === 'viz-music') { const g = vizGoal(); const cur = goalMood(g); const auto = AREA_MOOD[g.area] || 'calm';
     return `${head(t('viz.music.h'))}
       <p class="hint">${esc(t('viz.music.hint'))}</p>
@@ -1696,6 +1769,7 @@ function sheetHtml() {
 let lastKey = '';
 let lastSheet = null;
 function render() {
+  feedVisit();
   const words = makeT(state.lang);
   t = TEST ? (k, v) => words(k === 'toast.preview' ? 'toast.test' : k, v) : words; // the test build keeps entries on the phone
   document.documentElement.lang = state.lang;
@@ -1728,11 +1802,13 @@ function render() {
   scr.classList.toggle('is-viz', vizOn); musicSync(vizOn);
   $('#tabbar').innerHTML = inApp ? tabbar() : '';
   const fab = $('#fab');
-  fab.hidden = !(inApp && state.tab === 'home' && !state.review && !state.vision && !state.loading);
+  const fabFeed = inApp && state.tab === 'connect' && !openConv() && !state.loading;
+  fab.hidden = !(fabFeed || (inApp && state.tab === 'home' && !state.review && !state.vision && !state.loading));
   fab.innerHTML = icon('plus');
   fab.setAttribute('aria-label', t('aria.quick'));
   fab.dataset.act = 'sheet';
-  fab.dataset.sheet = 'quick';
+  fab.dataset.sheet = fabFeed ? 'feed-new' : 'quick';
+  if (fabFeed) fab.setAttribute('aria-label', t('fd.new.title'));
 
   const wrap = $('#sheet');
   wrap.hidden = !state.sheet;
@@ -1843,10 +1919,19 @@ function act(el) {
   else if (a === 'share-new') openMsgForm();
   else if (a === 'share-win') openMsgForm(el.dataset.text || '');
   else if (a === 'share-to') { state.msgForm.to = el.dataset.to; state.msgForm.err = ''; }
-  else if (a === 'cheer') {
-    const m = chat('community').messages.find((x) => x.id === el.dataset.id);
-    if (m) { m.cheered = !m.cheered; m.cheers = Math.max(0, (m.cheers || 0) + (m.cheered ? 1 : -1)); }
+  else if (a === 'feed-react') { // one reaction a post; tapping it again takes it back
+    const x = feed().find((f) => f.id === el.dataset.id); const r = el.dataset.r;
+    if (x && x.from !== 'me') { x.reacts ||= {}; if (x.my) x.reacts[x.my] = Math.max(0, (x.reacts[x.my] || 0) - 1); if (x.my === r) x.my = null; else { x.my = r; x.reacts[r] = (x.reacts[r] || 0) + 1; } }
   }
+  else if (a === 'feed-cheer-open') state.feedCheer = state.feedCheer === el.dataset.id ? null : el.dataset.id;
+  else if (a === 'feed-cheer') { // one ready-made cheer a post
+    const x = feed().find((f) => f.id === el.dataset.id); const k = el.dataset.k;
+    if (x && x.from !== 'me') { x.cheers = (x.cheers || []).filter((c) => c.from !== 'me'); if (x.myCheer === k) x.myCheer = null; else { x.myCheer = k; x.cheers.push({ from: 'me', k }); } }
+  }
+  else if (a === 'feed-refresh') { if (state.feedBusy) return; state.feedBusy = true; setTimeout(feedRefresh, 700); }
+  else if (a === 'feed-post-progress') { feed().push({ id: `f${Date.now()}`, from: 'me', kind: 'progress', stats: myStats(), at: now().toISOString(), reacts: {}, cheers: [] }); state.sheet = null; toast(t('fd.posted')); }
+  else if (a === 'feed-post-win') { openMsgForm(); state.msgForm.to = 'community'; }
+  else if (a === 'feed-auto') state.data.feedAuto = !state.data.feedAuto;
   else if (a === 'msg-attach') { $('#file-input').click(); return; }
   else if (a === 'msg-file-del') {
     const target = state.sheet === 'msg-form' && state.msgForm ? state.msgForm : state.draft;
@@ -2091,11 +2176,12 @@ document.addEventListener('submit', (e) => {
     const text = f.text.trim();
     if (text.length < 2 && !f.files.length) f.err = 'msg.err';
     else {
-      sendMessage(chat(f.to), text, f.files, true);
-      if (text && !f.kept) refl(todayISO()).wins.push(text); // an achievement added in Connect also shows on Home
+      if (f.to === 'community') feed().push({ id: `f${Date.now()}`, from: 'me', kind: 'win', body: text, files: f.files, at: now().toISOString(), reacts: {}, cheers: [] });
+      else sendMessage(chat(f.to), text, f.files, true);
+      if (text && !f.kept) refl(todayISO()).wins.push(text); // an achievement added in the Feed also shows on Home
         Object.assign(state, { tab: 'connect', sheet: null, msgForm: null, goalId: null, habId: null });
-      openChat(f.to);
-      toast(t('msg.sentToast'));
+      if (f.to === 'community') state.convId = null; else openChat(f.to);
+      toast(t(f.to === 'community' ? 'fd.posted' : 'msg.sentToast'));
     }
   } else if (form === 'reply') { // one more message in the open conversation
     const c = openConv();

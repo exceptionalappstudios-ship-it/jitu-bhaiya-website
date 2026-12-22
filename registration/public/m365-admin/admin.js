@@ -128,7 +128,7 @@ let toastTimer;
 const toast = (text) => { const el = $('#toast'); el.textContent = text; el.classList.add('is-on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('is-on'), 2200); };
 const SAVED = 'Done in this preview only';
 
-const TABS = [['overview', 'Overview', 'home'], ['activity', 'Activity', 'pulse'], ['wins', 'Achievements', 'star'], ['progress', 'Goal progress', 'flag'], ['messages', 'Messages', 'chat'], ['community', 'Community', 'people'], ['card', "Today's card", 'star'], ['announce', 'Announcements', 'bell'], ['nudges', 'Daily nudges', 'pulse'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
+const TABS = [['overview', 'Overview', 'home'], ['activity', 'Activity', 'pulse'], ['wins', 'Achievements', 'star'], ['progress', 'Goal progress', 'flag'], ['messages', 'Messages', 'chat'], ['community', 'Feed', 'people'], ['card', "Today's card", 'star'], ['announce', 'Announcements', 'bell'], ['nudges', 'Daily nudges', 'pulse'], ['pointers', 'Session pointers', 'spark'], ['people', 'Participants', 'user']];
 const head = (title, sub, right = '') => `<header class="head"><div><h1 class="display">${esc(title)}</h1><p>${esc(sub)}</p></div>${right}</header>`;
 
 function overview() {
@@ -141,7 +141,7 @@ function overview() {
     <div class="tiles">
       ${tile(state.people.length, 'Participants in the app', 'people', state.seats)}
       ${tile(waiting(), 'Messages waiting for a reply', 'messages')}
-      ${tile(state.posts.filter((x) => !x.hidden).length, 'Community posts', 'community')}
+      ${tile(state.posts.filter((x) => !x.hidden).length, 'Feed posts', 'community')}
       ${tile(state.people.filter((p) => p.days < 7).length, 'Active this week', 'activity', state.people.length)}
     </div>
     <section class="sec"><h2>Needs you</h2>
@@ -149,7 +149,7 @@ function overview() {
     </section>
     <div class="card privacy">
       <div class="yes"><h3>${icon('check')}What the team can see</h3><ul>
-        ${['Messages a participant sends to Jitu bhaiya', 'Achievements and posts shared with the community', 'Name, photo and phone number, to manage access', 'When the app was opened and which features were used', 'Overall goal progress as a percent'].map((x) => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul></div>
+        ${['Messages a participant sends to Jitu bhaiya', 'Achievements, photos and progress numbers posted on the Feed', 'Name, photo and phone number, to manage access', 'When the app was opened and which features were used', 'Overall goal progress as a percent'].map((x) => `<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul></div>
       <div class="no"><h3>${icon('lock')}Always private to the participant</h3><ul>
         ${['What their goals and milestones are', 'What is on their to-do list', 'Which habits they keep, and their streaks', 'Gratitude journal entries', 'Weekly reflection answers'].map((x) => `<li>${icon('x')}<span>${x}</span></li>`).join('')}</ul>
         <p class="muted" style="margin-top:8px">The team sees that a feature was used, never what is inside it.</p></div>
@@ -169,15 +169,15 @@ function messages() {
 }
 
 function community() {
-  return `${head('Community', 'What participants shared with everyone. Hide a post if it does not belong; the person still sees their own post.')}
+  return `${head('Feed', 'What participants posted on the Feed: achievements, photos and progress numbers. Participants can react and send ready-made cheers, but cannot write comments. Hide a post if it does not belong; the person still sees their own post.')}
     <div class="cols">
       <div class="card"><ul class="rows">${state.posts.map((x) => { const p = person(x.who); return `<li class="post ${x.hidden ? 'is-hidden' : ''}">${av(p)}<div class="post__main"><div class="post__top"><b>${esc(p.name)}</b>${x.team ? '' : '<span class="tag tag--gold">Achievement</span>'}${x.team ? '<span class="tag tag--green">Team</span>' : ''}${x.hidden ? '<span class="tag">Hidden</span>' : ''}<span class="when">${esc(x.at)}</span></div><p>${esc(x.text)}</p><div class="post__foot"><span>${icon('heart')}${x.cheers} cheers</span><button type="button" class="link" data-act="post-hide" data-id="${x.id}">${x.hidden ? 'Show again' : 'Hide from community'}</button></div></div></li>`; }).join('')}</ul></div>
-      <form class="card pad" data-form="post"><div class="field"><label for="post-input">Post to the community as the team</label><textarea id="post-input" rows="3" maxlength="400" placeholder="Write a message for everyone"></textarea></div><button class="btn" type="submit">${icon('send')}Post</button><p class="muted" style="margin-top:12px">For important news use an announcement. It shows as a gold card in Community and on every participant's home screen.</p></form>
+      <form class="card pad" data-form="post"><div class="field"><label for="post-input">Post on the Feed as the team</label><textarea id="post-input" rows="3" maxlength="400" placeholder="Write a message for everyone"></textarea></div><button class="btn" type="submit">${icon('send')}Post</button><p class="muted" style="margin-top:12px">For important news use an announcement. It shows as a gold card in Community and on every participant's home screen.</p></form>
     </div>`;
 }
 
 function announce() {
-  return `${head('Announcements', 'One message to every participant, with a video if you like. It appears on their home screen, in Community and in their notifications.')}
+  return `${head('Announcements', 'One message to every participant, with a video if you like. It appears on their home screen, on the Feed and in their notifications.')}
     <div class="cols">
       <form class="card pad" data-form="ann"><div class="field"><label for="ann-title">Title</label><input id="ann-title" maxlength="60" placeholder="For example: Sunday is review day" /></div><div class="field"><label for="ann-body">Message</label><textarea id="ann-body" rows="4" maxlength="240" placeholder="A short message, up to 240 characters"></textarea></div><div class="field"><label for="ann-video">YouTube video link (optional)</label><input id="ann-video" inputmode="url" placeholder="Paste a YouTube link" value="${esc(state.annVideo)}" /><p class="muted">Paste the link of a video you uploaded to YouTube. Participants watch it inside the app.</p>${state.annVideo ? (ytId(state.annVideo) ? `<div class="vid" style="margin-top:8px"><span class="vid__play">${icon('play')}</span><span class="vid__label">Video attached</span></div>` : '<p class="muted" style="color:var(--danger);font-weight:700">That does not look like a YouTube link.</p>') : ''}</div><button class="btn" type="submit">${icon('bell')}Send to all ${state.people.length} participants</button></form>
       <div><div class="card"><ul class="rows">${state.anns.map((a) => `<li class="ann"><b>${esc(a.title)}</b><span>${esc(a.body)}</span>${a.video ? `<div class="vid vid--sm"><span class="vid__play">${icon('play')}</span><span class="vid__label">Video</span></div>` : ''}<div class="muted" style="margin-top:4px">Sent ${esc(a.at)} · everyone</div></li>`).join('')}</ul></div></div>
@@ -290,8 +290,8 @@ function wins() {
   const all = state.posts.filter((x) => !x.team && !x.hidden).map((x) => ({ p: person(x.who), text: x.text, at: x.at, to: 'all', cheers: x.cheers }));
   const list = [...mine, ...all].filter((w) => state.winFilter === 'both' || w.to === state.winFilter);
   const tab = (id, label, n) => `<button type="button" data-act="win-filter" data-f="${id}" aria-pressed="${state.winFilter === id}">${label} <i class="badge">${n}</i></button>`;
-  return `${head('Achievements', 'Every achievement participants chose to share, with Jitu bhaiya privately or with the whole community.')}
-    <div style="margin-bottom:14px"><div class="tabs">${tab('both', 'All', mine.length + all.length)}${tab('jitu', 'Shared with Jitu bhaiya', mine.length)}${tab('all', 'Shared with community', all.length)}</div></div>
+  return `${head('Achievements', 'Every achievement participants chose to share, with Jitu bhaiya privately or on the Feed.')}
+    <div style="margin-bottom:14px"><div class="tabs">${tab('both', 'All', mine.length + all.length)}${tab('jitu', 'Shared with Jitu bhaiya', mine.length)}${tab('all', 'Shared on the Feed', all.length)}</div></div>
     <div class="card">${list.length ? `<ul class="rows">${list.map((w) => `<li class="post">${av(w.p)}<div class="post__main"><div class="post__top"><b>${esc(w.p.name)}</b><span class="tag ${w.to === 'jitu' ? 'tag--green' : 'tag--gold'}">${w.to === 'jitu' ? 'To Jitu bhaiya' : 'Community'}</span><span class="when">${esc(w.at)}</span></div><p>${esc(w.text)}</p>${w.file ? `<button type="button" class="bub__file" style="margin:0 0 8px" data-act="peek" data-file="${esc(w.file)}" data-who="${esc(w.p.name)}" data-text="${esc(w.text)}">${icon('clip')}${esc(w.file)}</button>` : ''}<div class="post__foot">${w.to === 'all' ? `<span>${icon('heart')}${w.cheers} cheers</span>` : ''}<button type="button" class="btn btn--quiet btn--sm" data-act="msg-person" data-id="${w.p.id}" data-text="Congratulations! So happy to see this.">${icon('star')}Congratulate</button></div></div></li>`).join('')}</ul>` : '<p class="empty">Nothing shared here yet.</p>'}</div>`;
 }
 function progress() {
@@ -361,7 +361,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'ng-hear') { chime(); return; }
   else if (a === 'nudge') { const p = person(el.dataset.id); p.nudged = true; toast(`Nudge sent to ${p.name} (preview only)`); }
   else if (a === 'nudge-all') { const q = quiet().filter((p) => !p.nudged); q.forEach((p) => { p.nudged = true; }); toast(`Nudge sent to ${q.length} people (preview only)`); }
-  else if (a === 'post-hide') { const x = state.posts.find((k) => k.id === el.dataset.id); x.hidden = !x.hidden; toast(x.hidden ? 'Hidden from the community' : 'Showing again'); }
+  else if (a === 'post-hide') { const x = state.posts.find((k) => k.id === el.dataset.id); x.hidden = !x.hidden; toast(x.hidden ? 'Hidden from the Feed' : 'Showing again'); }
   else if (a === 'ptr-del') { state.pointers.splice(Number(el.dataset.i), 1); toast(SAVED); }
   else if (a === 'people-tab') { state.tab = 'people'; state.peopleTab = el.dataset.t; }
   else if (a === 'req') {

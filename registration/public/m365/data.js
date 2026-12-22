@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 16;
+export const DATA_V = 17;
 
 export function sample() {
   return {
@@ -98,18 +98,30 @@ export function sample() {
     // Connect: two chats. "jitu" is private, "community" is read by everyone in MAGIC 365.
     // Announcements are messages in the community chat with announce: true.
     people: { p1: { name: 's.m1' }, p2: { name: 's.m2' }, p3: { name: 's.m3' } },
+    // Feed: progress in numbers, streaks and achievements. Never the goals, habits or to-dos themselves.
+    feed: [
+      { id: 'f1', from: 'p1', kind: 'win', body: 's.u1', at: '2027-01-12T06:10:00+05:30', sample: true, reacts: { heart: 9, clap: 3, fire: 2 }, cheers: [{ from: 'p2', k: 'great' }, { from: 'p3', k: 'keep' }] },
+      { id: 'f2', from: 'p2', kind: 'progress', stats: { habits: [4, 5], todo: [3, 4], goals: 35, streak: 12 }, at: '2027-01-14T21:05:00+05:30', sample: true, reacts: { heart: 6, strong: 4 }, cheers: [{ from: 'p1', k: 'keep' }] },
+      { id: 'f3', from: 'me', kind: 'win', body: 's.c3', pic: 'fitness', at: '2027-01-15T07:20:00+05:30', reacts: { heart: 3, clap: 2 }, cheers: [{ from: 'p1', k: 'congrats' }] },
+      { id: 'f4', from: 'p1', kind: 'streak', n: 14, at: '2027-01-15T22:00:00+05:30', sample: true, reacts: { fire: 7, heart: 2 }, cheers: [] },
+      { id: 'f5', from: 'p3', kind: 'win', body: 's.u3', pic: 'family', at: '2027-01-16T06:20:00+05:30', sample: true, reacts: { heart: 4, pray: 3 }, cheers: [{ from: 'p2', k: 'great' }] },
+      { id: 'f6', from: 'p2', kind: 'goal', pct: 50, at: '2027-01-16T06:45:00+05:30', sample: true, reacts: { clap: 2 }, cheers: [] },
+    ],
+    feedSeen: ['f1', 'f2', 'f4', 'l1'],
+    feedLikes: [{ id: 'l1', post: 'f3', from: 'p1', k: 'congrats', at: '2027-01-15T09:00:00+05:30' }, { id: 'l2', post: 'f3', from: 'p3', r: 'heart', at: '2027-01-16T06:30:00+05:30' }],
+    // What the Refresh button brings in (preview only; the server will do this for real).
+    feedPending: [{ id: 'f7', from: 'p1', kind: 'progress', stats: { habits: [5, 5], todo: [2, 3], goals: 48, streak: 15 }, sample: true, reacts: { heart: 1 }, cheers: [] }, { id: 'f8', from: 'p3', kind: 'streak', n: 10, sample: true, reacts: {}, cheers: [] }],
+    feedLikesPending: [{ id: 'l3', post: 'f3', from: 'p2', r: 'fire' }, { id: 'l4', post: 'f3', from: 'p2', k: 'keep' }],
+    feedAuto: false,
     conversations: [
       { id: 'jitu', unread: 1, messages: [
         { id: 'm5', from: 'me', body: 's.c3', at: '2027-01-14T07:15:00+05:30', win: true, files: [{ name: 'morning-run.jpg', kind: 'image', size: 412000 }] },
         { id: 'm1', from: 'me', body: 's.c1', at: '2027-01-14T21:10:00+05:30', files: [] },
         { id: 'm2', from: 'jitu', body: 's.c1r', at: '2027-01-15T08:20:00+05:30', sample: true, files: [] },
       ] },
-      { id: 'community', unread: 3, messages: [
+      { id: 'community', unread: false, messages: [ // only announcements now; people's posts are in `feed`
         { id: 'a1', from: 'jitu', announce: true, title: 's.a1t', body: 's.note', at: '2027-01-03T21:30:00+05:30', sample: true },
-        { id: 'u1', from: 'p1', body: 's.u1', at: '2027-01-12T06:10:00+05:30', sample: true, win: true, cheers: 14, files: [] },
-        { id: 'u2', from: 'p2', body: 's.u2', at: '2027-01-14T20:40:00+05:30', sample: true, win: true, cheers: 9, files: [] },
         { id: 'a2', from: 'jitu', announce: true, title: 's.a2t', body: 's.a2b', at: '2027-01-15T18:00:00+05:30', sample: true },
-        { id: 'u3', from: 'p3', body: 's.u3', at: '2027-01-16T07:05:00+05:30', sample: true, win: true, cheers: 3, files: [] },
         { id: 'a3', from: 'jitu', announce: true, title: 's.a3t', body: 's.a3b', at: '2027-01-16T07:30:00+05:30', sample: true, video: { url: '', length: '4:20' } },
       ] },
     ],
