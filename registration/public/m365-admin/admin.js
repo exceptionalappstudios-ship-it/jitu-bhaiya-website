@@ -31,7 +31,7 @@ const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><pat
 const FEATURES = [['goals', 'Goals'], ['todo', 'To-do'], ['habits', 'Habits'], ['connect', 'Connect'], ['review', 'Reflection']];
 const P = (id, name, av, city, joined, seen, days, used) => ({ id, name, av, city, joined, seen, days, used: used.split(' ').filter(Boolean), nudged: false, phone: `98XXX XXX${id.slice(1).padStart(2, '0')}` });
 const state = {
-  phone: true, tab: 'overview', convId: null, winFilter: 'both', draft: '', annVideo: '', peopleTab: 'in', q: '',
+  phone: true, tab: 'overview', convId: null, winFilter: 'jitu', draft: '', annVideo: '', peopleTab: 'in', q: '',
   seats: 150,
   people: [
     P('p1', 'Riya', '', 'Vadodara', '21 Dec', 'Today', 0, 'goals todo habits connect review'), P('p2', 'Amit', 'b', 'Vadodara', '20 Dec', 'Today', 0, 'todo habits connect'),
@@ -288,10 +288,10 @@ function activity() {
 function wins() {
   const mine = state.convs.flatMap((c) => c.msgs.filter((m) => m.ach).map((m) => ({ p: person(c.who), text: m.text, at: m.at, file: m.file, to: 'jitu', conv: c.id })));
   const all = state.posts.filter((x) => !x.team && !x.hidden).map((x) => ({ p: person(x.who), text: x.text, at: x.at, to: 'all', cheers: x.cheers }));
-  const list = [...mine, ...all].filter((w) => state.winFilter === 'both' || w.to === state.winFilter);
+  const list = [...mine, ...all].filter((w) => w.to === (state.winFilter === 'all' ? 'all' : 'jitu'));
   const tab = (id, label, n) => `<button type="button" data-act="win-filter" data-f="${id}" aria-pressed="${state.winFilter === id}">${label} <i class="badge">${n}</i></button>`;
-  return `${head('Achievements', 'Every achievement participants chose to share, with Jitu bhaiya privately or on the Feed.')}
-    <div style="margin-bottom:14px"><div class="tabs">${tab('both', 'All', mine.length + all.length)}${tab('jitu', 'Shared with Jitu bhaiya', mine.length)}${tab('all', 'Shared on the Feed', all.length)}</div></div>
+  return `${head('Achievements', state.winFilter === 'all' ? 'Achievements people posted for the whole community.' : 'Achievements people sent privately to Jitu bhaiya.')}
+    <div style="margin-bottom:14px"><div class="tabs">${tab('jitu', 'Sent to me', mine.length)}${tab('all', 'Community', all.length)}</div></div>
     <div class="card">${list.length ? `<ul class="rows">${list.map((w) => `<li class="post">${av(w.p)}<div class="post__main"><div class="post__top"><b>${esc(w.p.name)}</b><span class="tag ${w.to === 'jitu' ? 'tag--green' : 'tag--gold'}">${w.to === 'jitu' ? 'To Jitu bhaiya' : 'Community'}</span><span class="when">${esc(w.at)}</span></div><p>${esc(w.text)}</p>${w.file ? `<button type="button" class="bub__file" style="margin:0 0 8px" data-act="peek" data-file="${esc(w.file)}" data-who="${esc(w.p.name)}" data-text="${esc(w.text)}">${icon('clip')}${esc(w.file)}</button>` : ''}<div class="post__foot">${w.to === 'all' ? `<span>${icon('heart')}${w.cheers} cheers</span>` : ''}<button type="button" class="btn btn--quiet btn--sm" data-act="msg-person" data-id="${w.p.id}" data-text="Congratulations! So happy to see this.">${icon('star')}Congratulate</button></div></div></li>`).join('')}</ul>` : '<p class="empty">Nothing shared here yet.</p>'}</div>`;
 }
 function progress() {
