@@ -1423,6 +1423,17 @@ function statsCard(st) {
   const cell = (ic, label, val) => `<span class="fstat"><span class="fstat__ic">${icon(ic)}</span><b>${val}</b><small>${esc(label)}</small></span>`;
   return `<div class="fstats">${cell('habits', t('fd.habits'), `${st.habits[0]}/${st.habits[1]}`)}${cell('day', t('fd.todo'), `${st.todo[0]}/${st.todo[1]}`)}${cell('goals', t('fd.goals'), `${st.goals}%`)}${cell('spark', t('fd.streak'), st.streak)}</div>`;
 }
+// A reaction sends a little burst of the emoji floating up the screen, like hearts on a live video.
+function floatEmojis(from, emoji) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = from.getBoundingClientRect(); const x0 = r.left + r.width / 2; const y0 = r.top;
+  for (let i = 0; i < 14; i += 1) {
+    const e = document.createElement('span'); e.className = 'femoji'; e.textContent = emoji; e.setAttribute('aria-hidden', 'true');
+    const size = 20 + Math.random() * 20; const rise = 220 + Math.random() * 260; const dur = 1100 + Math.random() * 900;
+    e.style.cssText = `left:${x0 - size / 2 + (Math.random() - 0.5) * 30}px;top:${y0 - size / 2}px;font-size:${size}px;--dx:${(Math.random() - 0.5) * 150}px;--dy:${-rise}px;--rot:${(Math.random() - 0.5) * 50}deg;animation-duration:${dur}ms;animation-delay:${i * 55}ms`;
+    document.body.appendChild(e); setTimeout(() => e.remove(), dur + i * 55 + 80);
+  }
+}
 function feedPost(x) {
   const mine = x.from === 'me'; const fresh = (state.feedFresh || []).includes(x.id); const open = state.feedCheer === x.id; const cheers = x.cheers || [];
   const body = x.kind === 'progress' ? `<p class="fpost__say">${esc(t('fd.progress'))}</p>${statsCard(x.stats)}`
@@ -1940,7 +1951,7 @@ function act(el) {
   else if (a === 'share-to') { state.msgForm.to = el.dataset.to; state.msgForm.err = ''; }
   else if (a === 'feed-react') { // one reaction a post; tapping it again takes it back
     const x = feed().find((f) => f.id === el.dataset.id); const r = el.dataset.r;
-    if (x && x.from !== 'me') { x.reacts ||= {}; if (x.my) x.reacts[x.my] = Math.max(0, (x.reacts[x.my] || 0) - 1); if (x.my === r) x.my = null; else { x.my = r; x.reacts[r] = (x.reacts[r] || 0) + 1; } }
+    if (x && x.from !== 'me') { x.reacts ||= {}; if (x.my) x.reacts[x.my] = Math.max(0, (x.reacts[x.my] || 0) - 1); if (x.my === r) x.my = null; else { x.my = r; x.reacts[r] = (x.reacts[r] || 0) + 1; floatEmojis(el, REACTS.find(([k]) => k === r)[1]); } }
   }
   else if (a === 'feed-cheer-open') state.feedCheer = state.feedCheer === el.dataset.id ? null : el.dataset.id;
   else if (a === 'feed-cheer') { // one ready-made cheer a post
