@@ -359,3 +359,4 @@ body.narrow .astats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10p
 .areacts span { font-size: 24px; } .areacts b { font-size: 18px; } .areacts small { font-size: 11.5px; color: var(--ink-soft); font-weight: 700; }
 .alink { width: 100%; margin-top: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; --ac: #b97c00; } .alink > span:nth-child(2) { flex: 1; display: grid; } .alink small { color: var(--ink-soft); font-weight: 600; font-size: 13px; } .alink > svg { width: 18px; height: 18px; color: var(--ink-soft); flex: none; }
 .sec h2:has(> svg) { display: flex; align-items: center; } .sec h2 > svg { display: block; flex: none; }
+.fbar.fbar--ic, body.narrow .fbar.fbar--ic { grid-template-columns: 138px minmax(0, 1fr) 56px; }
