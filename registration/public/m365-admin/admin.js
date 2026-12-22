@@ -38,7 +38,7 @@ const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><pat
 const FEATURES = [['goals', 'Goals'], ['todo', 'To-do'], ['habits', 'Habits'], ['connect', 'Connect'], ['review', 'Reflection']];
 const P = (id, name, av, city, joined, seen, days, used) => ({ id, name, av, city, joined, seen, days, used: used.split(' ').filter(Boolean), nudged: false, phone: `98XXX XXX${id.slice(1).padStart(2, '0')}` });
 const state = {
-  phone: true, tab: 'overview', convId: null, winFilter: 'jitu', draft: '', annVideo: '', peopleTab: 'in', q: '',
+  phone: true, tab: 'overview', convId: null, winFilter: 'jitu', msgFilter: 'all', draft: '', annVideo: '', peopleTab: 'in', q: '',
   seats: 150,
   people: [
     P('p1', 'Riya', '', 'Vadodara', '21 Dec', 'Today', 0, 'goals todo habits connect review'), P('p2', 'Amit', 'b', 'Vadodara', '20 Dec', 'Today', 0, 'todo habits connect'),
@@ -169,13 +169,18 @@ function overview() {
 
 function messages() {
   const open = state.convs.find((c) => c.id === state.convId);
-  const list = state.convs.map((c) => { const p = person(c.who); const last = c.msgs.at(-1); return `<li><button type="button" class="row" data-act="conv" data-id="${c.id}" aria-current="${open?.id === c.id}">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>${last.from === 't' ? 'You: ' : ''}${esc(last.text)}</span></span>${c.unread ? `<i class="badge">${c.unread}</i>` : `<time>${esc(last.at.split(',')[0])}</time>`}</button></li>`; }).join('');
+  const FIL = [['all', 'All', 'chat', state.convs.length], ['new', 'New', 'bell', state.convs.filter((c) => c.unread).length], ['ach', 'Achievements', 'star', state.convs.filter((c) => c.msgs.some((m) => m.ach)).length]];
+  const shown = state.convs.filter((c) => state.msgFilter === 'new' ? c.unread || c.id === state.convId : state.msgFilter === 'ach' ? c.msgs.some((m) => m.ach) : true);
+  const chips = `<div class="mchips">${FIL.map(([id, label, ic, n]) => `<button type="button" class="mchip" data-act="msg-filter" data-f="${id}" aria-pressed="${state.msgFilter === id}">${icon(ic)}${label}<i>${n}</i></button>`).join('')}</div>`;
+  const list = shown.map((c) => { const p = person(c.who); const last = c.msgs.at(-1); return `<li><button type="button" class="row ${c.unread ? 'is-new' : ''}" data-act="conv" data-id="${c.id}" aria-current="${open?.id === c.id}">${av(p)}<span class="row__main"><b>${esc(p.name)}</b><span>${last.from === 't' ? 'You: ' : ''}${esc(last.text)}</span></span>${c.unread ? `<i class="badge">${c.unread}</i>` : `<time>${esc(last.at.split(',')[0])}</time>`}</button></li>`; }).join('') || '<li class="empty">Nothing here right now.</li>';
+  const reacts = (m, i) => m.from === 't' ? '' : `<span class="breact">${['❤️', '👏', '🙏', '💪'].map((e) => `<button type="button" data-act="msg-react" data-i="${i}" data-e="${e}" aria-pressed="${m.react === e}" aria-label="React ${e}">${e}</button>`).join('')}</span>`;
   const thread = open ? `
     <div class="thread__head"><button type="button" class="btn btn--quiet btn--sm thread__back" data-act="conv-back">${icon('back')}All</button>${av(person(open.who))}<div><b>${esc(person(open.who).name)}</b><div class="muted">${esc(person(open.who).city)} · ${esc(person(open.who).phone)}</div></div></div>
-    <div class="thread__body" id="thread">${open.msgs.map((m) => `<div class="bub ${m.from === 't' ? 'bub--team' : ''}">${m.ach ? '<span class="tag tag--gold">Achievement</span><br>' : ''}${esc(m.text)}${m.file ? `<br><button type="button" class="bub__file" data-act="peek" data-file="${esc(m.file)}" data-who="${esc(person(open.who).name)}" data-text="${esc(m.text)}">${icon('clip')}${esc(m.file)}</button>` : ''}<small>${m.from === 't' ? 'Jitu bhaiya · ' : ''}${esc(m.at)}</small></div>`).join('')}</div>
+    <div class="thread__body ${state.convIn ? 'thread--in' : ''}" id="thread">${open.msgs.map((m, i) => `<div class="bub ${m.from === 't' ? 'bub--team' : ''} ${m.fresh && state.sentNow && i === open.msgs.length - 1 ? 'bub--fresh' : ''}" style="--i:${i}">${m.ach ? '<span class="tag tag--gold">Achievement</span><br>' : ''}${esc(m.text)}${m.file ? `<br><button type="button" class="bub__file" data-act="peek" data-file="${esc(m.file)}" data-who="${esc(person(open.who).name)}" data-text="${esc(m.text)}">${icon('clip')}${esc(m.file)}</button>` : ''}<small>${m.from === 't' ? 'Jitu bhaiya · ' : ''}${esc(m.at)}</small>${m.react ? `<em class="bub__react">${m.react}</em>` : ''}${reacts(m, i)}</div>`).join('')}</div>
     <form class="reply" data-form="reply"><textarea id="reply-input" rows="1" placeholder="Reply as Jitu bhaiya" aria-label="Reply">${esc(state.draft)}</textarea><button class="btn" type="submit">${icon('send')}Send</button></form>`
     : '<p class="empty" style="margin:auto">Choose a conversation to read and reply.</p>';
   return `${head('Messages', 'Private messages participants sent to Jitu bhaiya. Only the people he authorises can read and reply.')}
+    ${chips}
     <div class="card inbox ${open ? 'has-open' : ''}"><ul class="rows inbox__list">${list}</ul><div class="thread">${thread}</div></div>`;
 }
 
@@ -356,6 +361,10 @@ function analytics() {
     <section class="sec"><h2>${icon('heart')}Reactions on the Feed</h2>
       <div class="card pad"><div class="areacts">${REACTS.map(([e, label, c]) => `<div><span>${e}</span><b>${c}</b><small>${label}</small></div>`).join('')}</div></div></section>`;
 }
+function floatEmojis(from, emoji) { // a small burst that floats up from the tapped reaction
+  const r = from.getBoundingClientRect();
+  for (let i = 0; i < 10; i++) { const s = document.createElement('span'); s.className = 'femoji'; s.textContent = emoji; s.style.left = `${r.left + r.width / 2 + (Math.random() * 60 - 30)}px`; s.style.top = `${r.top}px`; s.style.setProperty('--dx', `${Math.random() * 80 - 40}px`); s.style.animationDelay = `${i * 45}ms`; document.body.appendChild(s); setTimeout(() => s.remove(), 1700); }
+}
 function more() {
   const counts = { people: state.requests.length };
   return `${head('More', 'Everything else in the console.')}
@@ -377,6 +386,7 @@ function render() {
     ? TABS.filter(([id]) => MAIN.includes(id)).map(([id, , ic]) => btn(id, SHORT[id], ic, state.tab === id, counts[id])).join('') + btn('more', 'More', 'dots', !MAIN.includes(state.tab), counts.people)
     : TABS.map(([id, label, ic]) => btn(id, label, ic, state.tab === id, counts[id])).join('');
   $('#main').innerHTML = VIEWS[state.tab]();
+  state.convIn = false; state.sentNow = false;
   const th = $('#thread'); if (th) th.scrollTop = th.scrollHeight;
 }
 
@@ -390,8 +400,10 @@ document.addEventListener('click', (e) => {
   if (a === 'view') { state.phone = el.dataset.v === 'phone'; render(); return; }
   if (a === 'peek-close') { $('#peek').hidden = true; return; }
   if (a === 'tab') { state.tab = el.dataset.tab; state.convId = null; state.draft = ''; window.scrollTo(0, 0); $('#main').scrollTop = 0; }
-  else if (a === 'conv') { state.tab = 'messages'; state.convId = el.dataset.id; state.convs.find((c) => c.id === state.convId).unread = 0; }
+  else if (a === 'conv') { state.tab = 'messages'; state.convId = el.dataset.id; state.convIn = true; state.convs.find((c) => c.id === state.convId).unread = 0; }
   else if (a === 'conv-back') state.convId = null;
+  else if (a === 'msg-filter') state.msgFilter = el.dataset.f;
+  else if (a === 'msg-react') { const m = state.convs.find((c) => c.id === state.convId).msgs[+el.dataset.i]; const on = m.react !== el.dataset.e; m.react = on ? el.dataset.e : null; if (on) floatEmojis(el, el.dataset.e); }
   else if (a === 'win-filter') state.winFilter = el.dataset.f;
   else if (a === 'card-time') { state.cardTime = el.dataset.t; toast(SAVED); }
   else if (a === 'q-del') { state.queue = state.queue.filter((c) => c.id !== el.dataset.id); toast('Removed. The later cards move one day earlier.'); }
@@ -427,7 +439,7 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target.dataset.form;
   const val = (id) => $(id).value.trim();
-  if (f === 'reply') { const text = val('#reply-input'); if (!text) return; state.draft = ''; state.convs.find((c) => c.id === state.convId).msgs.push({ from: 't', text, at: 'Just now' }); toast(SAVED); }
+  if (f === 'reply') { const text = val('#reply-input'); if (!text) return; state.draft = ''; state.convs.find((c) => c.id === state.convId).msgs.push({ from: 't', text, at: 'Just now', fresh: true }); state.sentNow = true; toast(SAVED); }
   else if (f === 'post') { const text = val('#post-input'); if (!text) return; state.posts.unshift({ id: `u${Date.now()}`, who: 'team', text, at: 'Just now', cheers: 0, hidden: false, team: true }); toast(SAVED); }
   else if (f === 'ann') { const title = val('#ann-title'); const body = val('#ann-body'); if (!title || !body) { toast('Add a title and a message'); return; } if (state.annVideo && !ytId(state.annVideo)) { toast('Check the YouTube link'); return; } state.anns.unshift({ id: `a${Date.now()}`, title, body, at: 'Just now', video: Boolean(state.annVideo) }); state.annVideo = ''; toast(SAVED); }
   else if (f === 'card') { const d = state.cardDraft; if (!d.text.trim()) { toast('Write your message first'); return; } state.cards.unshift({ id: `k${Date.now()}`, text: d.text.trim(), symbol: d.symbol === 'auto' ? autoSym(d.text, d.style) : d.symbol, style: d.style, at: 'Just now' }); state.cardDraft = { text: '', symbol: 'auto', style: (d.style + 1) % DC_STYLES }; toast('Card sent to everyone (preview only)'); }
