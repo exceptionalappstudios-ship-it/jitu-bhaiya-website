@@ -732,15 +732,17 @@ app.delete('/api/admin/notifications/:id', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-app.get('/api/admin/registrations.csv', wrap(async (_req, res) => {
+app.get('/api/admin/registrations.csv', wrap(async (req, res) => {
   const { rows } = await pool.query(
-    'SELECT id, first_name, last_name, name, phone, city, age, aol_done, reference, notes, amount, utr, status, created_at, paid_at, checked_in_at FROM registrations ORDER BY id');
+    'SELECT id, token, first_name, last_name, name, phone, city, age, aol_done, reference, notes, amount, utr, status, created_at, paid_at, checked_in_at, admin_note FROM registrations ORDER BY id');
+  const origin = `${req.protocol}://${req.get('host')}`;
+  for (const r of rows) r.pass_link = r.status === 'verified' ? `${origin}/magic365/?t=${r.token}` : `${origin}/?t=${r.token}`;
   const esc = (v) => {
     const s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
     const safe = /^[=+\-@]/.test(s) && !/^\+\d+$/.test(s) ? `'${s}` : s; // keep spreadsheets from running formulas
     return `"${safe.replace(/"/g, '""')}"`;
   };
-  const head = ['id', 'name', 'first_name', 'last_name', 'phone', 'city', 'age', 'aol_done', 'reference', 'notes', 'amount', 'utr', 'status', 'created_at', 'paid_at', 'checked_in_at'];
+  const head = ['id', 'name', 'first_name', 'last_name', 'phone', 'city', 'age', 'aol_done', 'reference', 'notes', 'amount', 'utr', 'status', 'pass_link', 'created_at', 'paid_at', 'checked_in_at', 'admin_note'];
   const csv = [head.join(','), ...rows.map((r) => head.map((k) => esc(r[k])).join(','))].join('\n');
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', 'attachment; filename="registrations-2027.csv"');

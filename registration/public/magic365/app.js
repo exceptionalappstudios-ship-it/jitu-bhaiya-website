@@ -119,6 +119,7 @@ async function showTicket() {
   $('#ticket-code').hidden = Boolean(t.checkedInAt);
   $('#ticket-in').hidden = !t.checkedInAt;
   checkedIn = Boolean(t.checkedInAt);
+  unlock(t);
   $('#ticket-hint').textContent = t.checkedInAt
     ? `Scanned at the entrance at ${new Date(t.checkedInAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}`
     : 'Show this QR at the entrance to check in.';
@@ -162,6 +163,7 @@ function showTab(name) {
   currentTab = name;
   $('#tab-home').hidden = name !== 'home';
   $('#tab-updates').hidden = name !== 'updates';
+  $('#tab-magic').hidden = name !== 'magic';
   document.querySelectorAll('.tabbar button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
   window.scrollTo(0, 0);
   if (name === 'updates') {
@@ -383,3 +385,77 @@ $('#login-form').addEventListener('submit', async (e) => {
   window.addEventListener('focus', tick);
   window.addEventListener('pageshow', (e) => { if (e.persisted) tick(); });
 })();
+
+
+// ---- MAGIC 365 unlocks when the pass is scanned at the door ----
+let unlocked = false;
+function unlock(t) {
+  if (!t.checkedInAt || unlocked) return;
+  unlocked = true;
+  const first = (t.name || '').split(' ')[0] || 'friend';
+  $('#tab-lock').hidden = true;
+  $('#magic-locked').hidden = true;
+  $('#magic-open').hidden = false;
+  $('#magic-name').textContent = first;
+  if (localStorage.getItem('m365.welcomed') !== '1') showWelcome(first);
+}
+
+function showWelcome(first) {
+  $('#welcome-name').textContent = first;
+  const c = $('#confetti');
+  c.innerHTML = Array.from({ length: 36 }, (_, i) => {
+    const x = Math.round(Math.random() * 100), d = (Math.random() * 1.2).toFixed(2), s = (2.4 + Math.random() * 1.6).toFixed(2);
+    const col = ['#ffc41a', '#ffe07a', '#ffffff', '#7be495'][i % 4];
+    return `<i style="left:${x}%;background:${col};animation-delay:${d}s;animation-duration:${s}s"></i>`;
+  }).join('');
+  $('#welcome').hidden = false;
+  if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+  event('welcomed');
+}
+function closeWelcome() {
+  localStorage.setItem('m365.welcomed', '1');
+  const w = $('#welcome');
+  w.classList.add('is-out');
+  setTimeout(() => { w.hidden = true; w.classList.remove('is-out'); }, 450);
+}
+$('#welcome-skip').addEventListener('click', () => { closeWelcome(); showTab('magic'); });
+$('#welcome-tour').addEventListener('click', () => { closeWelcome(); setTimeout(() => startTour(), 460); });
+
+const TOUR = [
+  { el: '#ticket', tab: 'home', title: 'Your pass', text: "You're checked in. The QR is gone now, so nobody else can use it." },
+  { el: '#tb-magic', title: 'MAGIC 365 is unlocked', text: 'Your companion for 2027 lives in this tab from today.' },
+  { el: '#tb-updates', title: 'Updates', text: "Messages from Jitu bhaiya's team arrive here, during the session and all through the year." },
+  { el: '#tb-home', title: 'Home', text: 'Your pass and session details stay here.' },
+];
+let tourAt = 0;
+function startTour() { tourAt = 0; $('#tour').hidden = false; tourStep(); }
+function tourStep() {
+  const s = TOUR[tourAt];
+  if (s.tab) showTab(s.tab);
+  const target = $(s.el);
+  if (!target || target.hidden) { return nextTour(); }
+  target.scrollIntoView({ block: 'center', behavior: 'instant' });
+  requestAnimationFrame(() => {
+    const r = target.getBoundingClientRect();
+    const pad = 8;
+    const hole = $('#tour-hole');
+    Object.assign(hole.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
+    const b = $('#tour-bubble');
+    $('#tour-step').textContent = `${tourAt + 1} of ${TOUR.length}`;
+    $('#tour-title').textContent = s.title;
+    $('#tour-text').textContent = s.text;
+    $('#tour-next').textContent = tourAt === TOUR.length - 1 ? 'Done' : 'Next';
+    const below = r.top < window.innerHeight / 2;
+    b.style.top = below ? `${Math.min(r.bottom + 18, window.innerHeight - 200)}px` : '';
+    b.style.bottom = below ? '' : `${window.innerHeight - r.top + 18}px`;
+    b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  });
+}
+function nextTour() {
+  tourAt += 1;
+  if (tourAt >= TOUR.length) { $('#tour').hidden = true; showTab('magic'); return; }
+  tourStep();
+}
+$('#tour-next').addEventListener('click', nextTour);
+$('#tour-skip').addEventListener('click', () => { $('#tour').hidden = true; showTab('magic'); });
+window.addEventListener('resize', () => { if (!$('#tour').hidden) tourStep(); });

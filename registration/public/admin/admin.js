@@ -19,7 +19,17 @@ let tab = 'pending';
 function waText(r) {
   const first = (r.name || '').split(' ')[0];
   const hi = first ? `Hi ${first}` : 'Hi';
-  if (r.status === 'verified') return `${hi}, your seat for Resolution Session 2027 is confirmed. See you on 3 Jan 2027, 5:00 PM at Art of Living Main Centre, Sunpharma Rd., Vadodara.`;
+  if (r.status === 'verified') return `${hi}, your seat for Resolution Session 2027 is confirmed ✓
+
+Your entry pass: ${location.origin}/magic365/?t=${encodeURIComponent(r.token)}
+
+1. Open the link and tap "Add to Home Screen"
+2. Turn on notifications
+3. Show the QR at the entrance
+
+3 Jan 2027, 5:00 PM (no entry after 5:15 PM)
+Art of Living Main Centre, Sunpharma Rd., Vadodara
+https://maps.app.goo.gl/rxPzckr1wyUfrrJ19`;
   const link = `${location.origin}/?t=${encodeURIComponent(r.token)}`;
   if (r.status === 'rejected' && r.has_screenshot) return `${hi}, we couldn't match your payment screenshot for Resolution Session 2027. Please upload it again here: ${link}`;
   if (r.status === 'started') return `${hi}, you started registering for Resolution Session 2027 but didn't finish. Please complete your form and payment here: ${link}`;

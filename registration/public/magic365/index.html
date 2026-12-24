@@ -120,6 +120,18 @@
 
     </div>
 
+    <section class="magic" id="tab-magic" role="tabpanel" aria-labelledby="tb-magic" hidden>
+      <div class="magic__locked" id="magic-locked">
+        <div class="lock-orb" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg></div>
+        <h1>Unlocks at the session</h1>
+        <p>MAGIC 365 opens when your entry pass is scanned at the door on <b>3 Jan 2027</b>. See you there.</p>
+      </div>
+      <div class="magic__open" id="magic-open" hidden>
+        <div class="magic__hero"><img src="/img/icon.svg" alt="" width="72" height="72" /><h1>MAGIC 365</h1><p>Your companion for 2027</p></div>
+        <div class="panel"><h2>You're in, <span id="magic-name">friend</span> ✨</h2><p>This is where your year with MAGIC 365 lives. Your 2027 tools will appear here, and we'll send you a notification when something new arrives.</p></div>
+      </div>
+    </section>
+
     <section class="updates" id="tab-updates" role="tabpanel" aria-labelledby="tb-updates" hidden>
       <h1>Updates</h1>
       <ul id="updates-list"></ul>
@@ -133,6 +145,13 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
       Home
     </button>
+    <button role="tab" id="tb-magic" data-tab="magic" aria-selected="false">
+      <span class="tabbar__icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zm6.5 11c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z"/></svg>
+        <span class="tab-lock" id="tab-lock" aria-label="Locked">🔒</span>
+      </span>
+      MAGIC 365
+    </button>
     <button role="tab" id="tb-updates" data-tab="updates" aria-selected="false">
       <span class="tabbar__icon">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>
@@ -141,6 +160,25 @@
       Updates
     </button>
   </nav>
+  <div class="welcome" id="welcome" hidden role="dialog" aria-modal="true" aria-labelledby="welcome-h">
+    <div class="welcome__burst" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="welcome__confetti" id="confetti" aria-hidden="true"></div>
+    <svg class="welcome__star" viewBox="-100 -100 200 200" aria-hidden="true"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe07a"/><stop offset=".55" stop-color="#ffc41a"/><stop offset="1" stop-color="#e09a00"/></linearGradient></defs><path d="M0 -92 C10 -26 26 -10 92 0 C26 10 10 26 0 92 C-10 26 -26 10 -92 0 C-26 -10 -10 -26 0 -92 Z" fill="url(#wg)"/></svg>
+    <p class="welcome__eyebrow">You're checked in</p>
+    <h1 id="welcome-h">Welcome, <span id="welcome-name">friend</span></h1>
+    <p class="welcome__sub">Your 2027 begins tonight. MAGIC 365 is now unlocked for you.</p>
+    <button class="btn" type="button" id="welcome-tour">Show me around</button>
+    <button class="welcome__skip" type="button" id="welcome-skip">Skip</button>
+  </div>
+  <div class="tour" id="tour" hidden>
+    <div class="tour__hole" id="tour-hole"></div>
+    <div class="tour__bubble" id="tour-bubble" role="dialog" aria-live="polite">
+      <p class="tour__step" id="tour-step"></p>
+      <h3 id="tour-title"></h3>
+      <p id="tour-text"></p>
+      <div class="tour__btns"><button type="button" id="tour-skip">Skip</button><button class="btn btn--sm" type="button" id="tour-next">Next</button></div>
+    </div>
+  </div>
   <script src="/magic365/app.js" type="module"></script>
 </body>
 </html>
