@@ -29,6 +29,8 @@ const config = {
   waApiBase: env.WHATSAPP_API_BASE || 'https://graph.facebook.com/v23.0',
   adminUser: env.ADMIN_USER || 'jbadmin',
   adminPassword: env.ADMIN_PASSWORD || '',
+  scannerUser: env.SCANNER_USER || 'scanner',
+  scannerPassword: env.SCANNER_PASSWORD || '',
   autoApprove: env.AUTO_APPROVE === 'true',
   vapidPublic: env.VAPID_PUBLIC_KEY || '',
   vapidPrivate: env.VAPID_PRIVATE_KEY || '',
@@ -489,47 +491,64 @@ async function checkScreenshot(id) {
 // ---------- admin ----------
 // Sign-in: a login form sets a signed cookie for 30 days. Basic auth still works for scripts.
 const ADMIN_DAYS = 30;
-const adminKey = () => crypto.createHash('sha256').update(`admin:${config.adminUser}:${config.adminPassword}`).digest();
-const signAdmin = (exp) => `${exp}.${crypto.createHmac('sha256', adminKey()).update(String(exp)).digest('base64url')}`;
-function adminCookieOk(req) {
-  const v = /(?:^|;\s*)rsadmin=([0-9]+\.[A-Za-z0-9_-]+)/.exec(req.headers.cookie || '')?.[1];
-  if (!v) return false;
-  const exp = Number(v.split('.')[0]);
-  if (!(exp > Date.now())) return false;
-  const a = Buffer.from(v), b = Buffer.from(signAdmin(exp));
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+const adminKey = () => crypto.createHash('sha256').update(`admin:${config.adminUser}:${config.adminPassword}:${config.scannerPassword}`).digest();
+// Cookie: role.expiry.signature. Role is "admin" (everything) or "scanner" (door scanner only).
+const signAdmin = (role, exp) => `${role}.${exp}.${crypto.createHmac('sha256', adminKey()).update(`${role}.${exp}`).digest('base64url')}`;
+function cookieRole(req) {
+  const v = /(?:^|;\s*)rsadmin=((?:admin|scanner)\.[0-9]+\.[A-Za-z0-9_-]+)/.exec(req.headers.cookie || '')?.[1];
+  if (!v) return null;
+  const [role, expStr] = v.split('.');
+  const exp = Number(expStr);
+  if (!(exp > Date.now())) return null;
+  const a = Buffer.from(v), b = Buffer.from(signAdmin(role, exp));
+  return a.length === b.length && crypto.timingSafeEqual(a, b) ? role : null;
 }
-function adminCredsOk(user, pass) {
-  const h = (x) => crypto.createHash('sha256').update(String(x)).digest();
-  const okUser = crypto.timingSafeEqual(h(user), h(config.adminUser));
-  const okPass = crypto.timingSafeEqual(h(pass), h(config.adminPassword));
-  return okUser && okPass;
+const same = (x, y) => crypto.timingSafeEqual(
+  crypto.createHash('sha256').update(String(x)).digest(), crypto.createHash('sha256').update(String(y)).digest());
+function roleFor(user, pass) {
+  if (config.adminPassword && same(user, config.adminUser) && same(pass, config.adminPassword)) return 'admin';
+  if (config.scannerPassword && same(user, config.scannerUser) && same(pass, config.scannerPassword)) return 'scanner';
+  return null;
 }
+// What the scanner login may open.
+const SCANNER_OK = [/^\/admin\/scan\.html$/, /^\/admin\/vendor\//, /^\/api\/admin\/checkin$/, /^\/api\/admin\/scan-list$/];
 function requireAdmin(req, res, next) {
   if (!config.adminPassword) return res.status(503).send('Set ADMIN_PASSWORD to use the admin page.');
-  if (adminCookieOk(req)) return next();
-  const [scheme, value] = String(req.headers.authorization || '').split(' ');
-  if (scheme === 'Basic' && value) {
-    const [user, ...rest] = Buffer.from(value, 'base64').toString().split(':');
-    if (adminCredsOk(user, rest.join(':'))) return next();
+  let role = cookieRole(req);
+  if (!role) {
+    const [scheme, value] = String(req.headers.authorization || '').split(' ');
+    if (scheme === 'Basic' && value) {
+      const [user, ...rest] = Buffer.from(value, 'base64').toString().split(':');
+      role = roleFor(user, rest.join(':'));
+    }
   }
-  if (req.baseUrl === '/api/admin') return res.status(401).json({ error: 'Please sign in again.' });
-  res.redirect(302, `/admin-login?next=${encodeURIComponent(req.originalUrl)}`);
+  const isApi = req.baseUrl === '/api/admin';
+  if (!role) {
+    if (isApi) return res.status(401).json({ error: 'Please sign in again.' });
+    return res.redirect(302, `/admin-login?next=${encodeURIComponent(req.originalUrl)}`);
+  }
+  req.role = role;
+  if (role === 'scanner' && !SCANNER_OK.some((re) => re.test(req.baseUrl + req.path))) {
+    if (isApi) return res.status(403).json({ error: 'The scanner login can only check people in.' });
+    return res.redirect(302, '/admin/scan.html');
+  }
+  next();
 }
 const loginHits = new Map();
 app.post('/api/admin-login', wrap(async (req, res) => {
   const now = Date.now();
   const hits = (loginHits.get(req.ip) || []).filter((t) => now - t < 15 * 60_000);
   if (hits.length >= 10) return res.status(429).json({ error: 'Too many tries. Please wait 15 minutes.' });
-  if (!config.adminPassword || !adminCredsOk(String(req.body?.user || '').trim(), String(req.body?.password || ''))) {
+  const role = roleFor(String(req.body?.user || '').trim(), String(req.body?.password || ''));
+  if (!role) {
     hits.push(now); loginHits.set(req.ip, hits);
     if (loginHits.size > 5000) loginHits.clear();
     return res.status(401).json({ error: 'Wrong username or password.' });
   }
   loginHits.delete(req.ip);
   const exp = now + ADMIN_DAYS * 864e5;
-  res.cookie('rsadmin', signAdmin(exp), { maxAge: ADMIN_DAYS * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure || req.headers['x-forwarded-proto'] === 'https', path: '/' });
-  res.json({ ok: true });
+  res.cookie('rsadmin', signAdmin(role, exp), { maxAge: ADMIN_DAYS * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure || req.headers['x-forwarded-proto'] === 'https', path: '/' });
+  res.json({ ok: true, role, next: role === 'scanner' ? '/admin/scan.html' : null });
 }));
 app.post('/api/admin-logout', (_req, res) => { res.clearCookie('rsadmin', { path: '/' }); res.json({ ok: true }); });
 app.get('/admin-login', (_req, res) => { res.set('Cache-Control', 'no-store'); res.sendFile(path.join(__dirname, 'public/admin-login.html')); });
@@ -556,9 +575,24 @@ app.post('/api/admin/checkin', wrap(async (req, res) => {
   if (!r) return res.status(404).json({ result: 'invalid', error: 'Ticket not found.' });
   if (r.status !== 'verified') return res.status(409).json({ result: 'not_approved', ...r, error: 'Payment not approved.' });
   if (r.checked_in_at) return res.json({ result: 'already', ...r });
+  // Only the first scan wins, even if two phones scan the same pass at the same moment.
   const { rows: [u] } = await pool.query(
-    'UPDATE registrations SET checked_in_at = now() WHERE id = $1 RETURNING checked_in_at', [r.id]);
+    'UPDATE registrations SET checked_in_at = now() WHERE id = $1 AND checked_in_at IS NULL RETURNING checked_in_at', [r.id]);
+  if (!u) {
+    const { rows: [again] } = await pool.query('SELECT checked_in_at FROM registrations WHERE id = $1', [r.id]);
+    return res.json({ result: 'already', ...r, checked_in_at: again.checked_in_at });
+  }
   res.json({ result: 'checked_in', ...r, checked_in_at: u.checked_in_at });
+}));
+
+// Door list: who is in, who is still to come.
+app.get('/api/admin/scan-list', wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT name, city, checked_in_at FROM registrations WHERE status = 'verified'
+     ORDER BY checked_in_at DESC NULLS LAST, name`);
+  const checkedIn = rows.filter((r) => r.checked_in_at);
+  const waiting = rows.filter((r) => !r.checked_in_at);
+  res.json({ role: req.role, approved: rows.length, in: checkedIn.length, remaining: waiting.length, checkedIn, waiting });
 }));
 
 app.post('/api/admin/registrations/:id/checkin', wrap(async (req, res) => {

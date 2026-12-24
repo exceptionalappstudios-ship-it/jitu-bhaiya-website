@@ -189,3 +189,8 @@ body { background: var(--emerald); color: #fff; }
 .stale h2 { font-size: 18px; }
 .ticket__rule { display: inline-block; margin: 10px 0 0 !important; padding: 6px 12px; border-radius: 999px; background: rgba(6,51,26,.12); color: #06331a !important; font-size: 13px !important; font-weight: 700; }
 .ticket.is-in .ticket__rule { display: none; }
+.ticket__in { display: grid; justify-items: center; gap: 4px; padding: 26px 18px 6px; color: var(--emerald); text-align: center; }
+.ticket__in span { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #fff; font-size: 44px; font-weight: 800; animation: pop .5s cubic-bezier(.2,1.5,.4,1); }
+.ticket__in b { font-family: var(--font-display); font-size: 32px; letter-spacing: .03em; text-transform: uppercase; margin-top: 6px; }
+.ticket__in small { font-size: 14px; color: var(--ink-soft); font-weight: 600; }
+@keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }

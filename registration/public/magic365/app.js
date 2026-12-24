@@ -19,6 +19,7 @@ let cfg = { pushKey: null };
 let lastStatus = null;
 let lastSeenStatus = null;
 let allSet = false;
+let checkedIn = false;
 
 // Home-screen copies keep the person's registration link (iOS gives them separate storage).
 if (token) {
@@ -113,8 +114,13 @@ async function showTicket() {
   $('#ticket').hidden = false;
   if (wasHidden && lastSeenStatus && lastSeenStatus !== 'verified') $('#ticket').classList.add('just-confirmed');
   $('#ticket').classList.toggle('is-in', Boolean(t.checkedInAt));
+  // Once scanned at the door, the QR is gone from the phone: it can't be shown or passed on again.
+  $('#ticket-qr').hidden = Boolean(t.checkedInAt);
+  $('#ticket-code').hidden = Boolean(t.checkedInAt);
+  $('#ticket-in').hidden = !t.checkedInAt;
+  checkedIn = Boolean(t.checkedInAt);
   $('#ticket-hint').textContent = t.checkedInAt
-    ? `Checked in ✓ ${new Date(t.checkedInAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}. Welcome!`
+    ? `Scanned at the entrance at ${new Date(t.checkedInAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}`
     : 'Show this QR at the entrance to check in.';
 }
 
@@ -369,7 +375,9 @@ $('#login-form').addEventListener('submit', async (e) => {
   // Keep the seat and updates fresh while the app is open.
   // Check often while a payment is waiting, so the pass shows up within seconds of approval.
   const tick = () => { if (!document.hidden) { refreshSeat(); refreshUpdates(); } };
-  setInterval(() => { if (lastStatus && lastStatus !== 'verified') tick(); }, 5_000);
+  // Event day: check every few seconds so the pass turns into "Checked in" right after the scan.
+  const eventDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) === '2027-01-03';
+  setInterval(() => { if ((lastStatus && lastStatus !== 'verified') || (lastStatus === 'verified' && !checkedIn && eventDay())) tick(); }, 5_000);
   setInterval(() => { if (!lastStatus || lastStatus === 'verified') tick(); }, 30_000);
   document.addEventListener('visibilitychange', tick);
   window.addEventListener('focus', tick);

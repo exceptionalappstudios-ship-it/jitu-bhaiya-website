@@ -29,8 +29,8 @@
 <body>
   <form class="login" id="f" novalidate>
     <img src="/img/icon.svg" alt="" />
-    <h1>Admin console</h1>
-    <p class="sub">Resolution Session 2027</p>
+    <h1>Sign in</h1>
+    <p class="sub">Admin console and door scanner · Resolution Session 2027</p>
     <div class="field">
       <label for="user">Username</label>
       <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" required />
@@ -65,7 +65,7 @@
         const r = await fetch('/api/admin-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user, password }) });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || 'Please try again.');
-        location.replace(safeNext);
+        location.replace(d.next || safeNext);
       } catch (x) {
         err.textContent = x.message; err.hidden = false;
         $('#go').disabled = false; $('#go').textContent = 'Sign in';

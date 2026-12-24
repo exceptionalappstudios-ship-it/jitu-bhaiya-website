@@ -32,11 +32,30 @@
     .manual input { text-transform: uppercase; font-family: ui-monospace, Menlo, monospace; letter-spacing: .08em; }
     .manual button { width: auto; flex: none; }
     .manual input::placeholder { text-transform: none; letter-spacing: 0; font-family: var(--font-body); }
-    .tip { max-width: 520px; margin: 0 auto; padding: 0 16px 24px; font-size: 13px; color: rgba(255,255,255,.65); }
+    .tip { max-width: 520px; margin: 0 auto; padding: 0 16px 18px; font-size: 13px; color: rgba(255,255,255,.65); }
+    .bar button.out { background: none; border: 0; color: var(--gold); font: inherit; font-weight: 700; font-size: 14px; padding: 0; cursor: pointer; }
+    .dup { background: #a3271b; animation: flash .5s ease-in-out 3; }
+    .dup .big { font-size: 72px; }
+    .dup .stamp { display: inline-block; margin: 8px 0 10px; padding: 6px 14px; border: 3px solid #fff; border-radius: 8px; font-family: var(--font-display); font-size: 30px; letter-spacing: .06em; transform: rotate(-4deg); }
+    @keyframes flash { 50% { background: #e0402f; } }
+    .door { max-width: 520px; margin: 0 auto; padding: 0 16px 40px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .stats div { background: rgba(255,255,255,.08); border-radius: 12px; padding: 10px; text-align: center; }
+    .stats b { display: block; font-family: var(--font-display); font-size: 30px; line-height: 1.1; }
+    .stats small { font-size: 12px; color: rgba(255,255,255,.7); font-weight: 600; }
+    .stats .in b { color: #7be495; } .stats .left b { color: var(--gold); }
+    .ltabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .ltabs button { flex: 1; border: 0; border-radius: 10px; padding: 10px; font: inherit; font-weight: 700; font-size: 14px; background: rgba(255,255,255,.08); color: #fff; cursor: pointer; }
+    .ltabs button[aria-pressed="true"] { background: #fff; color: var(--emerald); }
+    .door input { margin-bottom: 10px; }
+    .people { list-style: none; margin: 0; padding: 0; }
+    .people li { display: flex; justify-content: space-between; gap: 10px; padding: 11px 4px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 15px; }
+    .people li span { color: rgba(255,255,255,.6); font-size: 13px; white-space: nowrap; }
+    .people .empty { color: rgba(255,255,255,.6); justify-content: center; }
   </style>
 </head>
 <body>
-  <div class="bar"><a href="/admin/">← Console</a><b>Check-in</b><span class="count" id="count">–</span></div>
+  <div class="bar"><a href="/admin/" id="back" hidden>← Console</a><button class="out" id="out" type="button" hidden>Sign out</button><b>Check-in</b><span class="count" id="count">–</span></div>
   <div class="cam">
     <video id="video" playsinline muted></video>
     <div class="frame" aria-hidden="true"></div>
@@ -47,7 +66,20 @@
     <input id="code" placeholder="Or type the code: RS27-XXXXXXXX" aria-label="Ticket code" autocomplete="off" />
     <button class="btn" type="submit">Check in</button>
   </form>
-  <p class="tip">Green: checked in. Yellow: this pass was already used, see the time. Red: not a valid or approved pass, send them to the help desk.</p>
+  <p class="tip">Green: let them in. Red "Already used": this pass was scanned before, do not let them in again. Red cross: not a valid or approved pass, send them to the help desk.</p>
+  <section class="door" aria-label="Door list">
+    <div class="stats">
+      <div class="in"><b id="n-in">–</b><small>Checked in</small></div>
+      <div class="left"><b id="n-left">–</b><small>Still to come</small></div>
+      <div><b id="n-all">–</b><small>Approved</small></div>
+    </div>
+    <div class="ltabs">
+      <button type="button" data-list="in" aria-pressed="true">Checked in</button>
+      <button type="button" data-list="left" aria-pressed="false">Still to come</button>
+    </div>
+    <input id="find" placeholder="Search a name" aria-label="Search a name" autocomplete="off" />
+    <ul class="people" id="people"></ul>
+  </section>
   <canvas id="canvas" hidden></canvas>
   <script src="/admin/vendor/jsQR.js"></script>
   <script type="module">
@@ -58,12 +90,36 @@
     let last = '';
     let lastAt = 0;
 
+    let door = null;
+    let list = 'in';
     async function count() {
-      const d = await fetch('/api/admin/registrations').then((r) => r.json()).catch(() => null);
+      const r = await fetch('/api/admin/scan-list', { cache: 'no-store' }).catch(() => null);
+      if (r && r.status === 401) { location.replace('/admin-login?next=/admin/scan.html'); return; }
+      const d = r && r.ok ? await r.json() : null;
       if (!d) return;
-      const approved = d.registrations.filter((r) => r.status === 'verified');
-      $('#count').textContent = `${approved.filter((r) => r.checked_in_at).length} / ${approved.length} in`;
+      door = d;
+      $('#back').hidden = d.role !== 'admin';
+      $('#out').hidden = d.role === 'admin';
+      $('#count').textContent = `${d.in} / ${d.approved} in`;
+      $('#n-in').textContent = d.in; $('#n-left').textContent = d.remaining; $('#n-all').textContent = d.approved;
+      drawList();
     }
+    function drawList() {
+      if (!door) return;
+      const q = $('#find').value.trim().toLowerCase();
+      const rows = (list === 'in' ? door.checkedIn : door.waiting).filter((p) => !q || (p.name || '').toLowerCase().includes(q));
+      $('#people').innerHTML = rows.length
+        ? rows.map((p) => `<li>${esc(p.name || 'No name')}<span>${list === 'in' ? time(p.checked_in_at) : esc(p.city || '')}</span></li>`).join('')
+        : `<li class="empty">${q ? 'No match' : list === 'in' ? 'Nobody checked in yet' : 'Everyone is in 🎉'}</li>`;
+    }
+    document.querySelectorAll('[data-list]').forEach((b) => b.addEventListener('click', () => {
+      list = b.dataset.list;
+      document.querySelectorAll('[data-list]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      drawList();
+    }));
+    $('#find').addEventListener('input', drawList);
+    $('#out').addEventListener('click', async () => { await fetch('/api/admin-logout', { method: 'POST' }).catch(() => {}); location.replace('/admin-login'); });
+    setInterval(count, 15000);
 
     function beep(ok) {
       try {
@@ -81,12 +137,12 @@
       const el = $('#result');
       const who = d.name ? `<h2>${esc(d.name)}</h2><p>${esc(d.city || '')}</p>` : '';
       if (d.result === 'checked_in') { el.className = 'result ok'; el.innerHTML = `<div class="big">✓</div>${who}<p><b>Checked in</b></p>`; beep(true); }
-      else if (d.result === 'already') { el.className = 'result warn'; el.innerHTML = `<div class="big">!</div>${who}<p><b>Already checked in at ${time(d.checked_in_at)}</b></p>`; beep(false); }
+      else if (d.result === 'already') { el.className = 'result dup'; el.innerHTML = `<div class="big">⚠</div><span class="stamp">ALREADY USED</span>${who}<p><b>This pass was scanned at ${time(d.checked_in_at)}. Do not let them in again.</b></p>`; beep(false); if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]); }
       else if (d.result === 'not_approved') { el.className = 'result bad'; el.innerHTML = `<div class="big">✕</div>${who}<p><b>Payment not approved</b></p>`; beep(false); }
       else { el.className = 'result bad'; el.innerHTML = `<div class="big">✕</div><h2>${esc(d.error || 'Not a valid pass')}</h2>`; beep(false); }
       el.hidden = false;
       count();
-      setTimeout(() => { el.hidden = true; busy = false; }, 2600);
+      setTimeout(() => { el.hidden = true; busy = false; }, d.result === 'already' ? 4500 : 2600);
     }
 
     $('#go').addEventListener('click', async () => {

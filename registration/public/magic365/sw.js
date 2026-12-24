@@ -1,5 +1,5 @@
 // MAGIC 365 service worker: offline shell + push notifications.
-const CACHE = 'magic365-v7';
+const CACHE = 'magic365-v8';
 const SHELL = ['/magic365/', '/magic365/app.js', '/magic365/app.css', '/styles.css', '/img/icon-192.png', '/img/icon.svg'];
 
 self.addEventListener('install', (e) => {
