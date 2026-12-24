@@ -1,6 +1,6 @@
 const KEY = 'rs2027.token';
 const $ = (s, el = document) => el.querySelector(s);
-const STEP_INDEX = { phone: 0, details: 1, pay: 2, upload: 3, done: 4 };
+const STEP_INDEX = { phone: 0, details: 1, pay: 2, upload: 3, done: 4, waitlist: 2 };
 let reg = null;
 let cfg = null;
 if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent)) document.documentElement.classList.add('is-mobile');
@@ -18,7 +18,8 @@ async function api(path, opts = {}) {
 function show(step) {
   document.querySelectorAll('[data-step]').forEach((s) => { s.hidden = s.dataset.step !== step; });
   document.querySelectorAll('.steps li').forEach((li, i) => li.classList.toggle('on', i <= STEP_INDEX[step]));
-  $('.steps').hidden = step === 'done';
+  $('.steps').hidden = step === 'done' || step === 'waitlist';
+  if (step === 'waitlist') showWaitlist();
   window.scrollTo(0, 0);
   const h = $(`[data-step="${step}"] h1`);
   if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
@@ -27,6 +28,9 @@ function show(step) {
 
 function stepFor(r) {
   if (!r) return 'phone';
+  if (r.status === 'waitlist') return 'waitlist';
+  const btn = document.querySelector('#f-details button[type=submit]');
+  if (btn) btn.textContent = cfg?.seatsLeft <= 0 && !r.seatOffered ? 'Submit my request' : 'Continue to payment';
   if (r.status === 'started' || !r.name) return 'details';
   if (r.status === 'details' || r.status === 'rejected') return 'pay';
   return 'done';
@@ -141,7 +145,7 @@ handle($('#f-details'), async () => {
       aolDone: document.querySelector('input[name=aol]:checked')?.value, reference: referenceValue(), age: $('#age').value, notes: $('#notes').value }),
   });
   fill(r);
-  show('pay');
+  show(stepFor(r));
 });
 
 $('#change-phone').addEventListener('click', (e) => {
@@ -155,6 +159,7 @@ $('#change-phone').addEventListener('click', (e) => {
 
 async function loadPayment() {
   const p = await api(`/api/registration/${reg.token}/payment`).catch(() => ({ ready: false }));
+  if (p.waitlist) { fill(p.registration); show('waitlist'); return; }
   if (p.amount) {
     $('#amount').textContent = `₹${p.amount.toLocaleString('en-IN')}`;
     document.querySelectorAll('.amt').forEach((el) => { el.textContent = p.amount.toLocaleString('en-IN'); });
@@ -292,7 +297,13 @@ handle($('#f-upload'), async () => {
 (async () => {
   cfg = await api('/api/config').catch(() => null);
   if (cfg) {
-    $('#seats').textContent = cfg.seatsLeft > 0 ? `Only ${cfg.seats} seats for this session.` : 'All seats are taken.';
+    $('#seats').textContent = cfg.seatsLeft > 0 ? `Only ${cfg.seats} seats for this session.` : '';
+    if (cfg.seatsLeft <= 0) {
+      // House full: the same steps become a request for a seat on the waiting list.
+      $('[data-step="phone"] h1').textContent = 'Request a seat';
+      $('[data-step="phone"] .lead').textContent = `All ${cfg.seats} seats are taken. Leave your details and we'll put you on the waiting list.`;
+      document.body.classList.add('is-full');
+    }
   }
   const token = new URLSearchParams(location.search).get('t') || localStorage.getItem(KEY);
   if (token) {
@@ -300,3 +311,21 @@ handle($('#f-upload'), async () => {
   }
   show('phone');
 })();
+
+// ---- Waiting list ----
+let wlTimer = null;
+function showWaitlist() {
+  const n = reg?.waitlistPosition;
+  $('#wl-pos').textContent = n || '–';
+  $('#wl-pos2').textContent = n || '–';
+  $('#wl-name').textContent = reg?.firstName || (reg?.name || '').split(' ')[0] || 'friend';
+  clearInterval(wlTimer);
+  // If the team approves the request, move straight on to payment.
+  wlTimer = setInterval(async () => {
+    if (document.hidden || !reg) return;
+    const r = await api(`/api/registration/${reg.token}`).catch(() => null);
+    if (!r) return;
+    fill(r);
+    if (r.status !== 'waitlist') { clearInterval(wlTimer); show(stepFor(r)); } else showWaitlist();
+  }, 20000);
+}

@@ -69,6 +69,7 @@ function finishSetup() {
 // ---- Seat status (live from the admin console) ----
 const SEAT = {
   verified: { cls: 'is-confirmed', title: 'Seat confirmed ✓', text: 'Your payment is checked. Your entry pass is below.' },
+  waitlist: { cls: 'is-checking', title: 'On the waiting list', text: "We'll message you on WhatsApp if a seat opens up. There's no guarantee. Questions? Call +91 97246 23424." },
   submitted: { cls: 'is-checking', title: 'Payment being checked', text: "We've got your screenshot. You'll see your seat confirmed here soon." },
   rejected: { cls: 'is-action', title: "We couldn't match your payment", text: 'Please upload the payment screenshot again, or message us on WhatsApp.', action: 'Upload again' },
   details: { cls: 'is-action', title: 'Registration not finished', text: 'Pay and upload your screenshot to book your seat.', action: 'Finish registration' },
@@ -91,6 +92,7 @@ async function refreshSeat() {
   if (allSet) $('#done').hidden = r.status !== 'verified';
   $('#seat-title').textContent = s.title;
   $('#seat-text').textContent = s.text;
+  if (r.status === 'waitlist' && r.waitlistPosition) $('#seat-title').textContent = `You're #${r.waitlistPosition} on the waiting list`;
   // A confirmed seat is shown as the entry pass itself.
   if (r.status === 'verified') { el.hidden = true; showTicket(); } else $('#ticket').hidden = true;
   const a = $('#seat-action');

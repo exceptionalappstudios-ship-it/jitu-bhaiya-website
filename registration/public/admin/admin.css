@@ -137,3 +137,5 @@
 .decide-dlg textarea { width: 100%; }
 .decide-dlg__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .btn--danger { background: var(--danger) !important; color: #fff !important; }
+.s-waitlist { background: #e6e9ff; color: #2b3a8f; }
+.s-offered { background: #fff3c4; color: #7a5200; }

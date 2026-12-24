@@ -204,3 +204,17 @@ textarea { min-height: 84px; resize: vertical; }
 .choice--wrap #ref-more { grid-column: 1 / -1; width: 100%; height: auto; accent-color: auto; }
 .map-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
 .map-hint { display: block; font-size: 12px; opacity: .7; }
+
+/* Waiting list */
+.wl { text-align: center; }
+.wl__badge { width: 120px; height: 120px; margin: 8px auto 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; gap: 2px;
+  background: radial-gradient(circle at 35% 30%, #ffe07a, var(--gold) 55%, var(--gold-deep)); color: var(--emerald); box-shadow: 0 14px 40px rgba(224,154,0,.35), inset 0 -6px 0 rgba(0,0,0,.08);
+  animation: wl-pop .6s cubic-bezier(.2,1.5,.4,1) both; }
+.wl__badge span { font-family: var(--font-display); font-size: 30px; opacity: .7; margin-top: 8px; }
+.wl__badge b { font-family: var(--font-display); font-size: 64px; line-height: 1; }
+.wl__eyebrow { margin: 0 0 4px; font-weight: 800; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--green); }
+.wl h1 { font-size: 34px; }
+.wl__card { text-align: left; }
+@keyframes wl-pop { from { transform: scale(.4); opacity: 0; } }
+.wl__card .facts li { display: block; }
+.wl__card .facts b { display: block; margin-bottom: 2px; }

@@ -86,6 +86,8 @@ async function migrate() {
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checkin_code TEXT UNIQUE;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS admin_note TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS waitlist_at TIMESTAMPTZ;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS seat_offered BOOLEAN NOT NULL DEFAULT false;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS approved_by TEXT;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS auto_reviewed_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS verified_phone BOOLEAN NOT NULL DEFAULT false;
@@ -175,7 +177,8 @@ async function seatsTaken() {
 async function byToken(token) {
   if (!token || typeof token !== 'string' || token.length > 64) return null;
   const { rows } = await pool.query(
-    `SELECT id, token, phone, name, first_name, last_name, aol_done, reference, age, notes, city, amount, status, created_at, paid_at
+    `SELECT id, token, phone, name, first_name, last_name, aol_done, reference, age, notes, city, amount, status, created_at, paid_at,
+            waitlist_at, seat_offered
        FROM registrations WHERE token = $1`, [token]);
   return rows[0] || null;
 }
@@ -184,8 +187,29 @@ function publicView(r) {
   return {
     token: r.token, phone: r.phone, name: r.name, firstName: r.first_name, lastName: r.last_name,
     aolDone: r.aol_done, reference: r.reference, age: r.age, notes: r.notes, city: r.city,
-    amount: r.amount, status: r.status,
+    amount: r.amount, status: r.status, seatOffered: Boolean(r.seat_offered),
   };
+}
+// Place on the waiting list, counted among people still waiting (first come, first served).
+async function waitlistPosition(r) {
+  if (r.status !== 'waitlist' || !r.waitlist_at) return null;
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS n FROM registrations w, registrations me
+      WHERE me.id = $1 AND w.status = 'waitlist' AND (w.waitlist_at, w.id) <= (me.waitlist_at, me.id)`, [r.id]);
+  return rows[0].n;
+}
+async function view(r) {
+  const v = publicView(r);
+  if (r.status === 'waitlist') v.waitlistPosition = await waitlistPosition(r);
+  return v;
+}
+// Seats are full and this person hasn't been offered one: their request joins the waiting list.
+async function toWaitlistIfFull(r) {
+  if (r.seat_offered || !['started', 'details'].includes(r.status) || !r.name) return r;
+  if (await seatsTaken() < config.seats) return r;
+  const { rows } = await pool.query(
+    `UPDATE registrations SET status = 'waitlist', waitlist_at = COALESCE(waitlist_at, now()) WHERE id = $1 RETURNING *`, [r.id]);
+  return rows[0];
 }
 
 function upiLink(r) {
@@ -217,17 +241,14 @@ async function startRegistration(phone, verified, res) {
   const existing = await pool.query('SELECT * FROM registrations WHERE phone = $1', [phone]);
   if (existing.rows[0]) {
     if (verified) await pool.query('UPDATE registrations SET verified_phone = true WHERE id = $1', [existing.rows[0].id]);
-    return res.json(publicView(existing.rows[0]));
-  }
-  if (await seatsTaken() >= config.seats) {
-    return res.status(409).json({ error: 'All seats are taken. Message us on WhatsApp to join the waitlist.' });
+    return res.json(await view(existing.rows[0]));
   }
   const token = crypto.randomBytes(18).toString('base64url');
   const { rows } = await pool.query(
     `INSERT INTO registrations (token, phone, amount, verified_phone) VALUES ($1, $2, $3, $4)
      ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone RETURNING *`,
     [token, phone, pricing().amount, verified]);
-  return res.status(201).json(publicView(rows[0]));
+  return res.status(201).json(await view(rows[0]));
 }
 
 // Step 1 (number-only mode): WhatsApp number, no code.
@@ -326,7 +347,7 @@ app.post('/api/otp/verify', wrap(async (req, res) => {
 app.get('/api/registration/:token', wrap(async (req, res) => {
   const r = await byToken(req.params.token);
   if (!r) return res.status(404).json({ error: 'Registration not found.' });
-  res.json(publicView(r));
+  res.json(await view(r));
 }));
 
 // Step 2: details.
@@ -356,13 +377,15 @@ app.post('/api/registration/:token/details', wrap(async (req, res) => {
     `UPDATE registrations SET name = $2, age = $3, notes = $4, status = $5, city = $6,
        first_name = $7, last_name = $8, aol_done = $9, reference = $10 WHERE id = $1 RETURNING *`,
     [r.id, name, age, notes || null, status, city, firstName, lastName, aolDone, reference]);
-  res.json(publicView(rows[0]));
+  res.json(await view(await toWaitlistIfFull(rows[0])));
 }));
 
 // Step 3: payment details + QR.
 app.get('/api/registration/:token/payment', wrap(async (req, res) => {
-  const r = await byToken(req.params.token);
+  let r = await byToken(req.params.token);
   if (!r) return res.status(404).json({ error: 'Registration not found.' });
+  r = await toWaitlistIfFull(r);
+  if (r.status === 'waitlist') return res.json({ waitlist: true, registration: await view(r) });
   const p = pricing();
   if (!['submitted', 'verified'].includes(r.status) && r.amount !== p.amount) {
     await pool.query('UPDATE registrations SET amount = $2 WHERE id = $1', [r.id, p.amount]);
@@ -382,7 +405,8 @@ app.post('/api/registration/:token/screenshot', upload.single('screenshot'), wra
   if (!r) return res.status(404).json({ error: 'Registration not found.' });
   if (!r.name) return res.status(400).json({ error: 'Please fill in your details first.' });
   if (!req.file) return res.status(400).json({ error: 'Please choose a screenshot image (JPG or PNG, up to 8 MB).' });
-  if (r.status !== 'submitted' && r.status !== 'verified' && await seatsTaken() >= config.seats) {
+  if (r.status === 'waitlist') return res.status(409).json({ error: "You're on the waiting list. We'll message you if a seat opens up." });
+  if (!r.seat_offered && r.status !== 'submitted' && r.status !== 'verified' && await seatsTaken() >= config.seats) {
     return res.status(409).json({ error: 'All seats were just taken. We will refund you; please message us on WhatsApp.' });
   }
   const status = r.status === 'verified' ? 'verified' : 'submitted';
@@ -391,7 +415,7 @@ app.post('/api/registration/:token/screenshot', upload.single('screenshot'), wra
        auto_check = NULL, utr = NULL
       WHERE id = $1 RETURNING *`,
     [r.id, req.file.buffer, req.file.mimetype, status]);
-  res.json(publicView(rows[0]));
+  res.json(await view(rows[0]));
   // Read the screenshot in the background; the person doesn't wait for it.
   checkScreenshot(r.id).catch((e) => console.error('Screenshot check failed', e.message));
 }));
@@ -558,7 +582,7 @@ app.use('/api/admin', requireAdmin, (req, res, next) => { res.set('Cache-Control
 
 app.get('/api/admin/registrations', wrap(async (_req, res) => {
   const { rows } = await pool.query(`
-    SELECT r.id, r.token, r.phone, r.name, r.utr, r.auto_check, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at, r.admin_note, r.approved_by, r.auto_reviewed_at,
+    SELECT r.id, r.token, r.phone, r.name, r.utr, r.auto_check, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at, r.admin_note, r.approved_by, r.auto_reviewed_at, r.waitlist_at, r.seat_offered,
            (r.screenshot IS NOT NULL) AS has_screenshot,
            EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.registration_id = r.id) AS notifications,
            EXISTS (SELECT 1 FROM app_events e WHERE e.registration_id = r.id AND e.kind IN ('installed','opened_standalone')) AS installed
@@ -627,7 +651,7 @@ async function setStatus(id, status, { by = 'admin', note } = {}) {
   }
   // Tell the person straight away: push to their phone and add it to their Updates.
   let notified = null;
-  if (before && before.status !== status && (status === 'verified' || (status === 'rejected' && !['started', 'details'].includes(before.status)))) {
+  if (before && before.status !== status && (status === 'verified' || (status === 'rejected' && !['started', 'details', 'waitlist'].includes(before.status)))) {
     const first = before.first_name || (before.name || '').split(' ')[0] || '';
     const hi = first ? `${first}, ` : '';
     const msg = status === 'verified'
@@ -658,6 +682,22 @@ app.post('/api/admin/approve-clean', wrap(async (_req, res) => {
     `SELECT id FROM registrations WHERE status = 'submitted' AND (auto_check->>'ok')::boolean = true`);
   for (const r of rows) await setStatus(r.id, 'verified', { by: 'admin' });
   res.json({ approved: rows.length });
+}));
+
+// Waiting list: offer a seat (they can then pay and get their pass) or decline.
+app.post('/api/admin/registrations/:id/offer', wrap(async (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) || null : null;
+  const { rows: [r] } = await pool.query(
+    `UPDATE registrations SET seat_offered = true, status = 'details', amount = $2, reviewed_at = now(),
+       admin_note = COALESCE($3, admin_note)
+     WHERE id = $1 AND status = 'waitlist' RETURNING first_name, name`, [id, pricing().amount, note]);
+  if (!r) return res.status(409).json({ error: 'This request is no longer on the waiting list.' });
+  const first = r.first_name || (r.name || '').split(' ')[0] || '';
+  try {
+    await sendNotification({ title: 'Your seat request is approved ✓', body: `${first ? `${first}, ` : ''}a seat is yours. Pay and upload your screenshot to get your entry pass.`, url: '/magic365/', registrationId: id });
+  } catch (e) { console.error('Offer notification failed', e.message); }
+  res.json({ ok: true });
 }));
 
 // Add or change the admin note on any registration.
