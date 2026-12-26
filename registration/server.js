@@ -141,6 +141,12 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '50kb' }));
+// The app uses relative links, so it also works behind jitendrakhimlani.com/m365 (a Cloudflare Worker
+// forwards /m365/* to /magic365/*). Serve the shared API, images and styles under /magic365/ too.
+app.use((req, _res, next) => {
+  if (/^\/magic365\/(api\/|img\/|styles\.css)/.test(req.url)) req.url = req.url.slice('/magic365'.length);
+  next();
+});
 app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -808,17 +814,17 @@ let appHtml = null;
 app.get(['/magic365', '/magic365/', '/magic365/index.html'], async (req, res, next) => {
   try {
     if (!appHtml) appHtml = await (await import('node:fs/promises')).readFile(path.join(__dirname, 'public/magic365/index.html'), 'utf8');
+    if (req.path !== '/magic365/') return res.redirect(301, `/magic365/${req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`);
     const q = typeof req.query.t === 'string' && TOKEN_RE.test(req.query.t) ? req.query.t : '';
     const cookie = /(?:^|;\s*)rs27=([A-Za-z0-9_-]{10,64})/.exec(req.headers.cookie || '')?.[1] || '';
     if (!q && cookie) {
       const rest = new URLSearchParams(req.query); rest.set('t', cookie);
-      return res.redirect(302, `/magic365/?${rest}`);
+      return res.redirect(302, `./?${rest}`);
     }
-    if (req.path !== '/magic365/') return res.redirect(301, `/magic365/${req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`);
     let html = appHtml;
     if (q) {
       res.cookie('rs27', q, { maxAge: 400 * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure || req.headers['x-forwarded-proto'] === 'https', path: '/' });
-      html = html.replace('href="/magic365/manifest.webmanifest"', `href="/magic365/manifest.webmanifest?t=${q}"`);
+      html = html.replace('href="manifest.webmanifest"', `href="manifest.webmanifest?t=${q}"`);
     }
     res.set('Cache-Control', 'no-cache');
     res.type('html').send(html);
@@ -830,7 +836,7 @@ app.get('/magic365/manifest.webmanifest', async (req, res, next) => {
     const fs = await import('node:fs/promises');
     const m = JSON.parse(await fs.readFile(path.join(__dirname, 'public/magic365/manifest.webmanifest'), 'utf8'));
     const t = typeof req.query.t === 'string' && TOKEN_RE.test(req.query.t) ? req.query.t : '';
-    if (t) m.start_url = `/magic365/?source=homescreen&t=${t}`;
+    if (t) m.start_url = `./?source=homescreen&t=${t}`;
     res.set('Content-Type', 'application/manifest+json');
     res.set('Cache-Control', 'no-cache');
     res.send(JSON.stringify(m));

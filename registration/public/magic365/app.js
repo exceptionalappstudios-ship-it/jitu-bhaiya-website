@@ -1,4 +1,6 @@
 const KEY = 'rs2027.token';
+// Registration pages live on the Railway address; the app itself can also be opened at jitendrakhimlani.com/m365.
+const REG = /railway\.app$|localhost$/.test(location.hostname) ? '' : 'https://registration-production-ca5fc2d8.up.railway.app';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const params = new URLSearchParams(location.search);
@@ -23,7 +25,7 @@ let checkedIn = false;
 
 // Home-screen copies keep the person's registration link (iOS gives them separate storage).
 if (token) {
-  $('#manifest').href = `/magic365/manifest.webmanifest?t=${encodeURIComponent(token)}`;
+  $('#manifest').href = `manifest.webmanifest?t=${encodeURIComponent(token)}`;
   // Keep the link in the address bar too: Safari saves this exact page to the home screen.
   if (params.get('t') !== token) {
     // Reload with the link so the server writes it into the manifest before Safari reads it:
@@ -49,7 +51,7 @@ setTimeout(hideSplash, 4000); // never hold the app back on a slow network
 
 function event(kind) {
   if (!token) return;
-  fetch('/api/magic365/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, kind }) }).catch(() => {});
+  fetch('api/app/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, kind }) }).catch(() => {});
 }
 
 function render() {
@@ -78,7 +80,7 @@ const SEAT = {
 
 async function refreshSeat() {
   if (!token) return;
-  const r = await fetch(`/api/registration/${encodeURIComponent(token)}`, { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  const r = await fetch(`api/registration/${encodeURIComponent(token)}`, { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!r) return;
   const first = (r.name || '').split(' ')[0];
   if (first) $('#hello').textContent = `Welcome, ${first}`;
@@ -97,13 +99,13 @@ async function refreshSeat() {
   if (r.status === 'verified') { el.hidden = true; showTicket(); } else $('#ticket').hidden = true;
   const a = $('#seat-action');
   a.hidden = !s.action;
-  if (s.action) { a.textContent = s.action; a.href = `/?t=${encodeURIComponent(token)}`; }
+  if (s.action) { a.textContent = s.action; a.href = `${REG}/?t=${encodeURIComponent(token)}`; }
 }
 
 // ---- Entry pass (QR scanned at the door) ----
 let ticketLoaded = false;
 async function showTicket() {
-  const t = await fetch(`/api/registration/${encodeURIComponent(token)}/ticket`, { cache: 'no-store' })
+  const t = await fetch(`api/registration/${encodeURIComponent(token)}/ticket`, { cache: 'no-store' })
     .then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!t) return;
   if (!ticketLoaded) {
@@ -129,7 +131,7 @@ async function showTicket() {
 
 // ---- Updates ----
 async function refreshUpdates() {
-  const d = await fetch(`/api/updates${token ? `?t=${encodeURIComponent(token)}` : ''}`, { cache: 'no-store' })
+  const d = await fetch(`api/updates${token ? `?t=${encodeURIComponent(token)}` : ''}`, { cache: 'no-store' })
     .then((x) => x.json()).catch(() => null);
   if (!d) return;
   const seen = Number(localStorage.getItem('m365.seen') || 0);
@@ -183,7 +185,7 @@ document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('c
 window.addEventListener('hashchange', () => showTab(location.hash === '#updates' ? 'updates' : 'home'));
 
 // ---- Step 1: install (a short visual walkthrough) ----
-const ICON = '<img src="/img/icon-192.png" alt="" class="mk-app" />';
+const ICON = '<img src="img/icon-192.png" alt="" class="mk-app" />';
 const SHARE = '<svg viewBox="0 0 24 24" class="mk-ico"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v9h14v-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" class="mk-ico"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const GUIDES = {
@@ -199,7 +201,7 @@ const GUIDES = {
   ],
   android: [
     { t: 'Tap the <b>⋮</b> menu', s: 'Top right corner of Chrome.',
-      art: `<div class="mk mk-chrome"><span class="url">…/magic365</span><span class="hot">⋮</span></div><div class="mk-arrow mk-arrow--right">↑</div>` },
+      art: `<div class="mk mk-chrome"><span class="url">…/m365</span><span class="hot">⋮</span></div><div class="mk-arrow mk-arrow--right">↑</div>` },
     { t: 'Tap <b>Add to Home screen</b>', s: 'On some phones it says <b>Install app</b>.',
       art: `<div class="mk mk-sheet"><div class="row"><span>New tab</span></div><div class="row"><span>Bookmarks</span></div><div class="row hot"><span>Add to Home screen</span>${PLUS}</div><div class="row"><span>Share…</span></div></div>` },
     { t: 'Tap <b>Install</b> or <b>Add</b>', s: 'Your phone may ask once more. Say yes.',
@@ -299,7 +301,7 @@ async function subscribe() {
   if (!cfg.pushKey || !reg.pushManager) return;
   const sub = (await reg.pushManager.getSubscription())
     || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cfg.pushKey });
-  await fetch('/api/push/subscribe', {
+  await fetch('api/push/subscribe', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token, subscription: sub.toJSON() }),
   });
@@ -339,14 +341,14 @@ $('#login-form').addEventListener('submit', async (e) => {
   try {
     let r;
     if (otp && codeBox.hidden) {
-      await post('/api/otp/send', { phone });
+      await post('api/otp/send', { phone });
       codeBox.hidden = false; codeBox.focus();
       btn.textContent = 'Open my pass';
       return;
     }
-    r = otp ? await post('/api/otp/verify', { phone, code: codeBox.value }) : await post('/api/start', { phone });
+    r = otp ? await post('api/otp/verify', { phone, code: codeBox.value }) : await post('api/start', { phone });
     localStorage.setItem(KEY, r.token);
-    location.replace(`/magic365/?t=${encodeURIComponent(r.token)}`);
+    location.replace(`./?t=${encodeURIComponent(r.token)}`);
   } catch (x) {
     err.textContent = x.message; err.hidden = false;
   } finally { btn.disabled = false; }
@@ -355,14 +357,15 @@ $('#login-form').addEventListener('submit', async (e) => {
 // ---- start ----
 (async () => {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/magic365/sw.js', { scope: '/magic365/' }).catch(() => {});
+    navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'update') { refreshUpdates(); refreshSeat(); } });
   }
-  cfg = await fetch('/api/config').then((r) => r.json()).catch(() => cfg);
+  cfg = await fetch('api/config').then((r) => r.json()).catch(() => cfg);
   $('#join').hidden = Boolean(token);
   $('#stale').hidden = !staleIcon;
   if (!token) $('#skeleton').hidden = true;
   $('#login').hidden = Boolean(token);
+  $('#join-btn').href = `${REG}/`;
   if (cfg.authMode === 'otp') $('#login-btn').textContent = 'Send me a code';
   if (location.hash === '#updates') showTab('updates');
   if (standalone) event('opened_standalone');
