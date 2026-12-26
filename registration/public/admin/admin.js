@@ -55,6 +55,7 @@ function wlPos(r) {
 }
 
 function pill(r) {
+  if (r.status === 'rejected' && r.revoked_at) return '<span class="pill s-rejected">Revoked</span>';
   if (r.status === 'waitlist') return `<span class="pill s-waitlist">Waiting list #${wlPos(r)}</span>`;
   if (r.status === 'details' && r.seat_offered) return '<span class="pill s-offered">Request approved · not paid</span>';
   if (r.status === 'verified') {
@@ -99,8 +100,9 @@ function card(r) {
     <div class="actions">
       ${r.has_screenshot ? `<div class="decide">
         ${r.status !== 'verified' ? `<button class="approve" data-status="verified">Approve</button>` : ''}
-        ${r.status !== 'rejected' ? `<button class="reject" data-status="rejected">Reject</button>` : ''}
+        ${r.status === 'submitted' ? `<button class="reject" data-status="rejected">Reject</button>` : ''}
       </div>` : ''}
+      ${r.status === 'verified' ? `<div class="decide"><button class="reject" data-revoke="1">Revoke registration</button></div>` : ''}
       ${r.status === 'waitlist' ? `<div class="decide">
         <button class="approve" data-offer="1">Approve request</button>
         <button class="reject" data-status="rejected">Decline</button>
@@ -115,7 +117,7 @@ function card(r) {
       </div>
     </div>
     ${r.checked_in_at ? `<div class="reg__in">✓ Checked in at the session, ${when(r.checked_in_at)}</div>` : ''}
-    <div class="reg__time">Started ${when(r.created_at)}${r.paid_at ? ` · Paid ${when(r.paid_at)}` : ''}${r.reviewed_at && !pending ? ` · ${r.status === 'verified' ? (r.approved_by === 'auto' ? 'Auto-approved' : 'Approved by admin') : 'Reviewed'} ${when(r.reviewed_at)}` : ''}${app ? ` · ${app}` : ''}</div>
+    <div class="reg__time">Started ${when(r.created_at)}${r.paid_at ? ` · Paid ${when(r.paid_at)}` : ''}${r.revoked_at && r.status === 'rejected' ? ` · Revoked ${when(r.revoked_at)}` : ''}${r.reviewed_at && !pending && !(r.revoked_at && r.status === 'rejected') ? ` · ${r.status === 'verified' ? (r.approved_by === 'auto' ? 'Auto-approved' : 'Approved by admin') : 'Reviewed'} ${when(r.reviewed_at)}` : ''}${app ? ` · ${app}` : ''}</div>
   </article>`;
 }
 
@@ -169,6 +171,8 @@ $('#list').addEventListener('click', async (e) => {
   if (nb) return openDecide(all.find((x) => String(x.id) === nb.dataset.note), 'note');
   const ob = e.target.closest('[data-offer]');
   if (ob) return openDecide(all.find((x) => String(x.id) === ob.closest('.reg').dataset.id), 'offer');
+  const rk = e.target.closest('[data-revoke]');
+  if (rk) return openDecide(all.find((x) => String(x.id) === rk.closest('.reg').dataset.id), 'revoke');
   const b = e.target.closest('button[data-status]');
   if (!b) return;
   const r = all.find((x) => String(x.id) === b.closest('.reg').dataset.id);
@@ -190,13 +194,16 @@ function openDecide(r, mode) {
       : r.has_screenshot
       ? [`Reject ${name}'s screenshot?`, `They get a notification asking them to upload it again.`, 'Reject']
       : [`Reject ${esc(r.name) || esc(r.phone)}?`, `Moves this incomplete registration to Rejected. No message is sent.`, 'Reject'],
+    revoke: [`Revoke ${name}'s registration?`, `Use this if they were approved by mistake. Their entry pass stops working at the door, the seat is freed, and they move to Rejected.`, 'Revoke'],
     note: [`Note for ${name}`, 'Only admins see this.', 'Save note'],
     offer: [`Approve ${name}'s seat request?`, `This gives them a seat over the ${150} limit. They can then pay and upload a screenshot to get their pass. Send them the WhatsApp message after approving.`, 'Approve request'],
   }[mode];
   $('#decide-title').innerHTML = T[0];
   $('#decide-text').textContent = T[1];
   $('#decide-go').textContent = T[2];
-  $('#decide-go').className = `btn ${mode === 'reject' ? 'btn--danger' : ''}`;
+  $('#decide-go').className = `btn ${mode === 'reject' || mode === 'revoke' ? 'btn--danger' : ''}`;
+  $('#decide-tell').hidden = mode !== 'revoke';
+  $('#decide-notify').checked = false;
   $('#decide-note').value = r.admin_note || '';
   d.showModal();
   if (mode === 'note') $('#decide-note').focus();
@@ -210,6 +217,8 @@ $('#decide-form').addEventListener('submit', async (e) => {
   try {
     if (mode === 'note') {
       await fetch(`/api/admin/registrations/${r.id}/note`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+    } else if (mode === 'revoke') {
+      await fetch(`/api/admin/registrations/${r.id}/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: note || null, notify: $('#decide-notify').checked }) });
     } else if (mode === 'offer') {
       await fetch(`/api/admin/registrations/${r.id}/offer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: note || null }) });
     } else {

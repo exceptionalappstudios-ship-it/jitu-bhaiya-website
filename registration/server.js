@@ -86,6 +86,7 @@ async function migrate() {
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checkin_code TEXT UNIQUE;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS admin_note TEXT;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS revoked_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS waitlist_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS seat_offered BOOLEAN NOT NULL DEFAULT false;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS approved_by TEXT;
@@ -588,7 +589,7 @@ app.use('/api/admin', requireAdmin, (req, res, next) => { res.set('Cache-Control
 
 app.get('/api/admin/registrations', wrap(async (_req, res) => {
   const { rows } = await pool.query(`
-    SELECT r.id, r.token, r.phone, r.name, r.utr, r.auto_check, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at, r.admin_note, r.approved_by, r.auto_reviewed_at, r.waitlist_at, r.seat_offered,
+    SELECT r.id, r.token, r.phone, r.name, r.utr, r.auto_check, r.first_name, r.last_name, r.aol_done, r.reference, r.age, r.notes, r.city, r.verified_phone, r.amount, r.checked_in_at, r.status, r.created_at, r.paid_at, r.reviewed_at, r.admin_note, r.approved_by, r.auto_reviewed_at, r.waitlist_at, r.seat_offered, r.revoked_at,
            (r.screenshot IS NOT NULL) AS has_screenshot,
            EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.registration_id = r.id) AS notifications,
            EXISTS (SELECT 1 FROM app_events e WHERE e.registration_id = r.id AND e.kind IN ('installed','opened_standalone')) AS installed
@@ -679,6 +680,29 @@ app.post('/api/admin/registrations/:id/status', wrap(async (req, res) => {
   const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) || null : null;
   const by = status === 'verified' && !cur.shot ? 'manual' : 'admin';
   const notified = await setStatus(id, status, { by, note });
+  res.json({ ok: true, notified: notified ? { sent: notified.sent } : null });
+}));
+
+// Revoke an approval made by mistake: the pass stops working at the door and the seat is freed.
+app.post('/api/admin/registrations/:id/revoke', wrap(async (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) || null : null;
+  const { rows: [r] } = await pool.query(
+    `UPDATE registrations SET status = 'rejected', approved_by = NULL, auto_reviewed_at = NULL, reviewed_at = now(),
+       revoked_at = now(), checked_in_at = NULL, admin_note = COALESCE($2, admin_note)
+     WHERE id = $1 AND status = 'verified' RETURNING first_name, name`, [id, note]);
+  if (!r) return res.status(409).json({ error: 'Only an approved registration can be revoked.' });
+  let notified = null;
+  if (req.body?.notify === true) {
+    const first = r.first_name || (r.name || '').split(' ')[0] || '';
+    try {
+      notified = await sendNotification({
+        title: 'Your seat is not confirmed',
+        body: `${first ? `${first}, w` : 'W'}e couldn't find your payment, so your entry pass has been cancelled. Please message us on WhatsApp at +91 97246 23424.`,
+        url: '/magic365/', registrationId: id,
+      });
+    } catch (e) { console.error('Revoke notification failed', e.message); }
+  }
   res.json({ ok: true, notified: notified ? { sent: notified.sent } : null });
 }));
 

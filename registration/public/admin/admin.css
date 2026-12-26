@@ -139,3 +139,6 @@
 .btn--danger { background: var(--danger) !important; color: #fff !important; }
 .s-waitlist { background: #e6e9ff; color: #2b3a8f; }
 .s-offered { background: #fff3c4; color: #7a5200; }
+.decide-dlg label.decide-dlg__tell { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-top: 12px; }
+.decide-dlg__tell[hidden] { display: none; }
+.decide-dlg__tell input { width: 20px; height: 20px; flex: none; margin: 0; }
