@@ -712,6 +712,19 @@ app.post('/api/admin/registrations/:id/revoke', wrap(async (req, res) => {
   res.json({ ok: true, notified: notified ? { sent: notified.sent } : null });
 }));
 
+// Move a rejected or revoked registration back to Incomplete, so they can pay and upload again (seat held for them).
+app.post('/api/admin/registrations/:id/incomplete', wrap(async (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) || null : null;
+  const { rows: [r] } = await pool.query(
+    `UPDATE registrations SET status = CASE WHEN name IS NULL THEN 'started' ELSE 'details' END,
+       seat_offered = true, paid_at = NULL, approved_by = NULL, auto_reviewed_at = NULL, reviewed_at = now(),
+       admin_note = COALESCE($2, admin_note)
+     WHERE id = $1 AND status = 'rejected' RETURNING id`, [id, note]);
+  if (!r) return res.status(409).json({ error: 'Only a rejected registration can be moved back.' });
+  res.json({ ok: true });
+}));
+
 // Approve every "to approve" registration whose screenshot passed all checks.
 app.post('/api/admin/approve-clean', wrap(async (_req, res) => {
   const { rows } = await pool.query(

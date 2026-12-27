@@ -10,7 +10,7 @@ const TABS = {
   auto: { match: (r) => r.status === 'verified' && r.approved_by === 'auto', hint: 'Approved automatically from the screenshot. Look at each one once and tap "Looks fine".' },
   waitlist: { match: (r) => r.status === 'waitlist', hint: 'Seat requests after the house was full, first come first served. Approve one to let them pay and get their pass.' },
   incomplete: { match: (r) => r.status === 'started' || r.status === 'details', hint: "Started registering but didn't upload a payment screenshot." },
-  rejected: { match: (r) => r.status === 'rejected', hint: 'Screenshot did not match a payment. They can upload again from the same link.' },
+  rejected: { match: (r) => r.status === 'rejected', hint: 'Rejected or revoked. Tap "Move back to Incomplete" on a card to let them pay and upload again.' },
   all: { match: () => true, hint: '' },
 };
 
@@ -104,6 +104,7 @@ function card(r) {
         ${r.status === 'submitted' ? `<button class="reject" data-status="rejected">Reject</button>` : ''}
       </div>` : ''}
       ${r.status === 'verified' ? `<div class="decide"><button class="reject" data-revoke="1">Revoke registration</button></div>` : ''}
+      ${r.status === 'rejected' ? `<div class="decide"><button class="approve" data-back="1">Move back to Incomplete</button></div>` : ''}
       ${r.status === 'waitlist' ? `<div class="decide">
         <button class="approve" data-offer="1">Approve request</button>
         <button class="reject" data-status="rejected">Decline</button>
@@ -172,6 +173,8 @@ $('#list').addEventListener('click', async (e) => {
   if (nb) return openDecide(all.find((x) => String(x.id) === nb.dataset.note), 'note');
   const ob = e.target.closest('[data-offer]');
   if (ob) return openDecide(all.find((x) => String(x.id) === ob.closest('.reg').dataset.id), 'offer');
+  const bk = e.target.closest('[data-back]');
+  if (bk) return openDecide(all.find((x) => String(x.id) === bk.closest('.reg').dataset.id), 'back');
   const rk = e.target.closest('[data-revoke]');
   if (rk) return openDecide(all.find((x) => String(x.id) === rk.closest('.reg').dataset.id), 'revoke');
   const b = e.target.closest('button[data-status]');
@@ -196,6 +199,7 @@ function openDecide(r, mode) {
       ? [`Reject ${name}'s screenshot?`, `They get a notification asking them to upload it again.`, 'Reject']
       : [`Reject ${esc(r.name) || esc(r.phone)}?`, `Moves this incomplete registration to Rejected. No message is sent.`, 'Reject'],
     revoke: [`Revoke ${name}'s registration?`, `Use this if they were approved by mistake. Their entry pass stops working at the door. Choose where their registration goes.`, 'Revoke'],
+    back: [`Move ${name} back to Incomplete?`, `They can pay and upload a screenshot again from their link, and a seat is kept for them. No message is sent; use WhatsApp to send them the link.`, 'Move back'],
     note: [`Note for ${name}`, 'Only admins see this.', 'Save note'],
     offer: [`Approve ${name}'s seat request?`, `This gives them a seat over the ${150} limit. They can then pay and upload a screenshot to get their pass. Send them the WhatsApp message after approving.`, 'Approve request'],
   }[mode];
@@ -220,6 +224,8 @@ $('#decide-form').addEventListener('submit', async (e) => {
   try {
     if (mode === 'note') {
       await fetch(`/api/admin/registrations/${r.id}/note`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+    } else if (mode === 'back') {
+      await fetch(`/api/admin/registrations/${r.id}/incomplete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: note || null }) });
     } else if (mode === 'revoke') {
       await fetch(`/api/admin/registrations/${r.id}/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: note || null, notify: $('#decide-notify').checked, to: $('#decide-to input:checked').value }) });
     } else if (mode === 'offer') {
