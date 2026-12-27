@@ -809,19 +809,34 @@ app.delete('/api/admin/notifications/:id', wrap(async (req, res) => {
 }));
 
 app.get('/api/admin/registrations.csv', wrap(async (req, res) => {
+  // Approved people first, in the order they were approved (latest approval at the bottom), then everyone else by registration time. Optional ?from=YYYY-MM-DD&to=YYYY-MM-DD (registration date, India time) and ?status=.
+  const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const from = day(req.query.from), to = day(req.query.to);
+  const STATUS = { approved: ['verified'], pending: ['submitted'], incomplete: ['started', 'details'], waitlist: ['waitlist'], rejected: ['rejected'] };
+  const only = STATUS[req.query.status] || null;
   const { rows } = await pool.query(
-    'SELECT id, token, first_name, last_name, name, phone, city, age, aol_done, reference, notes, amount, utr, status, created_at, paid_at, checked_in_at, admin_note FROM registrations ORDER BY id');
+    `SELECT id, token, first_name, last_name, name, phone, city, age, aol_done, reference, notes, amount, utr, status, created_at, paid_at, checked_in_at, admin_note,
+            CASE WHEN status = 'verified' THEN reviewed_at END AS approved_at,
+            CASE WHEN status = 'verified' THEN approved_by END AS approved_how
+       FROM registrations
+      WHERE ($1::date IS NULL OR created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Kolkata'))
+        AND ($2::date IS NULL OR created_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata'))
+        AND ($3::text[] IS NULL OR status = ANY($3))
+      ORDER BY (status = 'verified') DESC, CASE WHEN status = 'verified' THEN reviewed_at END ASC NULLS LAST, created_at ASC, id ASC`, [from, to, only]);
   const origin = `${req.protocol}://${req.get('host')}`;
   for (const r of rows) r.pass_link = r.status === 'verified' ? `${origin}/magic365/?t=${r.token}` : `${origin}/?t=${r.token}`;
   const esc = (v) => {
-    const s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
+    const s = v == null ? '' : v instanceof Date
+      ? new Date(v.getTime() + 330 * 6e4).toISOString().slice(0, 16).replace('T', ' ') // India time, sorts as text
+      : String(v);
     const safe = /^[=+\-@]/.test(s) && !/^\+\d+$/.test(s) ? `'${s}` : s; // keep spreadsheets from running formulas
     return `"${safe.replace(/"/g, '""')}"`;
   };
-  const head = ['id', 'name', 'first_name', 'last_name', 'phone', 'city', 'age', 'aol_done', 'reference', 'notes', 'amount', 'utr', 'status', 'pass_link', 'created_at', 'paid_at', 'checked_in_at', 'admin_note'];
-  const csv = [head.join(','), ...rows.map((r) => head.map((k) => esc(r[k])).join(','))].join('\n');
+  const head = ['id', 'name', 'first_name', 'last_name', 'phone', 'city', 'age', 'aol_done', 'reference', 'notes', 'amount', 'utr', 'status', 'pass_link', 'created_at', 'paid_at', 'approved_at', 'approved_how', 'checked_in_at', 'admin_note'];
+  const label = { created_at: 'registered_at (IST)', paid_at: 'paid_at (IST)', approved_at: 'approved_at (IST)', approved_how: 'approved_by (auto/admin/manual)', checked_in_at: 'checked_in_at (IST)' };
+  const csv = [head.map((k) => label[k] || k).join(','), ...rows.map((r) => head.map((k) => esc(r[k])).join(','))].join('\n');
   res.set('Content-Type', 'text/csv; charset=utf-8');
-  res.set('Content-Disposition', 'attachment; filename="registrations-2027.csv"');
+  res.set('Content-Disposition', `attachment; filename="registrations-2027${from ? `-from-${from}` : ''}${to ? `-to-${to}` : ''}${only ? `-${req.query.status}` : ''}.csv"`);
   res.send(csv);
 }));
 

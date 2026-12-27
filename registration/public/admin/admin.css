@@ -148,3 +148,12 @@
 .decide-dlg .decide-dlg__to label { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 14px; border: 1.5px solid #dde3da; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
 .decide-dlg__to label:has(input:checked) { border-color: var(--green, #0b4a26); background: #f3f8f1; }
 .decide-dlg__to input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; }
+.export__dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.export__dates input { width: 100%; margin-top: 4px; }
+.export__quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.export__quick button { border: 1.5px solid #dde3da; background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+#ex-status { width: 100%; }
+button.csv--2 { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.export__dates label { min-width: 0; }
+.export__dates input { box-sizing: border-box; min-width: 0; font-size: 15px; padding: 10px; }
+#ex-status { box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px 12px; border: 1.5px solid #dde3da; border-radius: 10px; background: #fff; color: inherit; }

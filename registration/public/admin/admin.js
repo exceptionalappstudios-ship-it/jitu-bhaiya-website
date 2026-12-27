@@ -312,3 +312,22 @@ document.getElementById('signout')?.addEventListener('click', async () => {
   await fetch('/api/admin-logout', { method: 'POST' }).catch(() => {});
   location.replace('/admin-login');
 });
+
+// CSV export with a registration-date filter (dates are India time).
+const istDay = (offset) => new Date(Date.now() + 330 * 6e4 - offset * 864e5).toISOString().slice(0, 10);
+$('#export-open').addEventListener('click', () => $('#export').showModal());
+$('#export-cancel').addEventListener('click', () => $('#export').close());
+document.querySelectorAll('#export [data-range]').forEach((b) => b.addEventListener('click', () => {
+  const r = b.dataset.range;
+  $('#ex-from').value = r === '' ? '' : istDay(Number(r));
+  $('#ex-to').value = r === '' ? '' : istDay(r === '1' ? 1 : 0);
+}));
+$('#export-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = new URLSearchParams();
+  if ($('#ex-from').value) q.set('from', $('#ex-from').value);
+  if ($('#ex-to').value) q.set('to', $('#ex-to').value);
+  if ($('#ex-status').value) q.set('status', $('#ex-status').value);
+  location.href = `/api/admin/registrations.csv${q.size ? `?${q}` : ''}`;
+  $('#export').close();
+});
