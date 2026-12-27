@@ -56,6 +56,7 @@ function wlPos(r) {
 
 function pill(r) {
   if (r.status === 'rejected' && r.revoked_at) return '<span class="pill s-rejected">Revoked</span>';
+  if (r.status === 'details' && r.revoked_at) return '<span class="pill s-details">Revoked · incomplete</span>';
   if (r.status === 'waitlist') return `<span class="pill s-waitlist">Waiting list #${wlPos(r)}</span>`;
   if (r.status === 'details' && r.seat_offered) return '<span class="pill s-offered">Request approved · not paid</span>';
   if (r.status === 'verified') {
@@ -117,7 +118,7 @@ function card(r) {
       </div>
     </div>
     ${r.checked_in_at ? `<div class="reg__in">✓ Checked in at the session, ${when(r.checked_in_at)}</div>` : ''}
-    <div class="reg__time">Started ${when(r.created_at)}${r.paid_at ? ` · Paid ${when(r.paid_at)}` : ''}${r.revoked_at && r.status === 'rejected' ? ` · Revoked ${when(r.revoked_at)}` : ''}${r.reviewed_at && !pending && !(r.revoked_at && r.status === 'rejected') ? ` · ${r.status === 'verified' ? (r.approved_by === 'auto' ? 'Auto-approved' : 'Approved by admin') : 'Reviewed'} ${when(r.reviewed_at)}` : ''}${app ? ` · ${app}` : ''}</div>
+    <div class="reg__time">Started ${when(r.created_at)}${r.paid_at ? ` · Paid ${when(r.paid_at)}` : ''}${r.revoked_at && ['rejected', 'details'].includes(r.status) ? ` · Revoked ${when(r.revoked_at)}` : ''}${r.reviewed_at && !pending && !(r.revoked_at && ['rejected', 'details'].includes(r.status)) ? ` · ${r.status === 'verified' ? (r.approved_by === 'auto' ? 'Auto-approved' : 'Approved by admin') : 'Reviewed'} ${when(r.reviewed_at)}` : ''}${app ? ` · ${app}` : ''}</div>
   </article>`;
 }
 
@@ -194,7 +195,7 @@ function openDecide(r, mode) {
       : r.has_screenshot
       ? [`Reject ${name}'s screenshot?`, `They get a notification asking them to upload it again.`, 'Reject']
       : [`Reject ${esc(r.name) || esc(r.phone)}?`, `Moves this incomplete registration to Rejected. No message is sent.`, 'Reject'],
-    revoke: [`Revoke ${name}'s registration?`, `Use this if they were approved by mistake. Their entry pass stops working at the door, the seat is freed, and they move to Rejected.`, 'Revoke'],
+    revoke: [`Revoke ${name}'s registration?`, `Use this if they were approved by mistake. Their entry pass stops working at the door. Choose where their registration goes.`, 'Revoke'],
     note: [`Note for ${name}`, 'Only admins see this.', 'Save note'],
     offer: [`Approve ${name}'s seat request?`, `This gives them a seat over the ${150} limit. They can then pay and upload a screenshot to get their pass. Send them the WhatsApp message after approving.`, 'Approve request'],
   }[mode];
@@ -203,6 +204,8 @@ function openDecide(r, mode) {
   $('#decide-go').textContent = T[2];
   $('#decide-go').className = `btn ${mode === 'reject' || mode === 'revoke' ? 'btn--danger' : ''}`;
   $('#decide-tell').hidden = mode !== 'revoke';
+  $('#decide-to').hidden = mode !== 'revoke';
+  $('#decide-to [value=details]').checked = true;
   $('#decide-notify').checked = false;
   $('#decide-note').value = r.admin_note || '';
   d.showModal();
@@ -218,7 +221,7 @@ $('#decide-form').addEventListener('submit', async (e) => {
     if (mode === 'note') {
       await fetch(`/api/admin/registrations/${r.id}/note`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
     } else if (mode === 'revoke') {
-      await fetch(`/api/admin/registrations/${r.id}/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: note || null, notify: $('#decide-notify').checked }) });
+      await fetch(`/api/admin/registrations/${r.id}/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: note || null, notify: $('#decide-notify').checked, to: $('#decide-to input:checked').value }) });
     } else if (mode === 'offer') {
       await fetch(`/api/admin/registrations/${r.id}/offer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: note || null }) });
     } else {

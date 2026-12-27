@@ -87,6 +87,11 @@
       <p id="decide-text"></p>
       <label for="decide-note">Note <span class="muted">(optional, only admins see it)</span></label>
       <textarea id="decide-note" maxlength="500" rows="3" placeholder="e.g. Paid in cash at the centre · confirmed with Rina didi"></textarea>
+      <fieldset class="decide-dlg__to" id="decide-to" hidden>
+        <legend>Move them to</legend>
+        <label><input type="radio" name="to" value="details" checked> <span><b>Incomplete</b> · they can pay and upload a screenshot again, their seat is kept</span></label>
+        <label><input type="radio" name="to" value="rejected"> <span><b>Rejected</b> · registration closed, seat goes back to the pool</span></label>
+      </fieldset>
       <label class="decide-dlg__tell" id="decide-tell" hidden><input type="checkbox" id="decide-notify"> Send them a notification in the app</label>
       <div class="decide-dlg__btns">
         <button type="button" class="btn btn--ghost" id="decide-cancel">Cancel</button>

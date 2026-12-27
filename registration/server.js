@@ -687,10 +687,14 @@ app.post('/api/admin/registrations/:id/status', wrap(async (req, res) => {
 app.post('/api/admin/registrations/:id/revoke', wrap(async (req, res) => {
   const id = Number(req.params.id) || 0;
   const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) || null : null;
+  // to 'details' = Incomplete: they can pay and upload again (their seat is held for them); 'rejected' = closed.
+  const to = req.body?.to === 'details' ? 'details' : 'rejected';
   const { rows: [r] } = await pool.query(
-    `UPDATE registrations SET status = 'rejected', approved_by = NULL, auto_reviewed_at = NULL, reviewed_at = now(),
-       revoked_at = now(), checked_in_at = NULL, admin_note = COALESCE($2, admin_note)
-     WHERE id = $1 AND status = 'verified' RETURNING first_name, name`, [id, note]);
+    `UPDATE registrations SET status = $3, approved_by = NULL, auto_reviewed_at = NULL, reviewed_at = now(),
+       revoked_at = now(), checked_in_at = NULL, admin_note = COALESCE($2, admin_note),
+       paid_at = CASE WHEN $3 = 'details' THEN NULL ELSE paid_at END,
+       seat_offered = CASE WHEN $3 = 'details' THEN true ELSE seat_offered END
+     WHERE id = $1 AND status = 'verified' RETURNING first_name, name`, [id, note, to]);
   if (!r) return res.status(409).json({ error: 'Only an approved registration can be revoked.' });
   let notified = null;
   if (req.body?.notify === true) {
@@ -698,7 +702,9 @@ app.post('/api/admin/registrations/:id/revoke', wrap(async (req, res) => {
     try {
       notified = await sendNotification({
         title: 'Your seat is not confirmed',
-        body: `${first ? `${first}, w` : 'W'}e couldn't find your payment, so your entry pass has been cancelled. Please message us on WhatsApp at +91 97246 23424.`,
+        body: to === 'details'
+          ? `${first ? `${first}, w` : 'W'}e couldn't find your payment, so your entry pass is on hold. Please pay and upload your payment screenshot again to confirm your seat.`
+          : `${first ? `${first}, w` : 'W'}e couldn't find your payment, so your entry pass has been cancelled. Please message us on WhatsApp at +91 97246 23424.`,
         url: '/magic365/', registrationId: id,
       });
     } catch (e) { console.error('Revoke notification failed', e.message); }

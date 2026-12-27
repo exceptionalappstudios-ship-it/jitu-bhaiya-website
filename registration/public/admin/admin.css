@@ -142,3 +142,9 @@
 .decide-dlg label.decide-dlg__tell { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-top: 12px; }
 .decide-dlg__tell[hidden] { display: none; }
 .decide-dlg__tell input { width: 20px; height: 20px; flex: none; margin: 0; }
+.decide-dlg__to { border: 0; padding: 0; margin: 14px 0 0; }
+.decide-dlg__to[hidden] { display: none; }
+.decide-dlg__to legend { font-weight: 700; font-size: 14px; margin-bottom: 6px; padding: 0; }
+.decide-dlg .decide-dlg__to label { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 14px; border: 1.5px solid #dde3da; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+.decide-dlg__to label:has(input:checked) { border-color: var(--green, #0b4a26); background: #f3f8f1; }
+.decide-dlg__to input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; }
