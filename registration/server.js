@@ -190,11 +190,14 @@ async function byToken(token) {
   return rows[0] || null;
 }
 
+// Anyone who hasn't paid yet sees today's price (₹1,111 from 28 Dec 00:00 IST).
+const dueAmount = (r) => (['submitted', 'verified'].includes(r.status) ? r.amount : pricing().amount);
+
 function publicView(r) {
   return {
     token: r.token, phone: r.phone, name: r.name, firstName: r.first_name, lastName: r.last_name,
     aolDone: r.aol_done, reference: r.reference, age: r.age, notes: r.notes, city: r.city,
-    amount: r.amount, status: r.status, seatOffered: Boolean(r.seat_offered),
+    amount: dueAmount(r), status: r.status, seatOffered: Boolean(r.seat_offered),
   };
 }
 // Place on the waiting list, counted among people still waiting (first come, first served).
@@ -594,6 +597,7 @@ app.get('/api/admin/registrations', wrap(async (_req, res) => {
            EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.registration_id = r.id) AS notifications,
            EXISTS (SELECT 1 FROM app_events e WHERE e.registration_id = r.id AND e.kind IN ('installed','opened_standalone')) AS installed
       FROM registrations r ORDER BY r.created_at DESC`);
+  for (const r of rows) r.amount = dueAmount(r);
   res.json({ seats: config.seats, taken: await seatsTaken(), ...pricing(), autoApprove: config.autoApprove, registrations: rows });
 }));
 
