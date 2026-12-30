@@ -1189,3 +1189,42 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 .mweek { width: 100%; display: grid; grid-template-columns: 96px minmax(0, 1fr) 62px; gap: 10px; align-items: center; padding: 12px 14px; text-align: left; }
 .mweek__name, .mweek__num { display: grid; } .mweek small { font-size: 11.5px; color: var(--ink-soft); font-weight: 700; } .mweek__num { text-align: right; }
 .mweek__bars { display: grid; gap: 5px; } .mweek__bars span { height: 8px; border-radius: 999px; background: var(--ivory-deep); overflow: hidden; } .mweek__bars i { display: block; height: 100%; border-radius: 999px; background: #1f8a5b; } .mweek__bars .is-task i { background: #1f6fd6; }
+
+/* ---------- web view: the same app at full width on a computer (side menu, wider pages) ---------- */
+.demo__group--size { display: none; }
+@media (min-width: 900px) {
+  .demo__group--size { display: flex; }
+  body.web .stage { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; }
+  body.web .demo { width: auto; flex-direction: row; align-items: center; gap: 22px; background: var(--emerald-900); color: #fff; padding: 8px 18px; }
+  body.web .demo__head { display: none; }
+  body.web .demo__group { flex-direction: row; align-items: center; gap: 10px; }
+  body.web .demo__label { color: #fff; opacity: .7; }
+  body.web .demo__chips { flex-wrap: nowrap; }
+  body.web .demo__chips button { border-color: rgba(255, 255, 255, .3); color: #fff; background: none; padding: 6px 11px; font-size: 13px; }
+  body.web .demo__chips button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--emerald-900); }
+  body.web .device { flex: 1; width: 100%; max-width: none; height: auto; border: 0; border-radius: 0; box-shadow: none; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  body.web .screen { grid-column: 2; grid-row: 1; scrollbar-width: thin; }
+  body.web .composer { grid-column: 2; grid-row: 2; padding-inline: max(28px, calc((100% - 760px) / 2)); }
+  body.web .tabbar { grid-column: 1; grid-row: 1 / span 2; width: 236px; display: flex; flex-direction: column; gap: 4px; padding: 18px 14px; border-top: 0; border-right: 1.5px solid var(--line); }
+  body.web .tabbar::before { content: 'MAGIC 365'; font-family: var(--font-display); font-weight: 800; font-size: 30px; color: var(--emerald); padding: 4px 12px 16px; letter-spacing: .01em; }
+  body.web .tabbar button { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 50px; padding: 0 12px; border-radius: 14px; font-size: 15.5px; transition: background .15s; }
+  body.web .tabbar button:hover { background: var(--ivory); }
+  body.web .tabbar button > svg { padding: 0; border-radius: 0; background: none !important; }
+  body.web .tabbar button[aria-current="page"] { background: var(--gold); color: var(--emerald-900); }
+  body.web .tabnum { position: static; order: 3; margin-left: auto; }
+  body.web .hero { padding-inline: max(36px, calc((100% - 1040px) / 2)); }
+  body.web .body { padding: 14px max(36px, calc((100% - 1040px) / 2)) 80px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 28px; align-items: start; }
+  body.web .body > :only-child, body.web .body > .hint, body.web .body > p, body.web .body > .mgrid, body.web .body > .mdemo, body.web .body--thread > *, body.web .body > .wide { grid-column: 1 / -1; }
+  body.web .body--thread { display: flex; max-width: none; padding-inline: max(28px, calc((100% - 760px) / 2)); }
+  body.web .mgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } body.web .mcard .mart { height: 84px; }
+  body.web .body:has(.fpost) { display: flex; padding-inline: max(36px, calc((100% - 720px) / 2)); }
+  body.web .mstats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.web .fab { right: 32px; bottom: 32px; }
+  body.web .sheet-wrap { justify-content: center; align-items: center; padding: 24px; }
+  body.web .sheet { width: min(560px, 100%); max-height: 86%; border-radius: 22px; }
+  body.web .toast { bottom: 32px; }
+  body.web .gate { align-items: center; } body.web .gate > * { width: min(480px, 100%); }
+  body.web .card { transition: box-shadow .15s; } body.web button.card:hover { box-shadow: 0 8px 22px -12px rgba(6, 51, 26, .45); }
+}
+.hint .ic { display: inline-block; vertical-align: -3px; width: 15px; height: 15px; }
+@media (min-width: 900px) { body.web .body:has(.fpost) > *, body.web .body:has(.fpost) .fpost { width: 100%; max-width: none; align-self: stretch; } }

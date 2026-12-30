@@ -28,6 +28,7 @@ const state = {
   addTime: '', // its time, 'HH:MM', when a day is chosen
   vision: false, vbMode: '', vbQ: '', vbTone: 'gold', vbId: null, vbImage: '', vbFmt: 'board', // vision board screen and its sheets
   videoId: null, // the announcement whose video is open
+  web: false, // preview: the full-width layout for a computer browser
   year: false, // the year screen: twelve month cards
   month: null, // 'YYYY-MM' open as a monthly review
   yearDemo: false, // preview only: fill later months with sample numbers
@@ -1985,6 +1986,9 @@ const DEMO_VIEWS = [
 let loadTimer;
 function renderDemo() {
   const current = state.loading ? 'load' : state.view === 'today' ? state.part : state.view;
+  if (!$('#demo-size')) $('#demo').insertAdjacentHTML('beforeend', '<div class="demo__group demo__group--size" role="group" aria-label="Screen size"><span class="demo__label">Screen</span><div class="demo__chips" id="demo-size"></div></div>');
+  $('#demo-size').innerHTML = [['0', 'Phone app'], ['1', 'Web (computer)']].map(([v, l]) => `<button type="button" data-web="${v}" aria-pressed="${String(Number(state.web)) === v}">${l}</button>`).join('');
+  document.body.classList.toggle('web', state.web);
   $('#demo-view').innerHTML = DEMO_VIEWS.map((v) => `<button type="button" data-demo="${v.id}" aria-pressed="${v.id === 'bare' ? Boolean(state.bare) : current === v.id}">${v.label}</button>`).join('');
 }
 
@@ -2203,6 +2207,8 @@ function act(el) {
 }
 
 document.addEventListener('click', (e) => {
+  const size = e.target.closest('[data-web]');
+  if (size) { state.web = size.dataset.web === '1'; renderDemo(); render(); return; }
   const demo = e.target.closest('[data-demo]');
   if (demo) {
     clearTimeout(loadTimer);
