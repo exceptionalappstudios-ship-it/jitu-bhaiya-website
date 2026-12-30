@@ -28,6 +28,9 @@ const state = {
   addTime: '', // its time, 'HH:MM', when a day is chosen
   vision: false, vbMode: '', vbQ: '', vbTone: 'gold', vbId: null, vbImage: '', vbFmt: 'board', // vision board screen and its sheets
   videoId: null, // the announcement whose video is open
+  year: false, // the year screen: twelve month cards
+  month: null, // 'YYYY-MM' open as a monthly review
+  yearDemo: false, // preview only: fill later months with sample numbers
   reviewMonth: null, // the month open under "Earlier weeks", 'YYYY-MM'
   reviewWeek: null, // Monday of an earlier week open in the reflection, or null for this week
   addGoal: '', // the goal the next quick task belongs to, if any
@@ -416,6 +419,9 @@ function homeToday() {
       <section>
         <button type="button" class="card review" data-act="review-open">
           <span class="review__col"><span class="eyebrow">${esc(t('rev.eyebrow'))}</span><b>${esc(t('rev.title'))}</b><span>${esc(t('rev.text'))}</span></span>${icon('go')}
+        </button>
+        <button type="button" class="card review review--year" data-act="year-open">
+          <span class="review__col"><span class="eyebrow">${esc(t('yr.eyebrow'))}</span><b>${esc(t('yr.card'))}</b><span>${esc(t('yr.card.text'))}</span></span>${icon('go')}
         </button>
       </section>
     </div>`;
@@ -1231,6 +1237,7 @@ function reviewView() {
           ${past ? '' : `<button type="button" class="btn btn--quiet" data-act="review-send">${icon('send')}${esc(t('rv.send'))}</button>`}
         </form>
       </section>
+      ${past ? '' : `<section><button type="button" class="card review review--year" data-act="year-open"><span class="review__col"><span class="eyebrow">${esc(t('yr.eyebrow'))}</span><b>${esc(t('yr.card'))}</b><span>${esc(t('yr.card.text'))}</span></span>${icon('go')}</button></section>`}
       ${past || !pastWeeks().length ? '' : (() => {
         // Earlier weeks are kept by month: a grid of the year's months, then that month's weeks.
         const monthOf = (mon) => isoOf(stampOf(mon) + 6).slice(0, 7); // a week belongs to the month it ends in
@@ -1253,6 +1260,77 @@ function reviewView() {
         ${open ? `<div class="card rmonth__list"><ul class="rows rows--clip">${rows}</ul></div>` : `<p class="hint hint--sm">${esc(t('rv.month.hint'))}</p>`}
       </section>`;
       })()}
+    </div>`;
+}
+
+// ---------- monthly review: the year as twelve cards, and each month at a glance ----------
+const MONTH_SKY = [['#1d3b6a', '#f2a65a'], ['#5b2a86', '#ff9aa2'], ['#0b6b4f', '#ffd75a'], ['#c2410c', '#ffe08a'], ['#0e7490', '#fde68a'], ['#1f6fd6', '#fff3c9'], ['#166534', '#bef264'], ['#9a3412', '#fdba74'], ['#7a4fd0', '#fbcfe8'], ['#b45309', '#fde047'], ['#334155', '#fca5a5'], ['#0b4a24', '#ffc41a']];
+function monthArt(i) { // a small scene per month, drawn here (no pictures to load); each month has its own sky
+  const [a, b] = MONTH_SKY[i]; const sx = 150 + ((i * 37) % 110); const sy = 26 + ((i * 13) % 22);
+  const stars = Array.from({ length: 9 }, (_, k) => `<circle cx="${(k * 53 + i * 29) % 320}" cy="${(k * 17 + i * 7) % 50 + 4}" r="${k % 3 ? 0.9 : 1.4}" fill="#fff" opacity=".7"/>`).join('');
+  return `<svg class="mart" viewBox="0 0 320 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="ms${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><radialGradient id="mg${i}"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+    <rect width="320" height="110" fill="url(#ms${i})"/>${stars}<circle cx="${sx}" cy="${sy + 22}" r="42" fill="url(#mg${i})"/><circle cx="${sx}" cy="${sy + 22}" r="15" fill="#fffbe6"/>
+    <path d="M0 78 Q60 ${56 + (i % 4) * 4} 120 74 T240 70 T320 76 V110 H0z" fill="${a}" opacity=".55"/><path d="M0 90 Q80 ${74 + (i % 3) * 5} 170 88 T320 84 V110 H0z" fill="${a}" opacity=".9"/></svg>`;
+}
+function monthFacts(m) { // counts only, from what the person entered; nothing here leaves the phone
+  const today = todayISO(); const i = Number(m.slice(5)) - 1;
+  const firstDay = event.startsAt.slice(0, 10);
+  if (m > today.slice(0, 7) || m < firstDay.slice(0, 7)) {
+    if (!state.yearDemo || m < firstDay.slice(0, 7)) return { m, i, state: 'ahead' };
+    const k = (i * 7 + 3) % 11; // sample numbers for the preview, clearly marked
+    return { m, i, state: 'sample', habits: 58 + k * 3, tasks: 18 + k * 2, goalsMoved: 2 + (k % 4), goalsDone: k % 3 === 0 ? 1 : 0, steps: 3 + (k % 5), wins: [], winCount: 1 + (k % 4), days: 18 + k, weeks: [] };
+  }
+  const days = []; for (let d = stampOf(`${m}-01`); isoOf(d).slice(0, 7) === m && isoOf(d) <= today; d += 1) days.push(isoOf(d));
+  let want = 0; let got = 0; let active = 0;
+  const tasksDone = state.data.tasks.filter((x) => x.done && (x.doneAt || x.due || '').slice(0, 7) === m);
+  days.forEach((x) => { let any = tasksDone.some((k) => (k.doneAt || k.due) === x); liveHabits().forEach((h) => { if (plannedOn(h, x)) { want += 1; if (h.logs[x] === 'done') { got += 1; any = true; } } }); if (any) active += 1; });
+  const cur = m === today.slice(0, 7); const goals = activeGoals();
+  const wins = days.flatMap((x) => (state.data.reflections[x]?.wins || []).map(tx));
+  const weeks = [...new Set(days.map((x) => weekOf(x)[0]))].map((mon) => { const end = isoOf(Math.min(stampOf(mon) + 6, stampOf(today))); return { mon, f: weekFacts(end) }; });
+  return { m, i, state: cur ? 'now' : 'past', habits: want ? Math.round((got / want) * 100) : 0, tasks: tasksDone.length,
+    goalsMoved: cur ? goals.filter((g) => g.moved).length : 0, goalsDone: cur ? goals.filter((g) => g.milestones.length && g.milestones.every((x) => x.done)).length : 0,
+    steps: cur ? goals.reduce((a, g) => a + g.milestones.filter((x) => x.done).length, 0) : 0, wins, winCount: wins.length, days: active, weeks };
+}
+const monthsOfYear = () => { const y = event.startsAt.slice(0, 4); return Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`); };
+function yearView() {
+  const y = event.startsAt.slice(0, 4);
+  const cards = monthsOfYear().map((m) => { const f = monthFacts(m); const name = dayLabel(`${m}-01`, { month: 'short' });
+    const line = (k, v) => `<li><span>${esc(t(k))}</span><b>${v}</b></li>`;
+    const open = f.state !== 'ahead';
+    return `<button type="button" class="mcard mcard--${f.state}" ${open ? `data-act="month-open" data-month="${m}"` : 'disabled'}>${monthArt(f.i)}
+      <span class="mcard__body"><span class="mcard__top"><b class="display">${esc(name)}</b>${f.state === 'now' ? `<i class="mtag mtag--now">${esc(t('yr.now'))}</i>` : f.state === 'sample' ? `<i class="mtag">${esc(t('yr.sample'))}</i>` : f.state === 'past' ? `<i class="mtag mtag--done">${icon('check')}</i>` : ''}</span>
+      ${open ? `<ul class="mcard__list">${line('rv.tasks', f.tasks)}${line('rv.habits', `${f.habits}%`)}${line('yr.goals', f.goalsMoved)}${line('yr.wins', f.winCount)}</ul>` : `<span class="mcard__soon">${esc(t('yr.ahead'))}</span>`}</span></button>`; }).join('');
+  return `
+    <header class="hero hero--slim">
+      <div class="nbar"><button type="button" class="back" data-act="year-back">${icon('back')}${esc(t('tab.home'))}</button></div>
+      <div class="md__head"><h1 class="display soon__title">${esc(t('yr.title', { y }))}</h1></div>
+    </header>
+    <div class="body">
+      <p class="hint">${esc(t('yr.lead'))}</p>
+      <div class="mgrid">${cards}</div>
+      <button type="button" class="chipbtn mdemo" data-act="year-demo" aria-pressed="${state.yearDemo}">${esc(t(state.yearDemo ? 'yr.demo.off' : 'yr.demo.on'))}</button>
+      <p class="hint hint--sm">${icon('lock')} ${esc(t('yr.private'))}</p>
+    </div>`;
+}
+function monthView() {
+  const f = monthFacts(state.month); const name = dayLabel(`${state.month}-01`, { month: 'long', year: 'numeric' });
+  const tile = (ic, tone, v, k) => `<div class="card mstat mstat--${tone}"><span class="mstat__ic">${icon(ic)}</span><b class="display">${v}</b><span>${esc(t(k))}</span></div>`;
+  const top = Math.max(1, ...f.weeks.map((w) => w.f.tasks));
+  const weeks = f.weeks.map((w, n) => `<li><button type="button" class="mweek" data-act="month-week" data-week="${w.mon}"><span class="mweek__name"><b>${esc(t('mo.week', { n: n + 1 }))}</b><small>${esc(weekName(w.f.week))}</small></span><span class="mweek__bars"><span><i style="width:${w.f.habits}%"></i></span><span class="is-task"><i style="width:${Math.round((w.f.tasks / top) * 100)}%"></i></span></span><span class="mweek__num"><b>${w.f.habits}%</b><small>${esc(t('mo.done', { n: w.f.tasks }))}</small></span></button></li>`).join('');
+  return `
+    <header class="hero hero--slim mhero">${monthArt(f.i)}
+      <div class="nbar"><button type="button" class="back" data-act="month-back">${icon('back')}${esc(t('yr.back'))}</button></div>
+      <div class="md__head"><h1 class="display soon__title">${esc(name)}</h1>${f.state === 'sample' ? `<span class="sticker">${esc(t('yr.sample'))}</span>` : f.state === 'now' ? `<span class="sticker">${esc(t('yr.now'))}</span>` : ''}</div>
+    </header>
+    <div class="body">
+      <section>${secHead(t('mo.glance'))}
+        <div class="mstats">${tile('check', 'blue', f.tasks, 'rv.tasks')}${tile('habits', 'green', `${f.habits}%`, 'rv.habits')}${tile('goals', 'violet', f.goalsMoved, 'yr.goals')}${tile('spark', 'gold', f.goalsDone, 'mo.goalsdone')}${tile('flag', 'coral', f.steps, 'mo.steps')}${tile('cal', 'saffron', f.days, 'mo.days')}</div>
+      </section>
+      ${f.weeks.length ? `<section>${secHead(t('mo.weeks'), t('mo.weeks.key'))}<div class="card"><ul class="rows mweeks">${weeks}</ul></div></section>` : ''}
+      <section>${secHead(t('mo.ach'), String(f.winCount))}
+        <div class="card win"><div class="win__col">${f.wins.length ? f.wins.map((w) => `<p class="rwin">${spark()}<span>${esc(w)}</span></p>`).join('') : `<p>${esc(t(f.state === 'sample' ? 'mo.sample' : 'mo.ach.none'))}</p>`}</div></div>
+      </section>
+      <p class="hint hint--sm">${icon('lock')} ${esc(t('yr.private'))}</p>
     </div>`;
 }
 
@@ -1831,7 +1909,7 @@ function render() {
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
   const vizOn = state.view === 'today' && state.tab === 'goals' && state.viz != null && !state.loading;
-  const key = `${state.notifPage ? 'nt/' : ''}${vizOn ? `viz${state.viz}/` : ''}${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? `${state.review}${state.review ? state.reviewWeek : ''}${state.vision ? 'vb' : ''}` : ''}`;
+  const key = `${state.notifPage ? 'nt/' : ''}${state.month ? `mo${state.month}/` : state.year ? 'yr/' : ''}${vizOn ? `viz${state.viz}/` : ''}${state.loading ? 'wait/' : ''}${state.view}/${state.tab}/${state.tab === 'goals' ? state.goalId : state.tab === 'habits' ? state.habId : state.tab === 'connect' ? state.convId : state.tab === 'home' ? `${state.review}${state.review ? state.reviewWeek : ''}${state.vision ? 'vb' : ''}` : ''}`;
   const keep = key === lastKey ? scr.scrollTop : 0;
   const inApp = state.view === 'today';
   const entering = key !== lastKey; // a new screen arrives piece by piece; a redraw of the same one does not move
@@ -1840,7 +1918,7 @@ function render() {
     : state.view === 'gate' ? gate()
     : state.view === 'before' ? homeBefore()
     : state.notifPage ? notifPage()
-      : state.tab === 'home' ? (state.review ? reviewView() : state.vision ? visionView() : homeToday())
+      : state.tab === 'home' ? (state.month ? monthView() : state.year ? yearView() : state.review ? reviewView() : state.vision ? visionView() : homeToday())
         : state.tab === 'goals' ? (state.viz != null && activeGoals().length ? vizView() : openGoal() ? goalDetail(openGoal()) : goalsList())
           : state.tab === 'habits' ? (openHabit() ? habitDetail(openHabit()) : habitsList())
             : state.tab === 'day' ? myDay()
@@ -1860,7 +1938,7 @@ function render() {
   $('#tabbar').innerHTML = inApp ? tabbar() : '';
   const fab = $('#fab');
   const fabFeed = inApp && !state.notifPage && state.tab === 'connect' && !openConv() && !state.loading;
-  fab.hidden = !(fabFeed || (inApp && !state.notifPage && state.tab === 'home' && !state.review && !state.vision && !state.loading));
+  fab.hidden = !(fabFeed || (inApp && !state.notifPage && state.tab === 'home' && !state.review && !state.year && !state.month && !state.vision && !state.loading));
   fab.innerHTML = icon('plus');
   fab.setAttribute('aria-label', t('aria.quick'));
   fab.dataset.act = 'sheet';
@@ -1960,6 +2038,12 @@ function act(el) {
   else if (a === 'close') { state.sheet = null; state.goalForm = null; state.habForm = null; state.taskForm = null; state.msgForm = null; }
   else if (a === 'test-controls') { document.documentElement.classList.toggle('show-controls'); state.sheet = null; }
   else if (a === 'test-reset') { try { localStorage.removeItem(TEST_KEY); } catch { /* storage is off */ } location.reload(); return; }
+  else if (a === 'year-open') { state.year = true; state.month = null; }
+  else if (a === 'year-back') { state.year = false; state.yearDemo = false; }
+  else if (a === 'year-demo') state.yearDemo = !state.yearDemo;
+  else if (a === 'month-open') { state.month = el.dataset.month; state.year = true; }
+  else if (a === 'month-back') state.month = null;
+  else if (a === 'month-week') { state.month = null; state.year = false; state.review = true; state.reviewWeek = el.dataset.week === weekOf(todayISO())[0] ? null : el.dataset.week; }
   else if (a === 'review-open') { state.review = true; state.reviewWeek = null; }
   else if (a === 'review-back') { if (state.reviewWeek) state.reviewWeek = null; else state.review = false; }
   else if (a === 'review-month') state.reviewMonth = state.reviewMonth === el.dataset.month ? null : el.dataset.month;
