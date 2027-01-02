@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#06331a" />
+  <title>Send passes on WhatsApp · Resolution Session 2027</title>
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    body { background: #f6f4ec; }
+    .bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #06331a; color: #fff; position: sticky; top: 0; z-index: 2; }
+    .bar a { color: var(--gold); font-weight: 700; font-size: 14px; }
+    .bar b { font-family: var(--font-display); font-size: 20px; text-transform: uppercase; }
+    .bar .count { margin-left: auto; font-weight: 800; background: rgba(255,255,255,.12); padding: 6px 12px; border-radius: 999px; font-size: 14px; }
+    main { max-width: 640px; margin: 0 auto; padding: 16px; }
+    details { background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+    summary { font-weight: 700; cursor: pointer; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 300px; font: inherit; font-size: 14px; margin-top: 10px; border: 1.5px solid #dde3da; border-radius: 10px; padding: 10px; }
+    .hint { font-size: 13px; color: #5b6b5f; margin: 6px 0 0; }
+    .tools { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tools input { flex: 1; min-width: 160px; border: 1.5px solid #dde3da; border-radius: 10px; padding: 10px 12px; font: inherit; }
+    .tools button { border: 1.5px solid #dde3da; background: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .tools button[aria-pressed="true"] { background: #06331a; color: #fff; border-color: #06331a; }
+    .p { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+    .p div { flex: 1; min-width: 0; }
+    .p b { display: block; }
+    .p small { color: #5b6b5f; }
+    .p .go { background: #1f9d3e; color: #fff; font-weight: 800; border-radius: 999px; padding: 10px 14px; text-decoration: none; white-space: nowrap; font-size: 14px; }
+    .p.sent { opacity: .6; }
+    .p.sent .go { background: #dfe8dc; color: #06331a; }
+    .p .undo { background: none; border: 0; color: #5b6b5f; text-decoration: underline; cursor: pointer; font: inherit; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header class="bar"><a href="/admin/">← Admin</a><b>Send passes</b><span class="count" id="count">…</span></header>
+  <main>
+    <details id="tpl-box">
+      <summary>Message (tap to check or edit)</summary>
+      <textarea id="tpl"></textarea>
+      <p class="hint">{name} becomes their first name, {link} their own pass link, {code} their pass code. Edits are saved on this phone only.</p>
+      <button type="button" id="reset" class="btn btn--ghost" style="margin-top:8px">Reset to the approved message</button>
+    </details>
+    <div class="tools">
+      <input id="q" placeholder="Search name or number" />
+      <button type="button" data-f="todo" aria-pressed="true">Not sent</button>
+      <button type="button" data-f="all" aria-pressed="false">Everyone</button>
+    </div>
+    <p class="hint" style="margin:0 0 10px">Tap Send: WhatsApp opens with the message ready, press send there, then come back. Each person is ticked off for everyone on the team, so several people can share the list.</p>
+    <div id="list"></div>
+  </main>
+  <script>
+    const DEFAULT_TPL = `Hi {name}! 🙏 Your seat for *Resolution Session 2027* is confirmed.
+
+🎟️ *Your entry pass:* {link}
+Pass code: {code}
+
+*Please do this today (2 minutes):*
+1️⃣ Open the link above in Safari (iPhone) or Chrome (Android).
+2️⃣ Add it to your home screen:
+   • iPhone: tap Share ⬆️ → "Add to Home Screen"
+   • Android: tap ⋮ → "Add to Home screen" / "Install app"
+3️⃣ Open *MAGIC 365* from your home screen and tap *"Turn on notifications"*, then Allow.
+
+At the entrance, just show the QR on your pass.
+
+📅 Sun, 3 Jan · 5:00 PM sharp (no entry after 5:15 PM)
+📍 Art of Living Main Centre, Vadodara: https://maps.app.goo.gl/rxPzckr1wyUfrrJ19
+
+See you there! ✨`;
+    const BASE = 'https://jitendrakhimlani.com/m365/?t=';
+    const $ = (s) => document.querySelector(s);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const tpl = $('#tpl');
+    tpl.value = localStorage.getItem('passTpl') || DEFAULT_TPL;
+    tpl.addEventListener('input', () => localStorage.setItem('passTpl', tpl.value));
+    $('#reset').addEventListener('click', () => { tpl.value = DEFAULT_TPL; localStorage.removeItem('passTpl'); });
+    let people = []; let filter = 'todo';
+    const first = (p) => p.first_name || (p.name || '').split(' ')[0] || 'there';
+    const msg = (p) => tpl.value.replaceAll('{name}', first(p)).replaceAll('{link}', BASE + p.token).replaceAll('{code}', p.pass_code || '');
+    function draw() {
+      const q = $('#q').value.trim().toLowerCase();
+      const sent = people.filter((p) => p.pass_msg_sent_at).length;
+      $('#count').textContent = `${sent} / ${people.length} sent`;
+      const list = people.filter((p) => (filter === 'all' || !p.pass_msg_sent_at) && (!q || `${p.name} ${p.phone}`.toLowerCase().includes(q)));
+      $('#list').innerHTML = list.map((p) => `<div class="p ${p.pass_msg_sent_at ? 'sent' : ''}" data-id="${p.id}">
+        <div><b>${esc(p.name)}</b><small>${esc(p.phone)}${p.pass_msg_sent_at ? ' · sent ✓ <button class="undo" data-undo="1">undo</button>' : ''}</small></div>
+        <a class="go" target="_blank" rel="noopener" href="https://wa.me/${esc(String(p.phone).replace(/\D/g, ''))}?text=${encodeURIComponent(msg(p))}">${p.pass_msg_sent_at ? 'Send again' : 'Send'}</a>
+      </div>`).join('') || '<p class="hint">Everyone has been sent their pass 🎉</p>';
+    }
+    async function load() {
+      const r = await fetch('/api/admin/send-list', { cache: 'no-store' });
+      if (r.status === 401) { location.href = '/admin-login?next=/admin/send.html'; return; }
+      people = (await r.json()).people; draw();
+    }
+    const mark = (id, sent) => fetch(`/api/admin/registrations/${id}/pass-sent`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sent }) });
+    $('#list').addEventListener('click', async (e) => {
+      const row = e.target.closest('.p'); if (!row) return;
+      const p = people.find((x) => String(x.id) === row.dataset.id);
+      if (e.target.closest('[data-undo]')) { await mark(p.id, false); p.pass_msg_sent_at = null; return draw(); }
+      if (e.target.closest('.go')) { p.pass_msg_sent_at = new Date().toISOString(); mark(p.id, true); setTimeout(draw, 400); }
+    });
+    document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => {
+      filter = b.dataset.f; document.querySelectorAll('[data-f]').forEach((x) => x.setAttribute('aria-pressed', x === b)); draw();
+    }));
+    $('#q').addEventListener('input', draw);
+    tpl.addEventListener('input', draw);
+    load(); setInterval(() => { if (!document.hidden) load(); }, 20000);
+  </script>
+</body>
+</html>

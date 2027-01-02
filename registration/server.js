@@ -85,6 +85,7 @@ async function migrate() {
     CREATE INDEX IF NOT EXISTS registrations_utr ON registrations (utr);
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checkin_code TEXT UNIQUE;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS pass_code TEXT UNIQUE;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS pass_msg_sent_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS admin_note TEXT;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS revoked_at TIMESTAMPTZ;
@@ -747,6 +748,18 @@ app.post('/api/admin/registrations/:id/incomplete', wrap(async (req, res) => {
        admin_note = COALESCE($2, admin_note)
      WHERE id = $1 AND status = 'rejected' RETURNING id`, [id, note]);
   if (!r) return res.status(409).json({ error: 'Only a rejected registration can be moved back.' });
+  res.json({ ok: true });
+}));
+
+// WhatsApp send list: approved people, with who has been sent their pass message (shared across admins' phones).
+app.get('/api/admin/send-list', wrap(async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id, token, first_name, name, phone, pass_code, pass_msg_sent_at FROM registrations
+      WHERE status = 'verified' ORDER BY pass_msg_sent_at NULLS FIRST, reviewed_at, id`);
+  res.json({ people: rows });
+}));
+app.post('/api/admin/registrations/:id/pass-sent', wrap(async (req, res) => {
+  await pool.query(`UPDATE registrations SET pass_msg_sent_at = ${req.body?.sent === false ? 'NULL' : 'now()'} WHERE id = $1`, [Number(req.params.id) || 0]);
   res.json({ ok: true });
 }));
 
