@@ -9,9 +9,25 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const IST = 'Asia/Kolkata';
 // The test build (a hidden web address for testers) marks itself with a meta tag. There the review
 // panel is tucked away and what a tester adds is kept on their own phone, nowhere else.
-const TEST = document.querySelector('meta[name="m365-mode"]')?.content === 'test';
-const TEST_KEY = 'm365-test';
-if (TEST) document.documentElement.classList.add('is-test');
+const MODE = document.querySelector('meta[name="m365-mode"]')?.content || '';
+const TEST = MODE === 'test';
+// Live: the real app for people checked in at the session. No sample data and no preview controls. Until the server side
+// is built, everything a person adds is kept on their own phone, and the parts that need the server (Feed, messages to
+// Jitu bhaiya, sharing) are left out.
+const LIVE = MODE === 'live';
+const KEEP = TEST || LIVE;
+// Who is using the app: the check-in page leaves the person's name (and phone) for us under this key.
+const liveUser = () => { try { const q = new URLSearchParams(location.search).get('name'); const u = JSON.parse(localStorage.getItem('m365-user') || 'null') || {}; if (q) { u.name = q; localStorage.setItem('m365-user', JSON.stringify(u)); } return u; } catch { return {}; } };
+function liveBlank() { // a clean start: the same shape as the sample, with nothing in it
+  const d = sample(); const u = liveUser();
+  Object.assign(d, { pointers: [], habits: [], goals: [], tasks: [], gratitude: {}, cards: [], cardsOpen: [], streak: 0, vision: [], reviews: {}, reflections: {}, feed: [], feedSeen: [], feedLikes: [], feedDigest: [], feedPending: [], feedLikesPending: [], privacySeen: true, nudge: { on: false, sound: true, time: '07:00' } });
+  d.conversations = (d.conversations || []).map((c) => ({ ...c, messages: [], msgs: [], unread: 0 }));
+  d.user = { ...d.user, name: String(u.name || '').trim().slice(0, 40), phone: String(u.phone || '') };
+  return d;
+}
+const TEST_KEY = LIVE ? 'm365-live' : 'm365-test';
+if (KEEP) document.documentElement.classList.add('is-test');
+if (LIVE) document.documentElement.classList.add('is-live');
 
 const state = {
   lang: 'en',
@@ -54,7 +70,7 @@ const state = {
   sheet: null, // quick | profile | pass | goal-form | habit-form | task-form | msg-form
   loading: false, // true while a screen waits for its content: shows the skeleton
   just: null, // id of the row ticked a moment ago, for the tick animation
-  data: sample(),
+  data: LIVE ? liveBlank() : sample(),
 };
 let t = makeT(state.lang);
 
@@ -112,6 +128,7 @@ const fmt = (d, opts) => new Intl.DateTimeFormat(locale(), { timeZone: IST, ...o
 // The preview shows a day in January 2027 until the year really starts.
 function now() {
   const real = new Date();
+  if (LIVE) return real;
   if (state.view !== 'today') return real;
   const p = istParts(real);
   const pad = (n) => String(n).padStart(2, '0');
@@ -122,7 +139,7 @@ function now() {
 }
 
 // ---------- shared pieces ----------
-const userName = () => t(state.data.user.nameKey);
+const userName = () => (LIVE ? state.data.user.name || liveUser().name || 'Friend' : t(state.data.user.nameKey));
 function avatar(cls = '') {
   const inner = state.photo
     ? `<img src="${state.photo}" alt="" />`
@@ -142,6 +159,7 @@ const secHead = (title, meta = '') => `<div class="sec__head"><h2 class="sec__ti
 const ytId = (url) => (String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/) || [])[1] || '';
 const videoCard = (m) => (m.video ? `<button type="button" class="vid" data-act="video-open" data-mid="${m.id}" aria-label="${esc(t('vid.play'))}: ${esc(tx(m.title))}"><span class="vid__play">${icon('play')}</span><span class="vid__label">${esc(t('vid.label'))}</span><span class="vid__len">${esc(m.video.length || '')}</span></button>` : '');
 function noteCard() { // the newest announcement; before the session, the welcome
+  if (LIVE) return ''; // messages from Jitu bhaiya need the server; nothing is shown until then
   const all = [...announcements()].sort((a, b) => new Date(b.at) - new Date(a.at));
   const a = state.view === 'today' ? all[0] : all[all.length - 1];
   return `
@@ -375,7 +393,7 @@ function homeToday() {
   const winForm = state.winEditing
     ? `<form class="win__form" data-form="win"><input id="win-input" maxlength="140" placeholder="${esc(t('win.ph'))}" aria-label="${esc(t('win.add'))}" /><button class="btn btn--green btn--sm" type="submit">${esc(t('focus.save'))}</button></form>`
     : `<button type="button" class="btn btn--green btn--sm" data-act="win-add">${icon('plus')}${esc(t(evening && !mine.length ? 'win.pm.btn' : 'win.add'))}</button>`;
-  const win = `<section>${secHead(t(evening ? 'win.pm.title' : 'win.title'))}<div class="card win">${spark()}<div class="win__col">${wins.length ? wins.map((w) => `<p>${esc(w)}</p>`).join('') : `<p>${esc(t('win.pm.text'))}</p>`}<div class="win__btns">${winForm}${wins.length && !state.winEditing ? `<button type="button" class="btn btn--quiet btn--sm" data-act="share-win" data-text="${esc(wins[wins.length - 1])}">${icon('share')}${esc(t('share.short'))}</button>` : ''}</div></div></div></section>`;
+  const win = `<section>${secHead(t(evening ? 'win.pm.title' : 'win.title'))}<div class="card win">${spark()}<div class="win__col">${wins.length ? wins.map((w) => `<p>${esc(w)}</p>`).join('') : `<p>${esc(t('win.pm.text'))}</p>`}<div class="win__btns">${winForm}${wins.length && !state.winEditing && !LIVE ? `<button type="button" class="btn btn--quiet btn--sm" data-act="share-win" data-text="${esc(wins[wins.length - 1])}">${icon('share')}${esc(t('share.short'))}</button>` : ''}</div></div></div></section>`;
 
   return `
     <header class="hero">
@@ -1342,7 +1360,7 @@ function reviewView() {
         <form class="card pad gform" data-form="review">
           ${q('worked')}${q('next')}
           <button class="btn" type="submit">${esc(t('rv.save'))}</button>
-          ${past ? '' : `<button type="button" class="btn btn--quiet" data-act="review-send">${icon('send')}${esc(t('rv.send'))}</button>`}
+          ${past || LIVE ? '' : `<button type="button" class="btn btn--quiet" data-act="review-send">${icon('send')}${esc(t('rv.send'))}</button>`}
         </form>
       </section>
       ${past ? '' : `<section><button type="button" class="card review review--year" data-act="year-open"><span class="review__col"><span class="eyebrow">${esc(t('yr.eyebrow'))}</span><b>${esc(t('yr.card'))}</b><span>${esc(t('yr.card.text'))}</span></span>${icon('go')}</button></section>`}
@@ -1846,7 +1864,7 @@ function skeleton() {
 }
 
 function tabbar() {
-  return ['home', 'goals', 'day', 'habits', 'connect'].map((id) => `
+  return ['home', 'goals', 'day', 'habits', 'connect'].filter((id) => !(LIVE && id === 'connect')).map((id) => `
     <button type="button" data-act="tab" data-tab="${id}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(id)}${id === 'connect' && unreadCount() ? `<i class="tabnum">${unreadCount() > 9 ? '9+' : unreadCount()}</i>` : ''}<span>${esc(t(`tab.${id}`))}</span></button>`).join('');
 }
 
@@ -1896,7 +1914,7 @@ function notifPage() {
 function sheetHtml() {
   const head = (title) => `<span class="sheet__grip"></span><div class="sheet__head"><h2 class="display sheet__title">${esc(title)}</h2><button type="button" class="sheet__x" data-act="close" aria-label="${esc(t('close'))}">${icon('x')}</button></div>`;
   if (state.sheet === 'quick') {
-    const items = [['task', 'day', 'day'], ['habit', 'habits', 'habits'], ['goal', 'goals', 'goals'], ['msg', 'connect', 'connect']];
+    const items = [['task', 'day', 'day'], ['habit', 'habits', 'habits'], ['goal', 'goals', 'goals'], ['msg', 'connect', 'connect']].filter(([k]) => !(LIVE && k === 'msg'));
     return `${head(t('quick.title'))}<ul class="quick">${items.map(([k, ic, tab]) => `
       <li><button type="button" data-act="quick" data-k="${k}" data-tab="${tab}">${icon(ic)}<span>${esc(t(`quick.${k}`))}</span>${icon('go', 'go')}</button></li>`).join('')}</ul>`;
   }
@@ -1939,21 +1957,22 @@ function sheetHtml() {
   if (state.sheet === 'profile') {
     const u = state.data.user;
     return `${head(t('prof.title'))}
-      <div class="prof">${avatar('avatar--lg')}<div><p class="prof__name">${esc(userName())}</p><p class="prof__city">${esc(t(u.cityKey))}</p></div></div>
+      <div class="prof">${avatar('avatar--lg')}<div><p class="prof__name">${esc(userName())}</p>${LIVE ? '' : `<p class="prof__city">${esc(t(u.cityKey))}</p>`}</div></div>
       <div class="photobtns"><button type="button" class="btn" data-act="camera">${icon('camera')}${esc(t('prof.camera'))}</button><button type="button" class="btn btn--quiet" data-act="photo">${icon('image')}${esc(t('prof.gallery'))}</button></div>
       <div><p class="eyebrow" style="margin-bottom:8px">${esc(t('prof.lang'))}</p>
         <div class="langs">${LANGS.map((l) => `<button type="button" data-act="lang" data-lang="${l.code}" aria-pressed="${state.lang === l.code}">${esc(l.label)}</button>`).join('')}</div></div>
-      <div class="ngset"><p class="eyebrow" style="margin-bottom:8px">${esc(t('ng.set'))}</p>
+      <div class="ngset" ${LIVE ? 'hidden' : ''}><p class="eyebrow" style="margin-bottom:8px">${esc(t('ng.set'))}</p>
         <button type="button" class="switchrow" data-act="ng-on" aria-pressed="${nudgeSet().on}">${icon('bell')}<span>${esc(t('ng.set.on'))}</span><i class="switch"></i></button>
         ${nudgeSet().on ? `<button type="button" class="switchrow" data-act="ng-sound" aria-pressed="${nudgeSet().sound}">${icon('play')}<span>${esc(t('ng.set.sound'))}</span><i class="switch"></i></button>
         <div class="ngset__time"><span>${esc(t('ng.set.time'))}</span><div class="areas">${NUDGE_TIMES.map((x) => `<button type="button" data-act="ng-time" data-time="${x}" aria-pressed="${nudgeSet().time === x}">${esc(clock(`2027-01-01T${x}:00+05:30`))}</button>`).join('')}</div></div>
         <button type="button" class="link" data-act="ng-test">${esc(t('ng.set.test'))}</button>` : ''}
         <p class="hint hint--sm">${esc(t('ng.set.note'))}</p></div>
-      <button type="button" class="switchrow pp__row" data-act="sheet" data-sheet="privacy-hello">${icon('lock')}<span>${esc(t('pp.row'))}<small>${esc(t('pp.row.sub'))}</small></span>${icon('go')}</button>
+      ${LIVE ? '' : `<button type="button" class="switchrow pp__row" data-act="sheet" data-sheet="privacy-hello">${icon('lock')}<span>${esc(t('pp.row'))}<small>${esc(t('pp.row.sub'))}</small></span>${icon('go')}</button>`}
       <dl class="kv">
-        <div><dt>${esc(t('prof.whatsapp'))}</dt><dd>+91 ${esc(u.phone)}</dd></div>
+        ${LIVE && !u.phone ? '' : `<div><dt>${esc(t('prof.whatsapp'))}</dt><dd>+91 ${esc(u.phone)}</dd></div>`}
         <div><dt>${esc(t('prof.access'))}</dt><dd>${esc(t('prof.accessVal'))}</dd></div>
       </dl>
+      ${LIVE ? `<div class="testbox"><p>${icon('lock')} ${esc(t('live.note'))}</p><div class="testbox__row"><a class="link" href="../">${esc(t('live.back'))}</a></div></div>` : ''}
       ${TEST ? `<div class="testbox"><p><b>Test build.</b> Riya is a sample person. What you add stays on this phone only and is never sent to anyone.</p>
         <div class="testbox__row"><button type="button" class="link" data-act="test-controls">${document.documentElement.classList.contains('show-controls') ? 'Hide' : 'Show'} screen switcher</button><button type="button" class="link" data-act="test-reset">Reset test data</button></div></div>` : ''}`;
   }
@@ -2013,7 +2032,7 @@ let lastSheet = null;
 function render() {
   feedVisit();
   const words = makeT(state.lang);
-  t = TEST ? (k, v) => words(k === 'toast.preview' ? 'toast.test' : k, v) : words; // the test build keeps entries on the phone
+  t = KEEP ? (k, v) => words(k === 'toast.preview' ? 'toast.test' : k, v) : words; // the test build keeps entries on the phone
   document.documentElement.lang = state.lang;
   const scr = $('#screen');
   const vizOn = state.view === 'today' && state.tab === 'goals' && state.viz != null && !state.loading;
@@ -2617,13 +2636,18 @@ hot?.snapshot?.(snap);
 // Test build: the tester's own entries are kept in this browser, and the app reopens on Home.
 let saveTimer;
 const stash = () => {
-  if (!TEST) return;
+  if (!KEEP) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try { localStorage.setItem(TEST_KEY, JSON.stringify({ photo: state.photo, lang: state.lang, setup: state.setup, focus: state.focus, data: state.data })); } catch { /* full or off: testing still works */ }
   }, 300);
 };
 const kept = () => { try { return JSON.parse(localStorage.getItem(TEST_KEY)); } catch { return null; } };
-if (TEST) { for (const ev of ['input', 'click', 'submit', 'change']) document.addEventListener(ev, stash); }
-if (hot?.ready) { render(); hot.ready(boot); } else boot(TEST ? kept() : hot?.data);
+if (KEEP) { for (const ev of ['input', 'click', 'submit', 'change']) document.addEventListener(ev, stash); window.addEventListener('pagehide', () => { try { localStorage.setItem(TEST_KEY, JSON.stringify({ photo: state.photo, lang: state.lang, setup: state.setup, focus: state.focus, data: state.data })); } catch { /* full or off */ } }); }
+if (LIVE) { // a person's own entries are never dropped when the app is updated: missing parts are filled from a clean start
+  const k = kept(); const u = liveUser();
+  if (k?.data) { for (const key of ['photo', 'lang', 'setup', 'focus']) if (k[key] !== undefined) state[key] = k[key]; state.data = { ...liveBlank(), ...k.data, v: DATA_V }; if (u.name) state.data.user.name = u.name; }
+  state.view = 'today'; state.part = istParts(new Date()).h < 17 ? 'am' : 'pm';
+  render();
+} else if (hot?.ready) { render(); hot.ready(boot); } else boot(TEST ? kept() : hot?.data);
 playSplash(false);

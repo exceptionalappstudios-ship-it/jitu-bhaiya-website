@@ -1248,3 +1248,6 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 .vb--steel .vb--look-sticker { padding: 6px; border-radius: 16px !important; background: #fff; } .vb--steel .vb--look-sticker img { border-radius: 11px; } .vb--steel .vb--look-sticker .vb__cap { position: static; display: block; margin-top: 2px; }
 .vb--steel .vb--look-ticket { padding: 6px; background: #f3ecdf; border-right: 3px dashed rgba(60, 60, 60, .4); } .vb--steel .vb--look-ticket img { aspect-ratio: 16 / 9 !important; } .vb--steel .vb--look-ticket .vb__cap { position: static; display: block; margin-top: 2px; }
 .vb--steel .vb__year { font-family: Georgia, 'Times New Roman', serif; text-transform: none; color: #1f2f4a; background: #f4ecd8; }
+.is-live .tabbar { grid-template-columns: repeat(4, 1fr); }
+.testbox .ic { display: inline-block; vertical-align: -3px; width: 16px; height: 16px; }
+.is-live .mdemo { display: none; }

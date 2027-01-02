@@ -16,6 +16,7 @@ import sys
 SRC = pathlib.Path(__file__).parent / "public" / "m365"
 IMG = pathlib.Path(__file__).parent / "public" / "img"
 out = pathlib.Path(sys.argv[1])
+MODE = sys.argv[2] if len(sys.argv) > 2 else "test"  # "live": the real app for checked-in people, entries kept on the phone
 out.mkdir(parents=True, exist_ok=True)
 
 files = ["app.css", "app.js", "i18n.js", "data.js"]
@@ -32,7 +33,7 @@ for f in ("i18n.js", "data.js"):
     js = js.replace(f"'./{f}'", f"'./{f}?v={v}'")
 (out / "app.js").write_text(js)
 
-head = """  <meta name="m365-mode" content="test" />
+head = f"""  <meta name="m365-mode" content="{MODE}" />
   <meta name="robots" content="noindex, nofollow" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
@@ -45,7 +46,7 @@ head = """  <meta name="m365-mode" content="test" />
 html = (SRC / "index.html").read_text()
 start = html.index('  <meta name="claude:search"')
 html = html[:start] + head + html[html.index("\n", start) + 1:]
-html = html.replace("<title>MAGIC 365 home</title>", "<title>MAGIC 365 (test)</title>")
+html = html.replace("<title>MAGIC 365 home</title>", "<title>MAGIC 365</title>" if MODE == "live" else "<title>MAGIC 365 (test)</title>")
 html = html.replace('href="./app.css"', f'href="./app.css?v={v}"').replace('src="./app.js"', f'src="./app.js?v={v}"')
 assert f"app.js?v={v}" in html and "m365-mode" in html
 (out / "index.html").write_text(html)
@@ -53,8 +54,8 @@ assert f"app.js?v={v}" in html and "m365-mode" in html
 for f in ("icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"):
     shutil.copy(IMG / f, out / f)
 (out / "manifest.json").write_text(json.dumps({
-    "name": "MAGIC 365 (test)", "short_name": "MAGIC 365",
-    "description": "Test build of the MAGIC 365 app. Sample data only.",
+    "name": "MAGIC 365" if MODE == "live" else "MAGIC 365 (test)", "short_name": "MAGIC 365",
+    "description": "MAGIC 365: your companion for 2027." if MODE == "live" else "Test build of the MAGIC 365 app. Sample data only.",
     "id": "./", "start_url": "./", "scope": "./",
     "display": "standalone", "orientation": "portrait",
     "background_color": "#06331a", "theme_color": "#0b4a24",
