@@ -1,5 +1,5 @@
 // MAGIC 365 service worker: offline shell + push notifications.
-const CACHE = 'magic365-v10';
+const CACHE = 'magic365-v11';
 const SHELL = ['./', './app.js', './app.css', './styles.css', './img/icon-192.png', './img/icon.svg'];
 // Links from the server say /magic365/...; open them inside this app's own address (Railway or jitendrakhimlani.com/m365).
 const here = (u) => (!u ? self.registration.scope : u.startsWith('/magic365/') ? new URL(u.slice(10), self.registration.scope).href : new URL(u, self.registration.scope).href);

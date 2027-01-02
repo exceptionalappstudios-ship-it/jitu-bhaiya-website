@@ -190,7 +190,7 @@ async function byToken(token) {
   if (!token || typeof token !== 'string' || token.length > 64) return null;
   const { rows } = await pool.query(
     `SELECT id, token, phone, name, first_name, last_name, aol_done, reference, age, notes, city, amount, status, created_at, paid_at,
-            waitlist_at, seat_offered
+            waitlist_at, seat_offered, checked_in_at
        FROM registrations WHERE token = $1`, [token]);
   return rows[0] || null;
 }
@@ -504,7 +504,7 @@ app.get('/api/updates', wrap(async (req, res) => {
 
 app.post('/api/magic365/event', wrap(async (req, res) => {
   const kind = String(req.body?.kind || '');
-  if (!['installed', 'opened_standalone', 'notifications_on', 'all_set'].includes(kind)) {
+  if (!['installed', 'opened_standalone', 'notifications_on', 'all_set', 'welcomed'].includes(kind)) {
     return res.status(400).json({ error: 'Unknown event.' });
   }
   const r = await byToken(req.body?.token);
@@ -938,6 +938,23 @@ app.get('/magic365/manifest.webmanifest', async (req, res, next) => {
     res.send(JSON.stringify(m));
   } catch (e) { next(e); }
 });
+// The MAGIC 365 preview folders (public/m365, public/m365-admin) are the source for the live build, not public pages.
+app.use(['/m365', '/m365-admin'], (_req, res) => res.status(404).send('Not found'));
+// Full MAGIC 365 app: only for people whose pass was scanned at the door.
+let magicHtml = null;
+app.get(['/magic365/app', '/magic365/app/', '/magic365/app/index.html'], wrap(async (req, res) => {
+  const q = typeof req.query.t === 'string' && TOKEN_RE.test(req.query.t) ? req.query.t : '';
+  const cookie = /(?:^|;\s*)rs27=([A-Za-z0-9_-]{10,64})/.exec(req.headers.cookie || '')?.[1] || '';
+  const rest = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  if (req.path === '/magic365/app') return res.redirect(302, `app/${rest}`);
+  const tok = q || cookie;
+  const r = tok ? await byToken(tok) : null;
+  if (!r || r.status !== 'verified' || !r.checked_in_at) return res.redirect(302, `../${tok ? `?t=${encodeURIComponent(tok)}` : ''}`);
+  if (q) res.cookie('rs27', q, { maxAge: 400 * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure || req.headers['x-forwarded-proto'] === 'https', path: '/' });
+  if (!magicHtml) magicHtml = await (await import('node:fs/promises')).readFile(path.join(__dirname, 'public/magic365/app/index.html'), 'utf8');
+  res.set('Cache-Control', 'no-cache');
+  res.type('html').send(magicHtml);
+}));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: '1h' }));
 
 app.use((err, _req, res, _next) => {

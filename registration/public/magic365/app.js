@@ -51,7 +51,7 @@ setTimeout(hideSplash, 4000); // never hold the app back on a slow network
 
 function event(kind) {
   if (!token) return;
-  fetch('api/app/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, kind }) }).catch(() => {});
+  fetch('api/magic365/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, kind }) }).catch(() => {});
 }
 
 function render() {
@@ -91,6 +91,7 @@ async function refreshSeat() {
   if (lastStatus && lastStatus !== 'verified' && r.status === 'verified') el.classList.add('just-confirmed');
   lastSeenStatus = lastStatus;
   lastStatus = r.status;
+  window.m365Me = { name: r.firstName || first || '', phone: String(r.phone || '').replace(/\D/g, '').slice(-10) };
   if (allSet) $('#done').hidden = r.status !== 'verified';
   $('#seat-title').textContent = s.title;
   $('#seat-text').textContent = s.text;
@@ -168,6 +169,7 @@ function showTab(name) {
   $('#tab-home').hidden = name !== 'home';
   $('#tab-updates').hidden = name !== 'updates';
   $('#tab-magic').hidden = name !== 'magic';
+  if (name === 'magic' && unlocked) openMagic();
   document.querySelectorAll('.tabbar button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
   window.scrollTo(0, 0);
   if (name === 'updates') {
@@ -394,10 +396,19 @@ $('#login-form').addEventListener('submit', async (e) => {
 
 // ---- MAGIC 365 unlocks when the pass is scanned at the door ----
 let unlocked = false;
+// The full MAGIC 365 app (public/magic365/app/, built from public/m365 in live mode) opens once checked in.
+function openMagic() {
+  const me = window.m365Me || {};
+  const first = me.name || (unlockedName || '');
+  try { localStorage.setItem('m365-user', JSON.stringify({ name: first, phone: me.phone || '' })); } catch {}
+  location.href = `./app/?t=${encodeURIComponent(token)}&name=${encodeURIComponent(first)}`;
+}
+let unlockedName = '';
 function unlock(t) {
   if (!t.checkedInAt || unlocked) return;
   unlocked = true;
   const first = (t.name || '').split(' ')[0] || 'friend';
+  unlockedName = first === 'friend' ? '' : first;
   $('#tab-lock').hidden = true;
   $('#magic-locked').hidden = true;
   $('#magic-open').hidden = false;
@@ -423,6 +434,7 @@ function closeWelcome() {
   w.classList.add('is-out');
   setTimeout(() => { w.hidden = true; w.classList.remove('is-out'); }, 450);
 }
+$('#magic-go').addEventListener('click', openMagic);
 $('#welcome-skip').addEventListener('click', () => { closeWelcome(); showTab('magic'); });
 $('#welcome-tour').addEventListener('click', () => { closeWelcome(); setTimeout(() => startTour(), 460); });
 
