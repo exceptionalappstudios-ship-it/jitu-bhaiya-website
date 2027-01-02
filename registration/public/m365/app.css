@@ -1228,3 +1228,14 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 }
 .hint .ic { display: inline-block; vertical-align: -3px; width: 15px; height: 15px; }
 @media (min-width: 900px) { body.web .body:has(.fpost) > *, body.web .body:has(.fpost) .fpost { width: 100%; max-width: none; align-self: stretch; } }
+
+/* Vision board: pinned collage on brushed steel */
+.vb--steel { position: relative; padding: 64px 14px 18px; border-radius: 18px; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .16) 0 1px, rgba(70, 80, 88, .07) 1px 2px, transparent 2px 4px), radial-gradient(circle at 15% 0%, rgba(255, 255, 255, .7), transparent 60%), linear-gradient(135deg, #dfe3e6, #c3c9cd 45%, #a9b0b5); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6), inset 0 -18px 30px rgba(30, 40, 48, .12), 0 8px 20px rgba(6, 51, 26, .14); }
+.vb__year { position: absolute; top: 14px; left: 50%; transform: translateX(-50%) rotate(-2deg); background: #f7f3ea; color: #2b3033; font-family: var(--font-display); font-weight: 800; font-size: 28px; line-height: 1; padding: 7px 18px 5px; box-shadow: 3px 6px 12px rgba(20, 28, 34, .3); }
+.vb__year::before, .vb--steel .vb__tile:not(.vb__add)::before { content: ''; position: absolute; top: -6px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c9ced2 40%, #5d666d); box-shadow: 2px 3px 4px rgba(0, 0, 0, .35); transform: none; z-index: 2; }
+.vb--steel .vb__tile:not(.vb__add) { border-radius: 2px; box-shadow: 4px 9px 16px rgba(20, 28, 34, .34); }
+.vb--steel .vb__pic { padding: 7px 7px 34px; background: #fbfaf6; } .vb--steel .vb__pic img { border-radius: 0; }
+.vb--steel .vb__cap { left: 6px; right: 6px; bottom: 5px; padding: 0; background: none; color: #2b3033; font-family: Caveat, cursive; font-size: 19px; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vb--steel .vb__word { font-family: Caveat, cursive; text-transform: none; font-size: 25px; font-weight: 700; letter-spacing: 0; line-height: 1.1; color: #2b3033; background-image: linear-gradient(135deg, transparent 80%, rgba(0, 0, 0, .1)); }
+.vb--steel .vb--gold { background-color: #f6e3a1; } .vb--steel .vb--emerald { background-color: #cfe6d2; } .vb--steel .vb--coral { background-color: #f4cfc6; } .vb--steel .vb--violet { background-color: #ddd3f0; } .vb--steel .vb--ivory { background-color: #f4efe2; }
+.vb--steel .vb__add { border-color: rgba(60, 70, 78, .45); color: #3a454c; background: rgba(255, 255, 255, .25); border-radius: 8px; }
