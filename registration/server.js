@@ -84,6 +84,7 @@ async function migrate() {
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS auto_check JSONB;
     CREATE INDEX IF NOT EXISTS registrations_utr ON registrations (utr);
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checkin_code TEXT UNIQUE;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS pass_code TEXT UNIQUE;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS admin_note TEXT;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS revoked_at TIMESTAMPTZ;
@@ -133,6 +134,9 @@ async function migrate() {
       WHEN (auto_check->>'ok') = 'true' AND reviewed_at - paid_at < interval '2 minutes' THEN 'auto'
       ELSE 'admin' END
     WHERE status = 'verified' AND approved_by IS NULL`);
+  // Short pass codes for everyone already approved.
+  const { rows: need } = await pool.query(`SELECT id FROM registrations WHERE status = 'verified' AND pass_code IS NULL`);
+  for (const r of need) await ensurePassCode(r.id);
 }
 
 // Statuses: started -> details -> submitted (screenshot sent) -> verified | rejected
@@ -432,6 +436,22 @@ app.post('/api/registration/:token/screenshot', upload.single('screenshot'), wra
 
 // Check-in ticket: a QR for approved seats, scanned at the door from the admin console.
 const TICKET_PREFIX = 'RS27-';
+// Short pass code (person asked 2027-01-02): one letter then 4 digits, e.g. K4821. Old RS27- codes still work.
+function newPassCode() {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const b = crypto.randomBytes(3);
+  return letters[b[0] % letters.length] + String(crypto.randomInt(10000)).padStart(4, '0');
+}
+async function ensurePassCode(id) {
+  for (let i = 0; i < 20; i++) {
+    try {
+      const { rows: [r] } = await pool.query(
+        'UPDATE registrations SET pass_code = COALESCE(pass_code, $2) WHERE id = $1 RETURNING pass_code', [id, newPassCode()]);
+      return r?.pass_code;
+    } catch (e) { if (e.code !== '23505') throw e; } // taken, try another
+  }
+  throw new Error('Could not make a pass code');
+}
 function newCheckinCode() {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return Array.from(crypto.randomBytes(8), (b) => abc[b % abc.length]).join('');
@@ -446,7 +466,7 @@ app.get('/api/registration/:token/ticket', wrap(async (req, res) => {
       `UPDATE registrations SET checkin_code = $2 WHERE id = $1 AND checkin_code IS NULL
        RETURNING checkin_code, checked_in_at`, [r.id, newCheckinCode()]));
   }
-  const code = `${TICKET_PREFIX}${t.checkin_code}`;
+  const code = await ensurePassCode(r.id);
   const qr = await QRCode.toString(code, {
     type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#06331a', light: '#ffffff' },
   });
@@ -602,11 +622,12 @@ app.get('/api/admin/registrations', wrap(async (_req, res) => {
 }));
 
 app.post('/api/admin/checkin', wrap(async (req, res) => {
-  const raw = String(req.body?.code || '').trim().toUpperCase().replace(/\s/g, '');
-  const code = raw.startsWith(TICKET_PREFIX) ? raw.slice(TICKET_PREFIX.length) : raw;
-  if (!/^[A-Z0-9]{8}$/.test(code)) return res.status(400).json({ result: 'invalid', error: 'Not a Resolution Session 2027 ticket.' });
+  const raw = String(req.body?.code || '').trim().toUpperCase().replace(/[\s-]/g, '');
+  const short = /^[A-Z]\d{4}$/.test(raw) ? raw : null;
+  const code = raw.startsWith('RS27') ? raw.slice(4) : raw;
+  if (!short && !/^[A-Z0-9]{8}$/.test(code)) return res.status(400).json({ result: 'invalid', error: 'Not a Resolution Session 2027 ticket.' });
   const { rows: [r] } = await pool.query(
-    'SELECT id, name, city, phone, status, checked_in_at FROM registrations WHERE checkin_code = $1', [code]);
+    `SELECT id, name, city, phone, status, checked_in_at FROM registrations WHERE ${short ? 'pass_code' : 'checkin_code'} = $1`, [short || code]);
   if (!r) return res.status(404).json({ result: 'invalid', error: 'Ticket not found.' });
   if (r.status !== 'verified') return res.status(409).json({ result: 'not_approved', ...r, error: 'Payment not approved.' });
   if (r.checked_in_at) return res.json({ result: 'already', ...r });
@@ -832,7 +853,7 @@ app.get('/api/admin/registrations.csv', wrap(async (req, res) => {
   const STATUS = { approved: ['verified'], pending: ['submitted'], incomplete: ['started', 'details'], waitlist: ['waitlist'], rejected: ['rejected'] };
   const only = STATUS[req.query.status] || null;
   const { rows } = await pool.query(
-    `SELECT id, token, first_name, last_name, name, phone, city, age, aol_done, reference, notes, amount, utr, status, created_at, paid_at, checked_in_at, admin_note,
+    `SELECT id, token, first_name, last_name, name, phone, city, age, aol_done, reference, notes, amount, utr, status, pass_code, created_at, paid_at, checked_in_at, admin_note,
             CASE WHEN status = 'verified' THEN reviewed_at END AS approved_at,
             CASE WHEN status = 'verified' THEN approved_by END AS approved_how
        FROM registrations
@@ -849,7 +870,7 @@ app.get('/api/admin/registrations.csv', wrap(async (req, res) => {
     const safe = /^[=+\-@]/.test(s) && !/^\+\d+$/.test(s) ? `'${s}` : s; // keep spreadsheets from running formulas
     return `"${safe.replace(/"/g, '""')}"`;
   };
-  const head = ['id', 'name', 'first_name', 'last_name', 'phone', 'city', 'age', 'aol_done', 'reference', 'notes', 'amount', 'utr', 'status', 'pass_link', 'created_at', 'paid_at', 'approved_at', 'approved_how', 'checked_in_at', 'admin_note'];
+  const head = ['id', 'name', 'first_name', 'last_name', 'phone', 'city', 'age', 'aol_done', 'reference', 'notes', 'amount', 'utr', 'status', 'pass_code', 'pass_link', 'created_at', 'paid_at', 'approved_at', 'approved_how', 'checked_in_at', 'admin_note'];
   const label = { created_at: 'registered_at (IST)', paid_at: 'paid_at (IST)', approved_at: 'approved_at (IST)', approved_how: 'approved_by (auto/admin/manual)', checked_in_at: 'checked_in_at (IST)' };
   const csv = [head.map((k) => label[k] || k).join(','), ...rows.map((r) => head.map((k) => esc(r[k])).join(','))].join('\n');
   res.set('Content-Type', 'text/csv; charset=utf-8');
