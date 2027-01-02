@@ -23,7 +23,7 @@ function fill(pattern, extra = {}) {
 
 // Text fields hold translation keys (s.*) so the sample reads naturally in each language.
 // Bump when the sample's shape changes, so an open preview drops its older saved copy.
-export const DATA_V = 18;
+export const DATA_V = 20;
 
 export function sample() {
   return {
@@ -84,10 +84,12 @@ export function sample() {
     privacySeen: false, // the privacy welcome is shown once, at the first opening
     // Vision board: pictures (pic = a sample from ./vb, or src = the person's own photo) and word cards.
     vision: [
-      { id: 'v1', kind: 'pic', pic: 'mountain', cap: '' }, { id: 'v2', kind: 'word', text: 's.v1', tone: 'gold' },
-      { id: 'v3', kind: 'pic', pic: 'house', cap: 's.v3' }, { id: 'v4', kind: 'pic', pic: 'fitness', cap: '' },
-      { id: 'v5', kind: 'pic', pic: 'family', cap: '' }, { id: 'v6', kind: 'word', text: 's.v2', tone: 'emerald' },
-      { id: 'v7', kind: 'pic', pic: 'meditation', cap: '' },
+      { id: 'v1', kind: 'pic', pic: 'mountain', cap: 'Trek in the Himalayas' }, { id: 'v2', kind: 'word', text: 's.v1', tone: 'gold' },
+      { id: 'v3', kind: 'pic', pic: 'house', cap: 's.v3' }, { id: 'v4', kind: 'pic', pic: 'fitness', cap: 'Fit and strong', look: 'sticker' },
+      { id: 'v9', kind: 'word', text: 'Read 24 books', tone: 'ivory', look: 'stat' },
+      { id: 'v8', kind: 'word', text: '1 international trip', tone: 'ivory', look: 'pass' },
+      { id: 'v5', kind: 'pic', pic: 'family', cap: 'Time with family' }, { id: 'v6', kind: 'word', text: 's.v2', tone: 'emerald' },
+      { id: 'v7', kind: 'pic', pic: 'meditation', cap: 'Meditate daily' },
     ], // gratitude journal by day: a list of lines, private
     reviews: {}, // weekly reflections by the week's Monday: { worked, next }
     // Achievements by day. Added on Home and in Connect.

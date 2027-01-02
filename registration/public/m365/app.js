@@ -903,8 +903,8 @@ const VB_TONES = ['gold', 'emerald', 'coral', 'violet', 'ivory'];
 const vision = () => (state.data.vision ||= []);
 const vbSrc = (x) => x.src || `./vb/${x.pic}.jpg`;
 const vbTile = (x, i) => (x.kind === 'word'
-  ? `<button type="button" class="vb__tile vb__word vb--${x.tone || 'gold'} vb--r${i % 4}" data-act="vb-open" data-id="${x.id}"><span>${esc(tx(x.text))}</span></button>`
-  : `<button type="button" class="vb__tile vb__pic vb--r${i % 4} vb--s${i % 3}" data-act="vb-open" data-id="${x.id}"><img src="${esc(vbSrc(x))}" alt="${esc(tx(x.cap) || t('vb.pic'))}" loading="lazy" />${x.cap ? `<span class="vb__cap">${esc(tx(x.cap))}</span>` : ''}</button>`);
+  ? `<button type="button" class="vb__tile vb__word vb--${x.tone || 'gold'} vb--r${i % 4} vb--look-${vbLook(x)}" data-act="vb-open" data-id="${x.id}">${vbLook(x) === 'pass' ? '<i class="vb__bp">Boarding pass</i>' : vbLook(x) === 'stat' ? '<i class="vb__bp">My 2027 goal</i>' : ''}<span>${esc(tx(x.text))}</span></button>`
+  : `<button type="button" class="vb__tile vb__pic vb--r${i % 4} vb--s${i % 3} vb--look-${vbLook(x)}" data-act="vb-open" data-id="${x.id}"><img src="${esc(vbSrc(x))}" alt="${esc(tx(x.cap) || t('vb.pic'))}" loading="lazy" />${x.cap ? `<span class="vb__cap">${esc(tx(x.cap))}</span>` : ''}</button>`);
 // Second style, "My sky": the board as a night sky. Pictures are glowing circles joined like a constellation.
 const SKY_X = [26, 70, 40, 74, 24, 62, 34, 72, 28, 66, 42, 74, 26, 60, 38, 70];
 const SKY_D = [150, 124, 136, 112, 142, 118, 130, 116, 146, 120, 132, 114, 140, 122, 128, 118];
@@ -947,7 +947,9 @@ function visionView() {
     <div class="body">
       ${v.length ? '' : `<p class="card pad vb__hello">${esc(t('vb.hello'))}</p>`}
       ${vbStyle() === 'sky' ? skyBoard(v) : `<div class="vb vb--steel"><span class="vb__year" aria-hidden="true">2027</span>${v.map(vbTile).join('')}${v.length < VB_MAX ? `<button type="button" class="vb__tile vb__add" data-act="vb-add">${icon('plus')}<span>${esc(t('vb.add'))}</span></button>` : ''}</div>`}
-      ${v.length ? `<button type="button" class="btn" data-act="vb-save">${icon('share')}${esc(t('vb.save'))}</button>` : ''}
+      ${v.length ? `<p class="hint hint--sm">${esc(t('vb.edit.hint'))}</p>
+      <button type="button" class="btn" data-act="vb-wall">${icon('image')}${esc(t('vb.wall'))}</button>
+      <div class="vbmove"><button type="button" class="btn btn--quiet btn--sm" data-act="vb-shuffle">${icon('refresh')}${esc(t('vb.shuffle'))}</button><button type="button" class="btn btn--quiet btn--sm" data-act="vb-save">${icon('share')}${esc(t('vb.save'))}</button></div>` : ''}
     </div>`;
 }
 function vbAddHtml() {
@@ -975,6 +977,7 @@ function vbItemHtml() {
   if (!x) return '';
   return `${x.kind === 'word' ? `<div class="vb__big vb__word vb--${x.tone || 'gold'}"><span>${esc(tx(x.text))}</span></div>` : `<img class="vb__big" src="${esc(vbSrc(x))}" alt="" />
     <div class="field"><label for="vb-cap">${esc(t('vb.cap'))}</label><input id="vb-cap" maxlength="40" value="${esc(tx(x.cap))}" placeholder="${esc(t('vb.cap.ph'))}" /></div>`}
+    <div class="field"><span class="field__label">${esc(t('vb.look'))}</span><div class="areas">${VB_LOOKS[x.kind].map((k) => `<button type="button" data-act="vb-look" data-look="${k}" aria-pressed="${vbLook(x) === k}">${esc(t(`vb.look.${k}`))}</button>`).join('')}</div></div>
     <div class="vbmove"><button type="button" class="btn btn--quiet btn--sm" data-act="vb-move" data-d="-1" ${vision().indexOf(x) > 0 ? '' : 'disabled'}>${icon('back')}${esc(t('vb.move.up'))}</button><button type="button" class="btn btn--quiet btn--sm" data-act="vb-move" data-d="1" ${vision().indexOf(x) < vision().length - 1 ? '' : 'disabled'}>${esc(t('vb.move.down'))}${icon('chev')}</button></div>
     <p class="hint hint--sm">${esc(t('vb.move.hint'))}</p>
     <div class="actions"><button type="button" class="link" data-act="vb-del">${esc(t('vb.remove'))}</button></div>`;
@@ -1012,6 +1015,7 @@ function vbShow(cv) {
   cv.toBlob((b) => {
     if (state.vbImage.startsWith('blob:')) URL.revokeObjectURL(state.vbImage);
     vbBlob = b; state.vbImage = URL.createObjectURL(b); state.sheet = 'vb-image'; render();
+    if (state.vbAuto) { state.vbAuto = false; const a = document.createElement('a'); a.href = state.vbImage; a.download = VB_FMT[state.vbFmt][2]; document.body.appendChild(a); a.click(); a.remove(); }
   }, 'image/jpeg', 0.92);
 }
 async function vbShare() {
@@ -1134,6 +1138,8 @@ async function vbExportSky() {
 }
 // The board as a pinned collage on brushed steel (the person's look, 2027-01-02): Polaroids, sticky notes and tickets held
 // by metal pins, "2027" on a paper cutout in the middle, and on the wallpaper the top left clear for the phone's clock.
+const VB_LOOKS = { pic: ['polaroid', 'sticker', 'ticket'], word: ['note', 'pass', 'stat', 'torn'] };
+const vbLook = (x) => (VB_LOOKS[x.kind].includes(x.look) ? x.look : VB_LOOKS[x.kind][0]);
 const VB_NOTE = { gold: '#f6e3a1', emerald: '#cfe6d2', coral: '#f4cfc6', violet: '#ddd3f0', ivory: '#f4efe2' };
 async function vbSteel(fmt) {
   const v = vision(); const phone = fmt === 'phone'; const [W, H] = fmt === 'board' ? [1290, 1720] : VB_FMT[fmt]; const u = W / 1080;
@@ -1152,38 +1158,83 @@ async function vbSteel(fmt) {
   const shade = g.createLinearGradient(0, H * 0.6, 0, H); shade.addColorStop(0, 'rgba(30,40,48,0)'); shade.addColorStop(1, 'rgba(30,40,48,.22)'); g.fillStyle = shade; g.fillRect(0, 0, W, H);
   const pin = (x, y, hue) => { const r = 15 * u; g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 8 * u; g.shadowOffsetX = 5 * u; g.shadowOffsetY = 7 * u; const m = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r); m.addColorStop(0, '#fff'); m.addColorStop(0.35, hue); m.addColorStop(1, '#5d666d'); g.fillStyle = m; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(x - r * 0.35, y - r * 0.38, r * 0.22, 0, 7); g.fill(); };
   const paper = (w, h, fill, draw) => { g.save(); g.shadowColor = 'rgba(20,28,34,.38)'; g.shadowBlur = 26 * u; g.shadowOffsetX = 8 * u; g.shadowOffsetY = 16 * u; g.fillStyle = fill; g.fillRect(-w / 2, -h / 2, w, h); g.restore(); draw(); const curl = g.createLinearGradient(w / 2 - w * 0.22, h / 2 - h * 0.22, w / 2, h / 2); curl.addColorStop(0, 'rgba(0,0,0,0)'); curl.addColorStop(1, 'rgba(0,0,0,.13)'); g.fillStyle = curl; g.fillRect(-w / 2, -h / 2, w, h); };
-  const top = phone ? H * 0.27 : 70 * u; const bottom = H - (phone ? H * 0.07 : 60 * u); const side = 50 * u;
-  const n = v.length; const cols = phone ? 2 : n <= 4 ? 2 : 3; const band = n ? 150 * u : 0; const rows = Math.max(1, Math.ceil(n / cols)); const above = Math.ceil(rows / 2);
-  const cw = (W - side * 2) / cols; const ch = (bottom - top - band) / rows;
+  const seed = state.data.visionSeed || 0; const sr = (i, k) => rnd(i + seed * 17, k);
+  const torn = (w, h, fill, draw) => { // paper with rough, torn edges
+    const pts = []; const st = 14 * u; const j = (q) => (rnd(q + seed, 31) - 0.5) * 7 * u;
+    for (let x = -w / 2; x < w / 2; x += st) pts.push([x, -h / 2 + j(x)]); for (let y = -h / 2; y < h / 2; y += st) pts.push([w / 2 + j(y + 3), y]);
+    for (let x = w / 2; x > -w / 2; x -= st) pts.push([x, h / 2 + j(x + 7)]); for (let y = h / 2; y > -h / 2; y -= st) pts.push([-w / 2 + j(y + 11), y]);
+    g.save(); g.shadowColor = 'rgba(20,28,34,.38)'; g.shadowBlur = 22 * u; g.shadowOffsetX = 7 * u; g.shadowOffsetY = 13 * u; g.fillStyle = fill; g.beginPath(); pts.forEach(([x, y], q) => (q ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.restore(); draw();
+  };
+  const fit = (text, font, maxW, maxH, start, maxLines = 3) => { let fs = start; let lines; do { g.font = font(fs); lines = wrap(text, maxW); fs *= 0.93; } while ((lines.length > maxLines || lines.length * fs * 1.12 > maxH || Math.max(...lines.map((l) => g.measureText(l).width)) > maxW) && fs > 12 * u); return { fs: fs / 0.93, lines }; };
+  const top = phone ? H * 0.235 : 60 * u; const bottom = H - (phone ? H * 0.035 : 50 * u); const side = 34 * u;
+  const n = v.length; const cols = phone ? 2 : n <= 4 ? 2 : 3; const band = n ? 170 * u : 0;
+  const rowsL = []; let cur = [];
+  v.forEach((x, i) => { if (vbLook(x) === 'pass') { if (cur.length) rowsL.push({ it: cur, w: 1 }); rowsL.push({ it: [i], w: 0.72 }); cur = []; } else { cur.push(i); if (cur.length === cols) { rowsL.push({ it: cur, w: 1 }); cur = []; } } });
+  if (cur.length) rowsL.push({ it: cur, w: 1 });
+  const above = Math.ceil(rowsL.length / 2); const sumW = rowsL.reduce((a, r) => a + r.w, 0) || 1;
+  const cw = (W - side * 2) / cols; const uh = Math.min((bottom - top - band) / sumW, cw * 1.3);
+  const used = uh * sumW + band; const y0 = phone ? top : top + Math.max(0, (bottom - top - used) / 2);
   const ims = await Promise.all(v.map((x) => (x.kind === 'pic' ? load(x.src || `./vb/${x.pic}.jpg`) : null)));
-  const PINS = ['#c9ced2', '#d8c9a8', '#b9c7d3', '#d9bfc0'];
-  for (let i = 0; i < n; i += 1) {
-    const x = v[i]; const r = Math.floor(i / cols); const inRow = r === rows - 1 ? n - r * cols : cols; const k = i % cols;
-    const cx = side + (W - side * 2) * ((k + 0.5) / inRow) + (rnd(i, 11) - 0.5) * cw * 0.1; const cy = top + (r + 0.5) * ch + (r >= above ? band : 0) + (rnd(i, 12) - 0.5) * ch * 0.08;
-    const rot = (rnd(i, 13) - 0.5) * 0.16; const m = Math.min(cw * 0.94, ch * 0.9);
-    g.save(); g.translate(cx, cy); g.rotate(rot);
-    if (x.kind === 'word') { // a handwritten sticky note
-      const w = m * 0.92; const h = m * 0.8;
-      paper(w, h, VB_NOTE[x.tone] || VB_NOTE.gold, () => { let fs = h * 0.24; g.fillStyle = '#2b3033'; g.textAlign = 'center'; let lines; do { g.font = `700 ${fs}px ${hand}`; lines = wrap(tx(x.text), w * 0.84); fs *= 0.92; } while (lines.length * fs * 1.1 > h * 0.74 && fs > 14 * u); lines.forEach((l, q) => g.fillText(l, 0, (q - (lines.length - 1) / 2) * fs * 1.18 + fs * 0.4)); });
-      pin(0, -h / 2 + 20 * u, PINS[i % 4]);
-    } else if (i % 4 === 3) { // every fourth picture becomes a ticket stub
-      const w = m * 1.1; const h = m * 0.62;
-      paper(w, h, '#f3ecdf', () => { if (ims[i]) cover(ims[i], -w / 2 + h * 0.08, -h / 2 + h * 0.08, w * 0.56, h * 0.84); g.strokeStyle = 'rgba(60,60,60,.45)'; g.setLineDash([7 * u, 7 * u]); g.lineWidth = 2 * u; g.beginPath(); g.moveTo(w * 0.12, -h / 2); g.lineTo(w * 0.12, h / 2); g.stroke(); g.setLineDash([]);
-        g.fillStyle = '#7d6a55'; g.textAlign = 'center'; g.font = `800 ${h * 0.1}px ${disp}`; g.fillText('ADMIT ONE', w * 0.31, -h * 0.26); g.fillStyle = '#2b3033'; let fs = h * 0.2; let lines; do { g.font = `700 ${fs}px ${hand}`; lines = wrap(tx(x.cap) || '2027', w * 0.3); fs *= 0.92; } while (lines.length > 3 && fs > 12 * u); lines.slice(0, 3).forEach((l, q) => g.fillText(l, w * 0.31, -h * 0.02 + q * fs * 1.1)); });
-      pin(-w / 2 + 26 * u, -h / 2 + 24 * u, PINS[i % 4]);
-    } else { // a Polaroid with a handwritten line under the photo
-      const w = m * 0.9; const h = w * 1.2; const b = w * 0.06;
-      paper(w, h, '#fbfaf6', () => { if (ims[i]) cover(ims[i], -w / 2 + b, -h / 2 + b, w - b * 2, w - b * 2); else { g.fillStyle = '#d9dde0'; g.fillRect(-w / 2 + b, -h / 2 + b, w - b * 2, w - b * 2); }
-        if (x.cap) { g.fillStyle = '#2b3033'; g.textAlign = 'center'; let fs = h * 0.1; do { g.font = `700 ${fs}px ${hand}`; fs *= 0.94; } while (g.measureText(tx(x.cap)).width > w * 0.88 && fs > 12 * u); g.fillText(tx(x.cap), 0, h / 2 - h * 0.055); } });
-      pin(0, -h / 2 + 16 * u, PINS[i % 4]);
-    }
-    g.restore();
-  }
-  // "2027" on a small paper cutout in the middle
-  const my = n ? top + above * ch + band / 2 : (top + bottom) / 2;
-  g.save(); g.translate(W / 2, my); g.rotate(-0.035); const pw = 330 * u; const ph = 128 * u;
-  paper(pw, ph, '#f7f3ea', () => { g.fillStyle = '#2b3033'; g.textAlign = 'center'; g.font = `800 ${104 * u}px ${disp}`; g.fillText('2027', 0, 37 * u); });
-  pin(0, -ph / 2 + 14 * u, '#d8c9a8'); g.restore();
+  const PINS = ['#c9ced2', '#d8c9a8', '#b9c7d3', '#d9bfc0']; const INK = '#1f2f4a';
+  let y = y0; let bandY = y0;
+  rowsL.forEach((row, r) => {
+    if (r === above) { bandY = y + band / 2; y += band; }
+    const rh = uh * row.w;
+    row.it.forEach((i, k) => {
+      const x = v[i]; const look = vbLook(x); const wide = look === 'pass';
+      const cx = wide ? W / 2 + (sr(i, 11) - 0.5) * 20 * u : side + (W - side * 2) * ((k + 0.5) / row.it.length) + (sr(i, 11) - 0.5) * cw * 0.08;
+      const cy = y + rh / 2 + (sr(i, 12) - 0.5) * rh * 0.07; const rot = (sr(i, 13) - 0.5) * (wide ? 0.05 : 0.15); const bw = cw * (row.it.length === 1 && !wide ? 1.25 : 0.96); const bh = rh * 1.02;
+      g.save(); g.translate(cx, cy); g.rotate(rot);
+      const text = tx(x.kind === 'word' ? x.text : x.cap);
+      if (look === 'pass') { // a boarding pass across the board
+        const w = Math.min(W - side * 2.4, cw * 1.9); const h = rh * 0.9;
+        paper(w, h, '#f6f3ec', () => { g.fillStyle = '#cfe0f1'; g.fillRect(-w / 2, -h / 2, w, h * 0.24); g.fillStyle = INK; g.textAlign = 'left'; g.font = `800 ${h * 0.13}px ${disp}`; g.fillText('BOARDING PASS', -w / 2 + h * 0.16, -h / 2 + h * 0.17);
+          const f = fit(text.toUpperCase(), (fs) => `800 ${fs}px ${disp}`, w * 0.68, h * 0.5, h * 0.36, 2); g.font = `800 ${f.fs}px ${disp}`; f.lines.forEach((l, q) => g.fillText(l, -w / 2 + h * 0.16, h * 0.08 + (q - (f.lines.length - 1) / 2) * f.fs * 1.05 + f.fs * 0.3));
+          g.strokeStyle = 'rgba(31,47,74,.5)'; g.setLineDash([8 * u, 8 * u]); g.lineWidth = 2.5 * u; g.beginPath(); g.moveTo(w * 0.33, -h / 2); g.lineTo(w * 0.33, h / 2); g.stroke(); g.setLineDash([]);
+          g.fillStyle = INK; for (let q = 0; q < 16; q += 1) g.fillRect(w * 0.37 + q * w * 0.0065 * 1.1, -h * 0.28, w * 0.0065 * (q % 3 ? 0.5 : 0.9), h * 0.56);
+          g.save(); g.translate(-w / 2 + h * 0.5, h * 0.36); g.rotate(-0.12); g.font = `${h * 0.22}px sans-serif`; g.fillText('✈', 0, 0); g.restore(); });
+        pin(0, -h / 2 + 4 * u, PINS[i % 4]);
+      } else if (look === 'stat') { // a big-number card with a red underline
+        const w = Math.min(bw, bh * 1.9); const h = Math.min(bh * 0.82, w * 0.62);
+        paper(w, h, '#f4f1ea', () => { g.fillStyle = '#6b7178'; g.textAlign = 'left'; g.font = `800 ${h * 0.12}px ${disp}`; g.fillText('MY 2027 GOAL', -w / 2 + w * 0.07, -h / 2 + h * 0.22);
+          const f = fit(text, (fs) => `800 ${fs}px ${disp}`, w * 0.86, h * 0.52, h * 0.4, 2); g.fillStyle = '#16181b'; g.font = `800 ${f.fs}px ${disp}`; f.lines.forEach((l, q) => g.fillText(l, -w / 2 + w * 0.07, h * 0.1 + (q - (f.lines.length - 1) / 2) * f.fs * 1.05 + f.fs * 0.3));
+          g.strokeStyle = '#d8453a'; g.lineWidth = 6 * u; g.lineCap = 'round'; g.beginPath(); g.moveTo(-w / 2 + w * 0.07, h * 0.38); g.quadraticCurveTo(-w * 0.1, h * 0.33, w * 0.12, h * 0.38); g.stroke(); });
+        pin(0, -h / 2 + 6 * u, PINS[i % 4]);
+      } else if (look === 'torn') { // a torn strip of paper with handwriting
+        const w = Math.min(bw, bh * 2.2); const h = Math.min(bh * 0.62, w * 0.5);
+        torn(w, h, '#f1ead9', () => { const f = fit(text, (fs) => `700 ${fs}px ${hand}`, w * 0.84, h * 0.74, h * 0.4, 2); g.fillStyle = '#2b3033'; g.textAlign = 'center'; g.font = `700 ${f.fs}px ${hand}`; f.lines.forEach((l, q) => g.fillText(l, 0, (q - (f.lines.length - 1) / 2) * f.fs * 1.1 + f.fs * 0.33)); });
+        pin(0, -h / 2 + 8 * u, PINS[i % 4]);
+      } else if (x.kind === 'word') { // a handwritten sticky note with a curled corner
+        const w = Math.min(bw * 0.94, bh * 1.3); const h = Math.min(bh * 0.9, w * 0.84);
+        paper(w, h, VB_NOTE[x.tone] || VB_NOTE.gold, () => { const f = fit(text, (fs) => `700 ${fs}px ${hand}`, w * 0.82, h * 0.72, h * 0.27, 4); g.fillStyle = '#2b3033'; g.textAlign = 'center'; g.font = `700 ${f.fs}px ${hand}`; f.lines.forEach((l, q) => g.fillText(l, 0, (q - (f.lines.length - 1) / 2) * f.fs * 1.16 + f.fs * 0.36));
+          g.fillStyle = 'rgba(0,0,0,.1)'; g.beginPath(); g.moveTo(w / 2, h / 2 - h * 0.2); g.lineTo(w / 2, h / 2); g.lineTo(w / 2 - h * 0.2, h / 2); g.closePath(); g.fill(); });
+        pin(0, -h / 2 + 14 * u, PINS[i % 4]);
+      } else if (look === 'ticket') {
+        const w = Math.min(bw, bh * 1.8); const h = Math.min(bh * 0.86, w * 0.6);
+        paper(w, h, '#f3ecdf', () => { if (ims[i]) cover(ims[i], -w / 2 + h * 0.08, -h / 2 + h * 0.08, w * 0.56, h * 0.84); g.strokeStyle = 'rgba(60,60,60,.45)'; g.setLineDash([7 * u, 7 * u]); g.lineWidth = 2 * u; g.beginPath(); g.moveTo(w * 0.12, -h / 2); g.lineTo(w * 0.12, h / 2); g.stroke(); g.setLineDash([]);
+          g.fillStyle = '#7d6a55'; g.textAlign = 'center'; g.font = `800 ${h * 0.1}px ${disp}`; g.fillText('ADMIT ONE', w * 0.31, -h * 0.26); const f = fit(text || '2027', (fs) => `700 ${fs}px ${hand}`, w * 0.3, h * 0.5, h * 0.2, 3); g.fillStyle = '#2b3033'; g.font = `700 ${f.fs}px ${hand}`; f.lines.forEach((l, q) => g.fillText(l, w * 0.31, -h * 0.02 + q * f.fs * 1.1)); });
+        pin(-w / 2 + 24 * u, -h / 2 + 20 * u, PINS[i % 4]);
+      } else if (look === 'sticker') { // a cut-out sticker: rounded picture with a thick white edge
+        const w = Math.min(bw * 0.94, bh * 1.3); const h = Math.min(bh * 0.96, w * 0.98); const b = w * 0.045; const ph = h - b * 2 - (text ? h * 0.13 : 0);
+        g.save(); g.shadowColor = 'rgba(20,28,34,.38)'; g.shadowBlur = 22 * u; g.shadowOffsetX = 7 * u; g.shadowOffsetY = 13 * u; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, w * 0.1); g.fill(); g.restore();
+        g.save(); g.beginPath(); g.roundRect(-w / 2 + b, -h / 2 + b, w - b * 2, ph, w * 0.07); g.clip(); if (ims[i]) cover(ims[i], -w / 2 + b, -h / 2 + b, w - b * 2, ph); g.restore();
+        if (text) { const f = fit(text, (fs) => `700 ${fs}px ${hand}`, w * 0.86, h * 0.12, h * 0.1, 1); g.fillStyle = '#2b3033'; g.textAlign = 'center'; g.font = `700 ${f.fs}px ${hand}`; g.fillText(f.lines[0], 0, h / 2 - h * 0.035); }
+        pin(w * 0.22, -h / 2 + 6 * u, '#d8453a');
+      } else { // a Polaroid with a handwritten line under the photo
+        const w = Math.min(bw, bh * 1.2); const h = Math.min(bh, w * 1.18); const b = w * 0.055; const pH = h - b - h * 0.17;
+        paper(w, h, '#fbfaf6', () => { if (ims[i]) cover(ims[i], -w / 2 + b, -h / 2 + b, w - b * 2, pH); else { g.fillStyle = '#d9dde0'; g.fillRect(-w / 2 + b, -h / 2 + b, w - b * 2, pH); }
+          if (text) { const f = fit(text, (fs) => `700 ${fs}px ${hand}`, w * 0.88, h * 0.12, h * 0.1, 1); g.fillStyle = '#2b3033'; g.textAlign = 'center'; g.font = `700 ${f.fs}px ${hand}`; g.fillText(f.lines[0], 0, h / 2 - h * 0.05); } });
+        pin(0, -h / 2 + 14 * u, PINS[i % 4]);
+      }
+      g.restore();
+    });
+    y += rh;
+  });
+  if (rowsL.length <= above) bandY = y + band / 2;
+  // "2027" on a torn paper cutout in the middle, drawn last so it sits on top
+  g.save(); g.translate(W / 2, n ? bandY : (top + bottom) / 2); g.rotate(-0.035); const pw = 400 * u; const ph2 = 150 * u;
+  torn(pw, ph2, '#f4ecd8', () => { g.fillStyle = INK; g.textAlign = 'center'; g.font = `700 ${128 * u}px Georgia, 'Times New Roman', serif`; g.fillText('2027', 0, 44 * u); });
+  pin(0, -ph2 / 2 + 10 * u, '#d8453a'); g.restore();
   vbShow(cv);
 }
 async function vbExport() {
@@ -2062,6 +2113,9 @@ function act(el) {
   else if (a === 'vb-style') state.data.visionStyle = el.dataset.s;
   else if (a === 'vb-open') { if (Date.now() - vbDrag.at < 450) return; state.vbId = el.dataset.id; state.sheet = 'vb-item'; }
   else if (a === 'vb-move') { const v = vision(); const i = v.findIndex((k) => k.id === state.vbId); const j = i + Number(el.dataset.d); if (i >= 0 && j >= 0 && j < v.length) { const [it] = v.splice(i, 1); v.splice(j, 0, it); } }
+  else if (a === 'vb-look') { const x = vision().find((k) => k.id === state.vbId); if (x) { const cap = $('#vb-cap'); if (cap) x.cap = cap.value.trim(); x.look = el.dataset.look; } }
+  else if (a === 'vb-shuffle') { state.data.visionSeed = (state.data.visionSeed || 0) + 1; }
+  else if (a === 'vb-wall') { state.vbFmt = 'phone'; state.vbAuto = true; vbExport(); return; }
   else if (a === 'vb-del') { state.data.vision = vision().filter((x) => x.id !== state.vbId); state.sheet = null; }
   else if (a === 'vb-save') { state.vbFmt = 'board'; vbExport(); return; }
   else if (a === 'vb-fmt') { state.vbFmt = el.dataset.f; vbExport(); return; }

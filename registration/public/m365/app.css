@@ -1239,3 +1239,12 @@ div.vb__big { min-height: 170px; font-size: 34px; padding: 26px 16px; }
 .vb--steel .vb__word { font-family: Caveat, cursive; text-transform: none; font-size: 25px; font-weight: 700; letter-spacing: 0; line-height: 1.1; color: #2b3033; background-image: linear-gradient(135deg, transparent 80%, rgba(0, 0, 0, .1)); }
 .vb--steel .vb--gold { background-color: #f6e3a1; } .vb--steel .vb--emerald { background-color: #cfe6d2; } .vb--steel .vb--coral { background-color: #f4cfc6; } .vb--steel .vb--violet { background-color: #ddd3f0; } .vb--steel .vb--ivory { background-color: #f4efe2; }
 .vb--steel .vb__add { border-color: rgba(60, 70, 78, .45); color: #3a454c; background: rgba(255, 255, 255, .25); border-radius: 8px; }
+
+.vb--steel .vb--look-pass, .vb--steel .vb--look-stat { column-span: all; min-height: 0; padding: 0 14px 12px; place-items: start; text-align: left; background: #f6f3ec; font-family: var(--font-display); text-transform: uppercase; font-size: 30px; font-weight: 800; color: #1f2f4a; background-image: none; }
+.vb__bp { display: block; font-style: normal; font-size: 13px; letter-spacing: .06em; margin: 0 -14px 8px; padding: 6px 14px 4px; background: #cfe0f1; align-self: stretch; justify-self: stretch; }
+.vb--steel .vb--look-pass { border-right: 3px dashed rgba(31, 47, 74, .45); } .vb--steel .vb--look-pass span::before { content: '✈ '; }
+.vb--steel .vb--look-stat .vb__bp { background: none; color: #6b7178; padding-bottom: 0; } .vb--steel .vb--look-stat span { color: #16181b; border-bottom: 4px solid #d8453a; }
+.vb--steel .vb--look-torn { background-color: #f1ead9; min-height: 64px; padding: 12px; clip-path: polygon(0 6%, 4% 0, 12% 5%, 22% 0, 35% 4%, 48% 0, 60% 5%, 74% 1%, 86% 5%, 100% 0, 98% 30%, 100% 62%, 97% 100%, 84% 95%, 70% 100%, 55% 95%, 40% 100%, 26% 96%, 12% 100%, 0 95%, 2% 60%); }
+.vb--steel .vb--look-sticker { padding: 6px; border-radius: 16px !important; background: #fff; } .vb--steel .vb--look-sticker img { border-radius: 11px; } .vb--steel .vb--look-sticker .vb__cap { position: static; display: block; margin-top: 2px; }
+.vb--steel .vb--look-ticket { padding: 6px; background: #f3ecdf; border-right: 3px dashed rgba(60, 60, 60, .4); } .vb--steel .vb--look-ticket img { aspect-ratio: 16 / 9 !important; } .vb--steel .vb--look-ticket .vb__cap { position: static; display: block; margin-top: 2px; }
+.vb--steel .vb__year { font-family: Georgia, 'Times New Roman', serif; text-transform: none; color: #1f2f4a; background: #f4ecd8; }
